@@ -1,0 +1,95 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: monthly
+    # Clears pnpm's minimumReleaseAge
+    cooldown:
+      default-days: 2
+    # Majors get their own PR so one breakage doesn't block the rest
+    groups:
+      npm:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Follows the Node runtime
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: npm
+    directory: /grafana
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 2
+    groups:
+      npm:
+        patterns:
+          - "*"
+    ignore:
+      # Must match the Grafana version; bump with grafanaDependency and the grafana/grafana image
+      - dependency-name: "@emotion/css"
+      - dependency-name: "@grafana/data"
+      - dependency-name: "@grafana/i18n"
+      - dependency-name: "@grafana/runtime"
+      - dependency-name: "@grafana/schema"
+      - dependency-name: "@grafana/ui"
+      # Majors are mostly scaffolded tooling or Grafana-provided; bump with `create-plugin update`
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: gomod
+    directory: /grafana
+    schedule:
+      interval: monthly
+    groups:
+      gomod:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directories:
+      - /server
+      - /server/fuzz
+      - /grafana
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns:
+          - "*"
+    ignore:
+      # Majors include non-LTS Node lines; bump with engines and CI by hand
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Majors need an extension upgrade
+      - dependency-name: timescale/timescaledb
+        update-types:
+          - version-update:semver-major
+      # Minors/majors move with @grafana/*; on patch PRs also bump grafana/.env.example
+      - dependency-name: grafana/grafana
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"

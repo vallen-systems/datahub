@@ -1,0 +1,10 @@
+# E2E override for the root compose.yaml: only remaps host ports, ephemeral unless set in the shell. Needs Compose >= 2.24.4.
+services:
+  db:
+    ports: !reset []
+  server:
+    ports: !override
+      - '127.0.0.1:${DATAHUB_PORT:-}:8000'
+  grafana:
+    ports: !override
+      - '127.0.0.1:${GRAFANA_PORT:-}:3000'

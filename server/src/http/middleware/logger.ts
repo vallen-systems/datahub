@@ -1,0 +1,90 @@
+import type { Context, MiddlewareHandler } from "hono";
+import { createMiddleware } from "hono/factory";
+import { HTTPException } from "hono/http-exception";
+import { UnavailableError } from "#errors.ts";
+import type { Bindings, Logger } from "#logger.ts";
+
+/** `assign` folds a handler's fields into the request's one completion line. */
+export type LoggerEnv = { Variables: { assign: (bindings: Bindings) => void } };
+
+/**
+ * `assign` for a middleware that publishes its own env, which `Context` being invariant in it puts
+ * out of reach. A no-op without this logger, which only an app not built by `createBaseApp` can be.
+ */
+export function addLogFields(c: Context, bindings: Bindings): void {
+  const assign = c.get("assign") as LoggerEnv["Variables"]["assign"] | undefined;
+  assign?.(bindings);
+}
+
+function resolveLevel(thrown: Error | undefined, status: number) {
+  // Nothing threw: a 5xx we merely returned (a health check reporting down) is a real fault.
+  if (thrown === undefined) return status < 500 ? "info" : "error";
+  // An outage, not a bug: the client retries.
+  if (thrown instanceof UnavailableError) return "warn";
+  // A bug is a bug whatever status answered it, including the 499 of a client that gave up.
+  if (!(thrown instanceof HTTPException)) return "error";
+  // A 5xx we chose to send (the query route's 504 on a too-wide range) is client-caused and
+  // recoverable: it belongs next to the error band, not in it. Its own status, not the answered
+  // one, which an abort rewrites to 499 — losing the very throw worth keeping.
+  return thrown.status < 500 ? "info" : "warn";
+}
+
+/** In characters for a text read, bytes for an `arrayBuffer` read. */
+const BODY_LOG_LIMIT = 10_000;
+
+const decoder = new TextDecoder();
+
+/** The body the route read, truncated; `undefined` if unread or the read failed. */
+async function readBody(c: Context): Promise<string | undefined> {
+  // Typed as values, but Hono caches the read's promise.
+  const { text, arrayBuffer } = c.req.bodyCache;
+  try {
+    if (text !== undefined) {
+      return (await Promise.resolve(text)).slice(0, BODY_LOG_LIMIT).toWellFormed();
+    }
+    if (arrayBuffer !== undefined) {
+      const buffer = await Promise.resolve(arrayBuffer);
+      return decoder.decode(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, BODY_LOG_LIMIT)));
+    }
+  } catch {}
+  return undefined;
+}
+
+export function requestLogger(logger: Logger): MiddlewareHandler<LoggerEnv> {
+  return createMiddleware<LoggerEnv>(async (c, next) => {
+    const assigned: Bindings = {};
+    c.set("assign", (bindings: Bindings) => void Object.assign(assigned, bindings));
+
+    const start = performance.now();
+    try {
+      await next();
+    } finally {
+      // Unfinalized means nothing answered the throw, and `c.res` would invent a 200.
+      const status = c.finalized ? c.res.status : 500;
+      const level = resolveLevel(c.error, status);
+      // Anything above `info` keeps its throw: the status alone never says which query timed out.
+      const err = level === "warn" || level === "error" ? c.error : undefined;
+      logger[level](
+        {
+          // First, so a handler's `assign` can never shadow the fields below.
+          ...assigned,
+          method: c.req.method,
+          path: c.req.path,
+          status,
+          requestId: c.var.requestId,
+          durationMs: Math.round(performance.now() - start),
+          ...(err && { err }),
+        },
+        "request",
+      );
+      // Not awaited: a read the route left pending must not hold the response.
+      if (logger.isLevelEnabled("debug")) {
+        void readBody(c).then((body) => {
+          if (body !== undefined) {
+            logger.debug({ requestId: c.var.requestId, body }, "request body");
+          }
+        });
+      }
+    }
+  });
+}

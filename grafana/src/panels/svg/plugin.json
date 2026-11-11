@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "panel",
+  "name": "SVG",
+  "id": "vallen-svg-panel",
+  "state": "beta",
+  "info": {
+    "description": "Render SVGs with nodes that recolor based on threshold rules",
+    "author": {
+      "name": "Vallen"
+    },
+    "keywords": ["panel", "svg"],
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "screenshots": [],
+    "version": "%VERSION%",
+    "updated": "%TODAY%"
+  },
+  "dependencies": {
+    "grafanaDependency": ">=13.3.0",
+    "plugins": []
+  }
+}

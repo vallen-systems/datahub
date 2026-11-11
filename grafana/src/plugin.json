@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "app",
+  "name": "Vallen DataHub",
+  "id": "vallen-datahub-app",
+  "autoEnabled": true,
+  "info": {
+    "keywords": ["app"],
+    "description": "Collect measurement data from your devices and explore it in Grafana",
+    "author": {
+      "name": "Vallen"
+    },
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "links": [{ "name": "Source code", "url": "https://github.com/vallen-systems/datahub" }],
+    "screenshots": [],
+    "version": "%VERSION%",
+    "updated": "%TODAY%"
+  },
+  "includes": [
+    {
+      "type": "datasource",
+      "path": "datasource/plugin.json"
+    },
+    {
+      "type": "panel",
+      "path": "panels/svg/plugin.json"
+    },
+    {
+      "type": "page",
+      "name": "Vallen DataHub",
+      "path": "/a/vallen-datahub-app/",
+      "role": "Admin",
+      "addToNav": true,
+      "defaultNav": true
+    },
+    {
+      "type": "page",
+      "name": "Databases",
+      "path": "/a/vallen-datahub-app/databases",
+      "role": "Admin",
+      "addToNav": true
+    },
+    {
+      "type": "page",
+      "name": "Tokens",
+      "path": "/a/vallen-datahub-app/tokens",
+      "role": "Admin",
+      "addToNav": true
+    }
+  ],
+  "dependencies": {
+    "grafanaDependency": ">=13.3.0",
+    "plugins": []
+  }
+}

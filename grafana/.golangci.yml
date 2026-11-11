@@ -1,0 +1,22 @@
+version: '2'
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errchkjson
+    - errorlint
+    - gosec
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+  settings:
+    errcheck:
+      check-type-assertions: true
+      disable-default-exclusions: true
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    paths:
+      - node_modules

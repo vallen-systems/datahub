@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.production
+*.log
+.idea/
+.vscode/
+
+# not part of the runtime image
+bench/
+db/schema.sql
+e2e/
+fuzz/
+vitest.config.ts
+**/*.test.ts
+**/test-utils.ts
+**/test-utils/

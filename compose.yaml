@@ -1,0 +1,114 @@
+services:
+  db:
+    image: timescale/timescaledb:2.31.0-pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      # libpq client defaults so psql/pg_dump/pg_isready work without -U/-d flags
+      PGUSER: ${POSTGRES_USER:?}
+      PGDATABASE: ${POSTGRES_DB:?}
+    # optimized for 4GB RAM
+    shm_size: 1GB  # >= shared_buffers
+    command: [
+      "postgres",
+      "-c", "random_page_cost=1.1",          # recommendation for SSDs
+      "-c", "shared_buffers=1GB",            # ~25% RAM
+      "-c", "effective_cache_size=3GB",      # ~75% RAM
+      "-c", "effective_io_concurrency=200",  # recommendation for SSDs
+      "-c", "max_locks_per_transaction=256", # ~4 locks per compressed chunk; full-range scans lock all
+      "-c", "work_mem=64MB",
+    ]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: ./server
+    command: ["dbmate", "up"]
+    environment:
+      DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+      DATAHUB_TOKEN: ${DATAHUB_TOKEN:?}
+      DATAHUB_LOG_LEVEL: ${DATAHUB_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/health"]
+      interval: 5s
+      retries: 20
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  grafana-plugin:
+    build:
+      context: ./grafana
+      target: plugin
+    volumes:
+      - grafana_plugin:/out
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DATAHUB_TOKEN: ${DATAHUB_TOKEN:?}
+      # Dashed keys work only here, not in .env or a shell.
+      GF_NAVIGATION_APP_SECTIONS_vallen-datahub-app: cfg
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: vallen-datahub-app,vallen-datahub-datasource,vallen-svg-panel
+      # Not bundled: stock Grafana would download them from grafana.com at startup.
+      GF_PLUGINS_DISABLE_PLUGINS: grafana-exploretraces-app,grafana-lokiexplore-app,grafana-metricsdrilldown-app,grafana-pyroscope-app
+    configs:
+      - source: grafana_datasource
+        target: /etc/grafana/provisioning/datasources/datahub.yaml
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - grafana_plugin:/var/lib/grafana/plugins/vallen-datahub-app:ro
+    depends_on:
+      grafana-plugin:
+        condition: service_completed_successfully
+        # Restart Grafana when the plugin changes
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 5s
+      retries: 20
+
+configs:
+  grafana_datasource:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Vallen DataHub
+          type: vallen-datahub-datasource
+          uid: datahub
+          url: http://server:8000
+          isDefault: true
+          jsonData:
+            # Bound concurrent server requests per data source instance.
+            # Grafana calls QueryData once per panel and they share this client.
+            httpMaxConnsPerHost: 3
+          secureJsonData:
+            token: $${DATAHUB_TOKEN}
+
+volumes:
+  db_data:
+  grafana_data:
+  grafana_plugin:

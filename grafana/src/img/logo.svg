@@ -1,0 +1,9 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <mask id="vmask">
+      <rect x="0" y="0" width="512" height="512" fill="white"/>
+      <polyline points="144,132 256,380 368,132" fill="none" stroke="black" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect x="32" y="32" width="448" height="448" rx="72" fill="#8B1A35" mask="url(#vmask)" style="fill:rgb(139, 26, 53);stroke:none;color:rgb(255, 255, 255);stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;opacity:1"/>
+</svg>

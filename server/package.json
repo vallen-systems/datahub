@@ -1,0 +1,51 @@
+{
+  "name": "datahub",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "imports": {
+    "#*": "./src/*"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.ts | pino-pretty",
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "oxlint && prettier --check --cache .",
+    "lint:fix": "oxlint --fix && prettier --write --cache .",
+    "typecheck": "tsc --noEmit",
+    "fuzz": "node fuzz/run.ts",
+    "check": "pnpm run --no-bail \"/^(lint|typecheck|test)$/\""
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.6",
+    "@hono/zod-openapi": "^1.6.3",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@scalar/hono-api-reference": "^0.12.17",
+    "hono": "^4.13.16",
+    "pino": "^10.4.0",
+    "postgres": "^4.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "^1.5.6-r.1",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@testcontainers/postgresql": "^12.2.1",
+    "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@types/node": "^26.6.6",
+    "dbmate": "2.37.0",
+    "oxlint": "^1.90.0",
+    "oxlint-tsgolint": "^7.0.2005",
+    "pino-pretty": "^13.2.0",
+    "prettier": "3.9.10",
+    "testcontainers": "^12.2.1",
+    "tinybench": "^6.2.3",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.16.1"
+}

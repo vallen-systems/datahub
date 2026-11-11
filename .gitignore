@@ -1,0 +1,25 @@
+# Editor
+.vscode/
+.idea/
+.ipynb*/
+
+# AI
+.claude/settings.local.json
+.claude/worktrees/
+.claude/*.lock
+
+# Dev docs
+notes/
+TODO.md
+
+# dotenv environment variable files
+.env
+.env.*
+!.env.example
+!.env.e2e
+
+# Local compose overrides
+compose.override.yaml
+
+# dbmate
+/server/db/schema.sql

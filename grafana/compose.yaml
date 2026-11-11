@@ -1,0 +1,16 @@
+name: datahub-plugin
+
+services:
+  grafana:
+    extends:
+      file: .config/docker-compose-base.yaml
+      service: grafana
+    ports: !override
+      - '127.0.0.1:3000:3000'
+    environment:
+      DATAHUB_URL: ${DATAHUB_URL:?}
+      # Optional: only the data source needs it. Empty means its health check fails.
+      DATAHUB_TOKEN: ${DATAHUB_TOKEN:-}
+      GF_NAVIGATION_APP_SECTIONS_vallen-datahub-app: cfg
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: vallen-datahub-app,vallen-datahub-datasource,vallen-svg-panel
+      GF_PLUGINS_DISABLE_PLUGINS: grafana-exploretraces-app,grafana-lokiexplore-app,grafana-metricsdrilldown-app,grafana-pyroscope-app

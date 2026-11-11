@@ -1,0 +1,127 @@
+### Variables
+@baseUrl = http://localhost:8000
+@adminToken = {{$dotenv DATAHUB_TOKEN}}
+
+### =====================
+### Health
+### =====================
+
+GET {{baseUrl}}/health
+
+### =====================
+### Databases
+### =====================
+
+### List the token's databases
+GET {{baseUrl}}/v1/databases
+Authorization: Bearer {{adminToken}}
+
+### List the tables of a database
+# @prompt database
+GET {{baseUrl}}/v1/databases/{{database}}/tables
+Authorization: Bearer {{adminToken}}
+
+### List a table's tag columns and their values
+# @prompt database
+# @prompt table
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/tags
+Authorization: Bearer {{adminToken}}
+
+### Read a table's data
+# @prompt database
+# @prompt table
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z
+Authorization: Bearer {{adminToken}}
+
+### Read selected fields
+# @prompt database
+# @prompt table
+# @prompt fields Comma-separated field names, e.g. A,B
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&select={{fields}}
+Authorization: Bearer {{adminToken}}
+
+### Create a database
+POST {{baseUrl}}/v1/databases
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "plant-a"
+}
+
+### Delete a database
+# @prompt database
+DELETE {{baseUrl}}/v1/databases/{{database}}
+Authorization: Bearer {{adminToken}}
+
+### Delete a table
+# @prompt database
+# @prompt table
+DELETE {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}
+Authorization: Bearer {{adminToken}}
+
+### =====================
+### Tokens
+### =====================
+
+### Inspect current token
+GET {{baseUrl}}/v1/tokens/self
+Authorization: Bearer {{adminToken}}
+
+### List all tokens
+GET {{baseUrl}}/v1/tokens
+Authorization: Bearer {{adminToken}}
+
+### Create a token for one database — the vjson routes accept these
+# @prompt database
+POST {{baseUrl}}/v1/tokens
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "databases": ["{{database}}"],
+  "name": "dev-token",
+  "permissions": ["database:write", "database:reset"]
+}
+
+### Create a token for all databases — /v1/grafana/* accepts these
+### databases must always be stated; "*" means every database.
+POST {{baseUrl}}/v1/tokens
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "databases": "*",
+  "name": "grafana-datasource",
+  "permissions": ["database:read"]
+}
+
+### Delete a token
+# @prompt tokenName
+DELETE {{baseUrl}}/v1/tokens/{{tokenName}}
+Authorization: Bearer {{adminToken}}
+
+### =====================
+### VJSON — Setup
+### =====================
+
+### Get current setup
+# @prompt uploadToken
+GET {{baseUrl}}/upload/vjson/v1/setup
+Authorization: Bearer {{uploadToken}}
+
+### =====================
+### Influx — Write
+### =====================
+
+### Ping
+GET {{baseUrl}}/influx/ping
+
+### Write line protocol (v2); 204 when every line is stored
+# @prompt database
+# @prompt uploadToken
+POST {{baseUrl}}/influx/api/v2/write?bucket={{database}}&precision=s
+Authorization: Token {{uploadToken}}
+
+cpu,host=a usage_idle=97.5,procs=212i 1700000000
+mem,host=a used_percent=41.2 1700000000

@@ -1,0 +1,44 @@
+[generation]
+max-examples = 50
+
+# Only 401s means the token didn't work.
+[warnings]
+fail-on = ["missing_auth"]
+
+[checks]
+# 422: a valid body naming something that doesn't exist.
+positive_data_acceptance.expected-statuses = ["2xx", "3xx", "401", "403", "404", "409", "422", "429", "5xx"]
+
+# Created by run.ts. The admin token holds "*", so routes that take `?database=` need one named.
+[parameters]
+"query.database" = "fuzz"
+
+# Line protocol isn't expressible as JSON Schema.
+[[operations]]
+include-operation-id = ["writeInfluxV1", "writeInfluxV2"]
+checks.positive_data_acceptance.enabled = false
+
+# Numeric ids are coerced on purpose.
+[[operations]]
+include-operation-id = "uploadData"
+checks.negative_data_rejection.enabled = false
+
+# `from < to` and `select`'s comma-split entries aren't expressible as JSON Schema.
+[[operations]]
+include-operation-id = "readData"
+checks.positive_data_acceptance.enabled = false
+
+# A column must name an attribute declared in the same request; not expressible as JSON Schema.
+[[operations]]
+include-operation-id = ["createSetup", "applyCommands"]
+checks.positive_data_acceptance.enabled = false
+
+# The mint rules across fields and an `expiresAt` in the future aren't expressible as JSON Schema.
+[[operations]]
+include-operation-id = "createToken"
+checks.positive_data_acceptance.enabled = false
+
+# `/self` also matches `DELETE /{name}`, so `Allow` lists an undocumented DELETE.
+[[operations]]
+include-operation-id = "getCurrentToken"
+checks.allow_header_conformance.enabled = false
