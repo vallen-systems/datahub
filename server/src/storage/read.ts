@@ -71,8 +71,9 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
     );
     const noFields = fields.map(() => null);
     const slots = new Map(fields.map((f, i) => [f.columnId, tags.length + 1 + i]));
+    // Cast via int8: a direct numeric-to-float8 cast is slower.
     const points = conn`
-      SELECT (EXTRACT(EPOCH FROM time) * 1000000)::float8, tag_set_id, column_id, value
+      SELECT (EXTRACT(EPOCH FROM time) * 1000000)::int8::float8, tag_set_id, column_id, value
       FROM data
       WHERE column_id = ANY(${fields.map((f) => f.columnId)}::int8[])
         AND time >= ${query.range.from} AND time < ${query.range.to}

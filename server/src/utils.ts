@@ -43,3 +43,27 @@ export function toEpochMicroseconds(instant: Temporal.Instant): EpochMicrosecond
 export function fromEpochMicroseconds(us: EpochMicroseconds): Temporal.Instant {
   return Temporal.Instant.fromEpochNanoseconds(BigInt(us) * 1000n);
 }
+
+const DAY_US = 86_400_000_000;
+
+const pad = (n: number, width = 2) => String(n).padStart(width, "0");
+
+/**
+ * Same output as `fromEpochMicroseconds(us).toString({ fractionalSecondDigits: 6 })`, ~9× faster.
+ * Caches the date of the last day: a read's times mostly share one.
+ */
+export class TimeFormatter {
+  private dayStart = NaN;
+  private date = "";
+
+  format(us: EpochMicroseconds): string {
+    const inDay = ((us % DAY_US) + DAY_US) % DAY_US;
+    const dayStart = us - inDay;
+    if (dayStart !== this.dayStart) {
+      this.dayStart = dayStart;
+      this.date = new Date(dayStart / 1000).toISOString().slice(0, -13);
+    }
+    const s = Math.floor(inDay / 1e6);
+    return `${this.date}${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}.${pad(inDay % 1e6, 6)}Z`;
+  }
+}

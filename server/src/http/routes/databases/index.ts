@@ -8,19 +8,21 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { asHttpError } from "#http/error.ts";
-import { createOperation, createRouter, MCP_TOOL } from "#http/factory.ts";
+import { CODE_SAMPLES, createOperation, createRouter, MCP_TOOL } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
 import { streamChunks } from "#http/stream.ts";
-import type { ReadResult, ReadRow, StoragePort } from "#storage/index.ts";
-import { dedent, fromEpochMicroseconds } from "#utils.ts";
+import type { StoragePort } from "#storage/index.ts";
+import { dedent } from "#utils.ts";
+import { csv, json } from "./encoders.ts";
 import {
   CreateDatabaseRequestSchema,
   DatabaseListSchema,
   DatabaseParamsSchema,
   DatabaseSchema,
+  DataCsvSchema,
   DataRowsSchema,
   ReadDataQuerySchema,
   TableListSchema,
@@ -47,35 +49,45 @@ const UNKNOWN_TABLE = problemContent(404, "The database or table does not exist.
   "unknown-table": { detail: "Unknown table: sensors" },
 });
 
-/** Characters per enqueued chunk. */
-const CHUNK_CHARS = 64 * 1024;
+/** Keyed by `format`; a format missing here fails typecheck at the lookup. */
+const ENCODERS = { json, csv };
 
-/** Time with fixed width: pandas guesses the format from the first value and refuses a mix. */
-function toObject(columns: ReadResult["columns"], [time, ...values]: ReadRow) {
-  const row: Record<string, string | number | boolean | null> = {
-    time: fromEpochMicroseconds(time).toString({ fractionalSecondDigits: 6 }),
-  };
-  columns.forEach((column, i) => {
-    const value = values[i]!;
-    row[column.name] = column.type === "bool" && value !== null ? value !== 0 : value;
-  });
-  return row;
-}
+const CSV_URL = "https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv";
 
-/** A JSON array, row by row. */
-async function* jsonChunks({ columns, rows }: ReadResult) {
-  let chunk = "[";
-  let separator = "";
-  for await (const row of rows) {
-    chunk += separator + JSON.stringify(toObject(columns, row));
-    separator = ",";
-    if (chunk.length >= CHUNK_CHARS) {
-      yield chunk;
-      chunk = "";
-    }
-  }
-  yield `${chunk}]`;
-}
+const READ_DATA_CODE_SAMPLES = [
+  {
+    lang: "python",
+    label: "pandas",
+    source: dedent`
+      import pandas as pd
+
+      df = pd.read_csv(
+          "${CSV_URL}",
+          storage_options={"Authorization": "Bearer …"},
+          parse_dates=["time"],
+      )
+    `,
+  },
+  {
+    lang: "sql",
+    label: "DuckDB",
+    source: dedent`
+      CREATE SECRET (TYPE http, BEARER_TOKEN '…');
+      SELECT * FROM read_csv('${CSV_URL}');
+    `,
+  },
+  {
+    lang: "plaintext",
+    label: "Excel (Power Query)",
+    source: dedent`
+      let
+        Source = Csv.Document(Web.Contents("${CSV_URL}", [Headers=[Authorization="Bearer …"]]), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+        Table = Table.PromoteHeaders(Source, [PromoteAllScalars=true])
+      in
+        Table
+    `,
+  },
+];
 
 export function createDatabasesRoute(storage: DatabasesPort) {
   const router = createRouter();
@@ -237,38 +249,44 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       tags: ["databases"],
       summary: "Read a table's data",
       description: dedent`
-        Each object is one row: \`time\`, then the tags, then the fields. A missing value is \`null\`.
-        The server sorts the rows by time, then by tags.
-        With \`select\`, the server returns only those fields, and only the rows that have one of them.
-        If the read fails after the \`200\` status, the body is not valid JSON. Retry the read.
+        Each row holds \`time\`, then the tags, then the fields. A missing value is \`null\`.
+        Rows are sorted by time, then by tag set.
+        With \`select\`, only those fields are returned, and only the rows that have one of them.
+        \`time\` is UTC with 6 fractional digits.
+        If the read fails after the \`200\` status, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.
         There is no row limit. For long ranges, read in parts.
       `,
       request: { params: TableParamsSchema, query: ReadDataQuerySchema },
       responses: {
-        200: jsonContent(DataRowsSchema, "The rows in the range."),
+        200: {
+          description: "The rows in the range.",
+          content: {
+            "application/json": { schema: DataRowsSchema },
+            "text/csv": { schema: DataCsvSchema },
+          },
+        },
         404: UNKNOWN_TABLE,
         422: problemContent(422, "A `select` entry is not a field.", {
           "not-a-field": { detail: "Not a field: hits/CHAN" },
           "unknown-column": { detail: "Unknown column: hits/RMSS" },
         }),
       },
+      [CODE_SAMPLES]: READ_DATA_CODE_SAMPLES,
     }),
     async (c) => {
       const { database: requested, table } = c.req.valid("param");
-      const { from, to, select } = c.req.valid("query");
+      const { from, to, select, format } = c.req.valid("query");
       const database = requireDatabase(c, requested);
       try {
         const result = await storage.read({ database, table, range: { from, to }, select });
-        // Hono routes HEAD here and drops the body; `c.body(null)` fails the 200's typing.
-        // HTTP clients probe with one before a GET.
+        const encoder = ENCODERS[format];
+        const headers = { "Content-Type": encoder.contentType };
+        // Hono routes HEAD here and drops the body. HTTP clients probe with one before a GET.
         if (c.req.method === "HEAD") {
           await result.rows.return();
-          return c.json([], 200);
+          return c.body(null, 200, headers);
         }
-        // Streamed, so not `c.json`, the only body the 200's typing accepts.
-        return c.body(streamChunks(result.rows, jsonChunks(result)), 200, {
-          "content-type": "application/json",
-        }) as never;
+        return c.body(streamChunks(result.rows, encoder.encode(result)), 200, headers);
       } catch (err) {
         throw asHttpError(err, {
           404: [UnknownDatabaseError, UnknownTableError],

@@ -40,6 +40,12 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&select={{fields}}
 Authorization: Bearer {{adminToken}}
 
+### Read a table's data as CSV
+# @prompt database
+# @prompt table
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&format=csv
+Authorization: Bearer {{adminToken}}
+
 ### Create a database
 POST {{baseUrl}}/v1/databases
 Authorization: Bearer {{adminToken}}

@@ -93,6 +93,16 @@ export const ReadDataQuerySchema = z
       examples: ["2020-01-21T13:50:23.123456Z"],
     }),
     select: SelectSchema,
+    format: z
+      .enum(["json", "csv"])
+      .default("json")
+      .describe(
+        dedent`
+          The body format. CSV always has a header row, also for an empty range, and LF line ends.
+          A \`null\` is an empty cell. Whole floats end in \`.0\`.
+          Tags are text: to keep a tag such as \`1\` as text, read it as a string (pandas \`dtype\`, DuckDB \`types\`).
+        `,
+      ),
   })
   .refine(({ from, to }) => Temporal.Instant.compare(from, to) < 0, {
     message: "must be after from",
@@ -115,3 +125,9 @@ export const DataRowsSchema = z
       ],
     ],
   });
+
+export const DataCsvSchema = z.string().openapi({
+  examples: [
+    "time,site,temp,on\n2026-01-01T00:00:00.000000Z,plant-a,24.1,true\n2026-01-01T00:01:00.000000Z,plant-a,,false\n",
+  ],
+});

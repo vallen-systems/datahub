@@ -131,7 +131,11 @@ test("a channel of raw, pre-aggregated and deltaT() columns round-trips", async 
 });
 
 // Hits on several channels share a timestamp: as a tag, CHAN keeps them apart.
-test("a hit channel stores CHAN as a tag", async ({ admin, upload, database }) => {
+test("a hit channel stores CHAN as a tag, read back as JSON and CSV", async ({
+  admin,
+  upload,
+  database,
+}) => {
   const setup = {
     attributes: {
       [ABS_DATE_TIME_ID]: VJSON_ABS_DATE_TIME,
@@ -180,4 +184,14 @@ test("a hit channel stores CHAN as a tag", async ({ admin, upload, database }) =
     { time: "2020-01-01T12:00:00.500000Z", CHAN: null, B: 0.25 },
     { time: "2020-01-01T12:00:01.000037Z", CHAN: "1", B: 3 },
   ]);
+
+  const csv = await admin.get(`/v1/databases/${database}/tables/1/data?${range}&format=csv`);
+  expect(csv.headers.get("content-type")).toBe("text/csv; charset=utf-8; header=present");
+  expect(await csv.text()).toBe(
+    "time,CHAN,A,B\n" +
+      "2020-01-01T12:00:00.000000Z,1,79.23,1.5\n" +
+      "2020-01-01T12:00:00.000000Z,2,73.52,\n" +
+      "2020-01-01T12:00:00.500000Z,,2.0,0.25\n" +
+      "2020-01-01T12:00:01.000037Z,1,,3.0\n",
+  );
 });

@@ -166,7 +166,7 @@ function epochTimes(plan: SqlPlan, body: string): string {
   const times = plan.dims.flatMap((dim, i) => (dim.kind === "time" ? [dimCol(i)] : []));
   if (!times.length) return body;
   const selects = outputCols(plan).map((col) =>
-    times.includes(col) ? `(EXTRACT(EPOCH FROM ${col}) * 1000000)::float8 AS ${col}` : col,
+    times.includes(col) ? `(EXTRACT(EPOCH FROM ${col}) * 1000000)::int8::float8 AS ${col}` : col,
   );
   return `SELECT ${selects.join(", ")}\nFROM (${body}) b`;
 }

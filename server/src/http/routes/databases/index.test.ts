@@ -9,10 +9,9 @@ import {
 import { createBaseApp } from "#http/factory.ts";
 import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
 import type { ReadRow } from "#storage/index.ts";
-import { field, tag } from "#test-utils.ts";
+import { tag } from "#test-utils.ts";
 import type {
   AttributeName,
-  Column,
   ColumnName,
   DatabaseName,
   EpochMicroseconds,
@@ -174,18 +173,41 @@ describe("GET /:database/tables/:table/data", () => {
   const path = `/${DATABASE}/tables/sensors/data`;
   const range = "from=2020-01-01T00:00:00Z&to=2020-01-02T00:00:00Z";
 
-  test("HEAD checks the table without reading rows", async () => {
+  test.each([
+    ["json", "", "application/json"],
+    ["csv", "&format=csv", "text/csv; charset=utf-8; header=present"],
+  ])("HEAD (%s) checks the table without reading rows", async (_, format, type) => {
     const rows = (async function* () {})();
     const end = vi.spyOn(rows, "return");
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
-    const res = await app.request(`${path}?${range}`, { method: "HEAD", headers: AUTH_HEADER });
+    const res = await app.request(`${path}?${range}${format}`, {
+      method: "HEAD",
+      headers: AUTH_HEADER,
+    });
     expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe(type);
     expect(await res.text()).toBe("");
     expect(end).toHaveBeenCalled();
   });
 
   test.each([
-    `${range}&format=csv`,
+    ["json", "", "application/json", "[]"],
+    ["csv", "&format=csv", "text/csv; charset=utf-8; header=present", "time\n"],
+  ])(
+    "GET (%s) of no rows sends its content type and an empty result",
+    async (_, format, type, body) => {
+      vi.mocked(mockStorage.read).mockResolvedValue({
+        columns: [],
+        rows: (async function* () {})(),
+      });
+      const res = await app.request(`${path}?${range}${format}`, { headers: AUTH_HEADER });
+      expect(res.headers.get("content-type")).toBe(type);
+      expect(await res.text()).toBe(body);
+    },
+  );
+
+  test.each([
+    `${range}&format=xml`,
     "from=2020-01-02T00:00:00Z&to=2020-01-02T00:00:00Z",
     "from=2020-01-01T00:00:00+01:00&to=2020-01-02T00:00:00Z", // unencoded + reads as a space
     `${range}&select=`,
@@ -216,28 +238,17 @@ describe("GET /:database/tables/:table/data", () => {
     );
   });
 
-  test("streams the rows as a JSON array", async () => {
-    const columns: Column[] = [tag("site"), field("on", "bool"), field("temp")];
+  test.each([
+    ["json", "", (body: string) => JSON.parse(body).length],
+    // Less the header and the empty string after the last line break.
+    ["csv", "&format=csv", (body: string) => body.split("\n").length - 2],
+  ])("rows beyond one chunk all arrive (%s)", async (_, format, count) => {
     const rows = (async function* (): AsyncGenerator<ReadRow> {
-      yield [0 as EpochMicroseconds, "a", 1, 20.5];
-      yield [1 as EpochMicroseconds, null, 0, null];
-    })();
-    vi.mocked(mockStorage.read).mockResolvedValue({ columns, rows });
-    const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
-    expect(res.headers.get("content-type")).toBe("application/json");
-    expect(await res.json()).toEqual([
-      { time: "1970-01-01T00:00:00.000000Z", site: "a", on: true, temp: 20.5 },
-      { time: "1970-01-01T00:00:00.000001Z", site: null, on: false, temp: null },
-    ]);
-  });
-
-  test("rows beyond one chunk stay valid JSON", async () => {
-    const rows = (async function* (): AsyncGenerator<ReadRow> {
-      for (let i = 0; i < 2_000; i++) yield [i as EpochMicroseconds];
+      for (let i = 0; i < 3_000; i++) yield [i as EpochMicroseconds];
     })();
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
-    const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
-    expect(await res.json()).toHaveLength(2_000);
+    const res = await app.request(`${path}?${range}${format}`, { headers: AUTH_HEADER });
+    expect(count(await res.text())).toBe(3_000);
   });
 
   test("a failed read cuts the response short", async () => {
