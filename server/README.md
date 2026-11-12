@@ -27,6 +27,9 @@ pnpm test
 
 # Lint, format check, typecheck, test (fix with `pnpm run lint:fix`)
 pnpm run check
+
+# Regenerate openapi.json after changing the API (tests fail until you do)
+pnpm run openapi
 ```
 
 Configuration is read from `.env` (see [`.env.example`](./.env.example)). The API is served at `http://localhost:8000`, with its reference at `/docs`. See [`api.http`](api.http) for example requests.

@@ -20,6 +20,7 @@ Server (`server/`):
 - Test: `pnpm test`; one project: `pnpm test --project api|storage|e2e`
 - Fix lint/format: `pnpm run lint:fix`
 - Typecheck: `pnpm run typecheck`
+- Regenerate `openapi.json`: `pnpm run openapi`
 - Fuzz (Docker): `pnpm run fuzz [--max-time <s>] [--seed <n>]`. Arguments go to Schemathesis.
 
 Plugin frontend (`grafana/`):
@@ -57,6 +58,7 @@ Guides: `node_modules/.pnpm/node_modules/playwright-core/lib/tools/skills/playwr
 - Server `storage`/`e2e` test projects (so `pnpm test` and `pnpm run check`) and plugin E2E need Docker; server `api` doesn't.
 - Each checkout gets its own plugin E2E stack on ports Docker picks; never hard-code them. Cold `pnpm run e2e` takes several minutes; use a long timeout or run in background.
 - Never put `--` after `pnpm run`/`pnpm test`: pnpm forwards it literally; tools then error or silently drop the args (vitest runs the full suite).
+- Server API change or version bump: `pnpm run openapi`, else the `api` tests fail on the committed `server/openapi.json`.
 - Use `pnpm exec`, not `npx`: only pnpm commands install missing deps first.
 - New dependency with a build script: install fails until it's added to `allowBuilds` in `pnpm-workspace.yaml`.
 - Lockfile entries under a day old pass locally but fail Docker builds and fresh clones (`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`). After bumping deps, run `pnpm install --frozen-lockfile --config.cache-dir=$(mktemp -d)`.

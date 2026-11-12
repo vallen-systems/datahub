@@ -16,6 +16,7 @@
     "lint:fix": "oxlint --fix && prettier --write --cache .",
     "typecheck": "tsc --noEmit",
     "fuzz": "node fuzz/run.ts",
+    "openapi": "vitest run src/http/openapi/document.test.ts -u",
     "check": "pnpm run --no-bail \"/^(lint|typecheck|test)$/\""
   },
   "dependencies": {

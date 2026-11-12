@@ -102,7 +102,7 @@ Check the [support matrix](https://www.tigerdata.com/docs/deploy/self-hosted/upg
 
 ## Documentation
 
-Guides are in [docs/](docs/). The server serves its API reference at `/docs` and `/openapi.json`.
+Guides are in [docs/](docs/). The server serves its API reference at `/docs` and `/openapi.json`; the same document is committed as [server/openapi.json](server/openapi.json).
 
 ## License
 

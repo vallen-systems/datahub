@@ -1,0 +1,4299 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vallen DataHub API",
+    "version": "0.1.0",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    },
+    "contact": {
+      "name": "Vallen Systeme GmbH",
+      "url": "https://www.vallen.de"
+    },
+    "description": "Vallen DataHub receives time series data from upload clients, stores it, and serves it to Grafana and other readers.\n\nTo install and run the server, see the [deployment guide](https://github.com/vallen-systems/datahub/blob/main/docs/deploy.md).\n\nThe server serves plain HTTP on port 8000.\nOutside a trusted network, put a TLS proxy in front of the server.\nIgnore unknown fields in responses. Newer server versions can add fields.\n\n## Getting started\n\nYou need a token with `admin` permission.\nAt startup, the server creates one, `_admin`. Its secret is the value of the `DATAHUB_TOKEN` environment variable.\n\n1. Create the database: [`POST /v1/databases`](#tag/databases/POST/v1/databases).\n2. Create a token for that database with `database:write` permission: [`POST /v1/tokens`](#tag/tokens/POST/v1/tokens).\n3. With that token, declare the [attributes and virtual channels](#tag/vjson): [`POST /upload/vjson/v1/setup`](#tag/vjson/POST/upload/vjson/v1/setup). Do this once for each database.\n4. Send data: [`POST /upload/vjson/v1/data`](#tag/vjson/POST/upload/vjson/v1/data).\n5. Add attributes or virtual channels later: [`POST /upload/vjson/v1/commands`](#tag/vjson/POST/upload/vjson/v1/commands).\n\nFor InfluxDB clients, do steps 1 and 2. Then send [line protocol](#tag/influx) to `/influx`.\nThe first write creates the tables and columns.\n\nTo read the data, use Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).\n\n## Concepts\n\n- **Database**: the isolated scope that an upload client writes into. It owns its tables and data. Its name is unique.\n- **Table**: time series data that a client samples at the same times. The client uploads one row for each timestamp. The vJSON API calls a table a _virtual channel_.\n- **Column**: one quantity of a table, e.g. a temperature. Each row has one value for it. Its name is unique in its table. In vJSON, the columns come from _attributes_.\n- **Tag** and **field**: the two kinds of columns. A tag identifies a series, e.g. a sensor channel. A field holds a measured value.\n- **Series**: the rows of a table with the same tag values.\n\n## Authentication\n\nA **token** is the credential of a client. It has permissions and databases.\nSend its **secret** as `Authorization: Bearer <secret>`. The [InfluxDB endpoints](#tag/influx) also accept the formats of InfluxDB clients.\n`GET /health` and `GET /influx/ping` need no token.\n\n| Permission       | Grants                                                       |\n| ---------------- | ------------------------------------------------------------ |\n| `admin`          | Manage databases and tokens. Includes all other permissions. |\n| `database:read`  | Read databases, tables and data, e.g. from Grafana.          |\n| `database:write` | Write tables, columns and data.                              |\n| `database:reset` | Delete all tables and data of a database.                    |\n\nA token has a list of databases (`databases`), or `\"*\"` for all databases, including databases that you create later.\nEach permission applies to each database of the token.\nThe other permissions do not include each other.\n\nThe upload endpoints take the database from a query parameter.\nA token with exactly one database can omit it. Other tokens get `403` if they omit it.\n\n- `401`: the token is missing or not valid. The response has the header `WWW-Authenticate`.\n- `403`: the token is valid, but it does not have the permission or the database. In this case, the header `WWW-Authenticate` has `error=\"insufficient_scope\"`.\n\nTo manage tokens, see [Tokens](#tag/tokens).\n\n## Errors\n\nAn error response has a `Problem` body (RFC 9457), with `status`, `title` and usually `detail`.\nIf the request is not valid, `errors` lists each field that failed.\nThe InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for `413`, `415` and a body that is not valid gzip or deflate.\n\n- After a `4xx` response, correct the request. Do not send it again unchanged.\n- After a `5xx` response, retry the request. After `503`, first wait for the number of seconds in `Retry-After`.\n- Data uploads with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that column and timestamp. Other `POST` requests can fail with `409` when you send them again.\n- After `413`, split the batch into two halves and send each half.\n- A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.\n\n## Limits\n\n- **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).\n- **Names** of databases, tokens and tables: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive.\n- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC.\n- **Values**: JSON cannot represent NaN and infinite values. Send `null` for them.\n\n## MCP\n\nAI agents can call some endpoints with the [Model Context Protocol](https://modelcontextprotocol.io).\nConnect an MCP client to `/mcp` (Streamable HTTP) and send the secret as `Authorization: Bearer <secret>`.\nAn MCP client lists the tools. Each tool calls one endpoint and needs its [permission](#description/authentication)."
+  },
+  "externalDocs": {
+    "description": "Source code",
+    "url": "https://github.com/vallen-systems/datahub"
+  },
+  "tags": [
+    {
+      "name": "databases",
+      "description": "Create and delete databases and tables, and read data.\nFor the terms, see [Concepts](#description/concepts).",
+      "x-displayName": "Databases"
+    },
+    {
+      "name": "tokens",
+      "description": "Create, list and delete tokens. To manage tokens, use a token with `admin` permission.\nFor the permissions and the databases of a token, see [Authentication](#description/authentication).\n\n`admin` must be the only permission of its token and must apply to `\"*\"`.\nA token with `database:reset` permission must name its databases.\n\n[`POST /v1/tokens`](#tag/tokens/POST/v1/tokens) returns the secret only once. The server keeps only its hash.\nLater responses show only its `prefix`.\nIf you lose a secret, create a new token.\n\nAfter `expiresAt`, the server refuses the token with `401`. The token stays in the list until you delete it. A token without `expiresAt` does not expire.\n\nYou cannot delete `_admin`, the token that the server creates from the `DATAHUB_TOKEN` environment variable.\nTo replace it, see [Rotate the admin token](https://github.com/vallen-systems/datahub/blob/main/docs/deploy.md#rotate-the-admin-token).",
+      "x-displayName": "Tokens"
+    },
+    {
+      "name": "vjson",
+      "description": "Upload time series data as JSON. Declare the structure of the data once, then send rows.\n\nFor the database of an upload, see [Authentication](#description/authentication).\nThe `UPLOAD-API-KEY` header is deprecated. Use `Authorization: Bearer <secret>`.\n\n## Attributes and virtual channels\n\nAn **attribute** is one measured quantity, e.g. the peak amplitude in dB.\n\nA **virtual channel** (table) is a group of attributes.\nEach data row has one value for each attribute.\n\n| Virtual channel | Attributes                      |\n| --------------- | ------------------------------- |\n| `hits`          | `AbsDateTime`, `A`, `CNTS`, `E` |\n| `events`        | `AbsDateTime`, `X`, `Y`, `LUCY` |\n\nPut attributes into one virtual channel if the client measures them at the same time.\nOtherwise, use separate virtual channels, e.g. for hits and parametric inputs.\nThe rows can be in any order and can be older than the stored rows.\n\n`AbsDateTime` is the timestamp of a row. The server defines it.\n\nIn a virtual channel with the property `HIT` or `STATUS`, the attribute `CHAN` is a [tag](#description/concepts).\nReads return `CHAN` as text.\nDeclare `CHAN` as an attribute and put it in the `attributes` list. The property names are case-sensitive. The server stores other properties but does not use them.\n\nIn the [database endpoints](#tag/databases), a virtual channel is a table, and each entry in its `attributes` is a column.\n\n## Reset endpoints\n\nThe `dev` endpoints delete data. They require a token with `database:reset` permission.\nThe old paths `/dev/timeseriesdata` and `/dev/recreate` redirect to them with `308`.",
+      "x-displayName": "Upload (vJSON)"
+    },
+    {
+      "name": "influx",
+      "description": "Write [InfluxDB line protocol](https://docs.influxdata.com/influxdb/v2/reference/syntax/line-protocol/) as Telegraf and the InfluxDB client libraries send it.\nSet `<server>/influx` as the URL in the client.\n\nThe server creates a table for each measurement, a tag column for each tag key and a field column for each field key.\nThe first write creates them. A write does not create a [database](#tag/databases/POST/v1/databases).\n\n## Line protocol rules\n\nField values are floats (`float64`), `i` integers (`int64`), `u` integers (`uint64`) or booleans (`bool`).\nIntegers with an absolute value larger than 2^53 lose precision.\nA line without a timestamp gets the time when the server receives the request. A retry stores it again.\n\nThe server refuses a line if:\n\n- A measurement, tag key or field key is not a valid name: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first.\n- A tag key or field key is `time`, in upper or lower case.\n- A field value is a string.\n- A field value has a different type than the field. The first value sets the type: `temp=21` after `temp=21i` is refused. The server also refuses values for a column of a type that line protocol cannot write, e.g. `float32`.\n- A key is a tag in one place and a field in another. The first use decides.\n- A tag value contains control characters, or the tag set is larger than 2 KiB.\n\n## Differences from InfluxDB\n\n- **The server keeps the first value.** It does not overwrite a stored value (see [Errors](#description/errors)). In one request, too, it keeps the first of two lines with the same series, time and field. InfluxDB keeps the last.\n- **Microseconds.** The server rounds times down to microseconds. Points in the same microsecond become one point. The server refuses times more than 2^53 µs from 1970 (about 285 years).\n- **Partial writes.** `/influx/write` and `/influx/api/v2/write` store the valid lines and return `400` with a list of the refused lines. InfluxDB 2.x refuses the full batch on a syntax error and returns `422` on a type conflict.\n- **No reads.** There is no `/query`, Flux or InfluxQL. Use Grafana to read the data.\n- **No v3.** There is no `/api/v3/write_lp`. Use the Telegraf output `influxdb_v2`.\n\n## Configure Telegraf\n\n```toml\n[[outputs.influxdb_v2]]\n  urls = [\"http://datahub:8000/influx\"]\n  token = \"dh_...\"\n  bucket = \"plant-a\"\n\n# Or the 1.x output:\n# [[outputs.influxdb]]\n#   urls = [\"http://datahub:8000/influx\"]\n#   database = \"plant-a\"\n#   password = \"dh_...\"\n#   skip_database_creation = true  # the server does not support CREATE DATABASE\n\n# The server refuses string fields. Drop them, or convert them with processors.converter.\n[[inputs.system]]\n  fielddrop = [\"uptime_format\"]\n\n# Replace characters that are not valid in names.\n[[processors.strings]]\n  [[processors.strings.replace]]\n    measurement = \"*\"\n    old = \":\"\n    new = \"_\"\n```",
+      "x-displayName": "Upload (InfluxDB)"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Token",
+        "description": "Send the secret of your token as `Authorization: Bearer <secret>`.\n\nThe `/influx/` endpoints also accept `Token <secret>`, and `Basic` with the secret as the password and any user name."
+      }
+    },
+    "schemas": {
+      "CreateTokenResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Token"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "secret": {
+                "type": "string",
+                "description": "The secret, shown in this response only."
+              }
+            },
+            "required": [
+              "secret"
+            ]
+          }
+        ]
+      },
+      "Token": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the token."
+          },
+          "prefix": {
+            "type": "string",
+            "description": "First 8 characters of the secret."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "database:read",
+                "database:write",
+                "database:reset"
+              ]
+            },
+            "description": "The permissions of the token."
+          },
+          "databases": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "*"
+                ],
+                "description": "All databases, including databases that you create later."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "The databases that the permissions of the token apply to."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the token was created.",
+            "examples": [
+              "2020-01-21T12:50:23.123456Z"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the token expires.",
+            "examples": [
+              "2099-01-01T00:00:00Z"
+            ]
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Approximately when the token was last used.",
+            "examples": [
+              "2020-01-21T12:50:23.123456Z"
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "The name of the token that created this token. That token may since have been deleted, or another token may now have its name."
+          }
+        },
+        "required": [
+          "name",
+          "prefix",
+          "permissions",
+          "databases",
+          "createdAt"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status code of the response."
+          },
+          "title": {
+            "type": "string",
+            "description": "The status code's reason phrase."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What went wrong with this request."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "Dot path of the offending field, e.g. \"virtual_channels.vc1.attributes\"."
+                },
+                "detail": {
+                  "type": "string",
+                  "description": "Why that field was rejected."
+                },
+                "code": {
+                  "type": "string",
+                  "description": "Machine-readable reason, e.g. \"invalid_type\"."
+                }
+              },
+              "required": [
+                "field",
+                "detail",
+                "code"
+              ]
+            },
+            "description": "The fields of the request that are not valid."
+          },
+          "message": {
+            "type": "string",
+            "description": "Same as `detail`, or `title` if there is no `detail`. Use `detail` instead.",
+            "deprecated": true
+          }
+        },
+        "required": [
+          "status",
+          "title",
+          "message"
+        ],
+        "examples": [
+          {
+            "status": 400,
+            "title": "Bad Request",
+            "detail": "Validation failed",
+            "errors": [
+              {
+                "field": "name",
+                "detail": "Invalid input: expected string, received number",
+                "code": "invalid_type"
+              }
+            ],
+            "message": "Validation failed"
+          }
+        ]
+      },
+      "CreateTokenRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "The name of the token. Cannot be `self`, because `GET /v1/tokens/self` returns the token of the request."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "database:read",
+                "database:write",
+                "database:reset"
+              ]
+            },
+            "minItems": 1,
+            "description": "The permissions of the token."
+          },
+          "databases": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "*"
+                ],
+                "description": "All databases, including databases that you create later."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                  "description": "The name of the database."
+                }
+              }
+            ],
+            "description": "The databases that the permissions of the token apply to."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the token expires. Omit for a token that never expires.",
+            "examples": [
+              "2099-01-01T00:00:00Z"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "permissions",
+          "databases"
+        ],
+        "examples": [
+          {
+            "name": "uploader",
+            "permissions": [
+              "database:write"
+            ],
+            "databases": [
+              "plant-a"
+            ]
+          }
+        ]
+      },
+      "Database": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the database."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the database was created.",
+            "examples": [
+              "2020-01-21T12:50:23.123456Z"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "createdAt"
+        ]
+      },
+      "CreateDatabaseRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "description": "The name of the database."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the table."
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            },
+            "description": "The columns of the table."
+          }
+        },
+        "required": [
+          "name",
+          "columns"
+        ]
+      },
+      "Column": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the column."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "field",
+              "tag"
+            ],
+            "description": "A field holds values; a tag identifies a series."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "int16",
+              "uint16",
+              "int32",
+              "uint32",
+              "int64",
+              "uint64",
+              "float32",
+              "float64",
+              "bool",
+              "string"
+            ],
+            "description": "The type of the values. Only tag columns can have the type `string`."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the values, free text."
+          },
+          "description": {
+            "type": "string"
+          },
+          "preAggregateFn": {
+            "type": "string",
+            "enum": [
+              "count",
+              "min",
+              "max",
+              "sum",
+              "avg",
+              "var",
+              "stddev",
+              "first",
+              "last"
+            ],
+            "description": "The aggregation the client applied before uploading. If absent, the values are raw."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "type"
+        ]
+      },
+      "VjsonSetupRead": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VjsonAttribute"
+            },
+            "description": "Attributes by ID, `AbsDateTime` included."
+          },
+          "virtual_channels": {
+            "type": "object",
+            "additionalProperties": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/VjsonVirtualChannel"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "attributes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The attributes in the order of the values in a data row. `AbsDateTime` is first.\nA column that is not an attribute appears as `<table>.<column>`."
+                    }
+                  }
+                }
+              ],
+              "description": "A group of attributes that the client samples at the same time.",
+              "examples": [
+                {
+                  "name": "Weather station",
+                  "attributes": [
+                    "AbsDateTime",
+                    "TEMP1",
+                    "min(TEMP1)"
+                  ]
+                }
+              ]
+            },
+            "description": "Virtual channels by ID.",
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            }
+          }
+        },
+        "required": [
+          "attributes",
+          "virtual_channels"
+        ],
+        "description": "The attributes and virtual channels of the database, as stored."
+      },
+      "VjsonAttribute": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/VjsonAttributeType"
+          },
+          "descr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256,
+            "description": "The description of the attribute."
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "The unit of the values.",
+            "examples": [
+              "dBAE",
+              "°C",
+              "mA",
+              "mm/s"
+            ]
+          },
+          "diagramScale": {
+            "$ref": "#/components/schemas/VjsonAttributeScale"
+          },
+          "softLimits": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "maxItems": 2,
+            "description": "The expected range `[min, max]`, only for display. A missing limit is `null`."
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "The display format in printf syntax. The server does not check it against the type.",
+            "examples": [
+              "%.1f",
+              "%g",
+              "%d"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "description": "A measured quantity.",
+        "examples": [
+          {
+            "type": "float32",
+            "unit": "°C",
+            "descr": "Outside temperature",
+            "diagramScale": "lin",
+            "softLimits": [
+              -60,
+              100
+            ],
+            "format": "%.1f"
+          }
+        ]
+      },
+      "VjsonAttributeType": {
+        "type": "string",
+        "enum": [
+          "dateTime",
+          "int16",
+          "uint16",
+          "int32",
+          "uint32",
+          "int64",
+          "uint64",
+          "float32",
+          "float64"
+        ],
+        "description": "The type of the values.\nOnly `AbsDateTime` can have the type `dateTime`. For another attribute, the server returns `422`.\nThe server does not check the values against the type."
+      },
+      "VjsonAttributeScale": {
+        "type": "string",
+        "enum": [
+          "lin",
+          "log"
+        ],
+        "description": "The scale of the axis in diagrams."
+      },
+      "VjsonVirtualChannel": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The display name."
+          },
+          "descr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256,
+            "description": "The description of the virtual channel."
+          },
+          "prop": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "maxItems": 16,
+            "description": "Properties of the virtual channel. `HIT` and `STATUS` make `CHAN` a tag.",
+            "examples": [
+              [
+                "HIT"
+              ],
+              [
+                "STATUS"
+              ]
+            ]
+          },
+          "attributes": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string",
+                "enum": [
+                  "AbsDateTime"
+                ]
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VjsonVirtualChannelAttribute"
+            },
+            "minItems": 1,
+            "description": "The attributes in the order of the values in a data row. `AbsDateTime` is first. A virtual channel can have only `AbsDateTime`."
+          }
+        },
+        "required": [
+          "attributes"
+        ],
+        "description": "A group of attributes that the client samples at the same time.",
+        "examples": [
+          {
+            "name": "Weather station",
+            "attributes": [
+              "AbsDateTime",
+              "TEMP1",
+              "min(TEMP1)"
+            ]
+          }
+        ]
+      },
+      "VjsonCreateSetupResponse": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "integer",
+            "description": "The number of new attributes, `AbsDateTime` included."
+          },
+          "virtualChannels": {
+            "type": "integer",
+            "description": "The number of new virtual channels."
+          }
+        },
+        "required": [
+          "attributes",
+          "virtualChannels"
+        ],
+        "description": "The numbers of new objects."
+      },
+      "VjsonSetup": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VjsonAttribute"
+            },
+            "description": "Attributes by ID.\nDeclare each attribute that a virtual channel uses here, even if the database already has it. Otherwise the server returns `422`.\nDo not declare `AbsDateTime`. The server defines it and ignores a declaration.",
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "virtual_channels": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VjsonVirtualChannel"
+            },
+            "description": "Virtual channels by ID. At least one is required.",
+            "propertyNames": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            "minProperties": 1
+          }
+        },
+        "required": [
+          "attributes",
+          "virtual_channels"
+        ],
+        "description": "The attributes and virtual channels of a database.",
+        "examples": [
+          {
+            "attributes": {
+              "A": {
+                "type": "float32",
+                "descr": "Burst signal peak amplitude",
+                "unit": "dB",
+                "softLimits": [
+                  0,
+                  134
+                ],
+                "format": "%.2f"
+              },
+              "CNTS": {
+                "type": "uint32",
+                "descr": "Ring down count",
+                "unit": null,
+                "softLimits": [
+                  0,
+                  null
+                ],
+                "format": "%d"
+              },
+              "E": {
+                "type": "float32",
+                "descr": "Burst signal energy",
+                "unit": "eu",
+                "softLimits": [
+                  0,
+                  10000
+                ],
+                "diagramScale": "log",
+                "format": "%.7e"
+              }
+            },
+            "virtual_channels": {
+              "hits": {
+                "name": "Hits",
+                "attributes": [
+                  "AbsDateTime",
+                  "A",
+                  "CNTS",
+                  "E"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "VjsonUploadDataResponse": {
+        "type": "object",
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "type": "integer",
+                  "description": "Number of stored rows."
+                }
+              },
+              "required": [
+                "success"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "description": "Why the server stored no rows of this virtual channel. Correct the rows."
+                }
+              },
+              "required": [
+                "error"
+              ]
+            }
+          ]
+        },
+        "description": "The result for each virtual channel, keyed by the IDs in the request.\nAn `error` for one virtual channel does not stop the others.",
+        "examples": [
+          {
+            "hits": {
+              "success": 2
+            },
+            "events": {
+              "error": "Unknown virtual channel \"events\""
+            }
+          }
+        ]
+      },
+      "VjsonUploadDataRequest": {
+        "type": "object",
+        "properties": {
+          "conflict": {
+            "type": "string",
+            "enum": [
+              "ignore"
+            ],
+            "default": "ignore",
+            "description": "The server ignores a value if it already has a value for that column and timestamp. `success` does not count a row without new values.\nThe only mode is `ignore`, in upper or lower case."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VjsonUploadDataRow"
+            },
+            "description": "Rows to store, in any order."
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "description": "The rows to store.",
+        "examples": [
+          {
+            "data": [
+              [
+                "hits",
+                "2020-01-21T12:50:23Z",
+                79.23,
+                67,
+                233571.15
+              ],
+              [
+                "hits",
+                "2020-01-21T12:52:23Z",
+                73.52,
+                53,
+                74269.43
+              ]
+            ]
+          }
+        ]
+      },
+      "VjsonUploadDataRow": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "description": "The ID of the virtual channel."
+          },
+          {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 timestamp with a zone, years 1 to 9999 UTC. The server rounds it down to microseconds.",
+            "examples": [
+              "2020-01-21T12:50:23.123456Z"
+            ]
+          }
+        ],
+        "description": "The virtual channel ID, the timestamp, and one value for each other attribute, in order. To omit a value, send `null`.\nIf a row has a different number of values, the server returns an `error` for that virtual channel and stores none of its rows.",
+        "items": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minItems": 2,
+        "examples": [
+          [
+            "hits",
+            "2020-01-21T12:50:23Z",
+            79.23,
+            67,
+            233571.15
+          ]
+        ]
+      },
+      "VjsonApplyCommandsResponse": {
+        "type": "object",
+        "properties": {
+          "addAttribute": {
+            "type": "integer",
+            "description": "Number of applied `addAttribute` commands."
+          },
+          "addVirtualChannel": {
+            "type": "integer",
+            "description": "Number of applied `addVirtualChannel` commands."
+          },
+          "addVirtualChannelAttributes": {
+            "type": "integer",
+            "description": "Number of applied `addVirtualChannelAttributes` commands."
+          }
+        },
+        "required": [
+          "addAttribute",
+          "addVirtualChannel",
+          "addVirtualChannelAttributes"
+        ],
+        "description": "The number of applied commands for each command name."
+      },
+      "VjsonApplyCommandsRequest": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VjsonCommand"
+            },
+            "description": "The commands, in any order.\nThe server applies all `addAttribute` commands first, then `addVirtualChannel`, then `addVirtualChannelAttributes`."
+          }
+        },
+        "required": [
+          "commands"
+        ],
+        "description": "Changes to the setup. The server applies all commands or none."
+      },
+      "VjsonCommand": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/VjsonAddAttributeCommand"
+          },
+          {
+            "$ref": "#/components/schemas/VjsonAddVirtualChannelCommand"
+          },
+          {
+            "$ref": "#/components/schemas/VjsonAddVirtualChannelAttributesCommand"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "cmdName",
+          "mapping": {
+            "addAttribute": "#/components/schemas/VjsonAddAttributeCommand",
+            "addVirtualChannel": "#/components/schemas/VjsonAddVirtualChannelCommand",
+            "addVirtualChannelAttributes": "#/components/schemas/VjsonAddVirtualChannelAttributesCommand"
+          }
+        },
+        "description": "A change to the setup, selected by `cmdName`."
+      },
+      "VjsonAddAttributeCommand": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VjsonAttribute"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "cmdName": {
+                "type": "string",
+                "enum": [
+                  "addAttribute"
+                ]
+              },
+              "attributeId": {
+                "$ref": "#/components/schemas/VjsonAttributeId"
+              }
+            },
+            "required": [
+              "cmdName",
+              "attributeId"
+            ]
+          }
+        ],
+        "description": "Adds an attribute to the setup.\nThe server defines `AbsDateTime`, so it refuses that ID with `400`.",
+        "examples": [
+          {
+            "cmdName": "addAttribute",
+            "attributeId": "LUCY",
+            "type": "float32",
+            "unit": "mm",
+            "descr": "Location Uncertainty",
+            "format": "%.1f"
+          }
+        ]
+      },
+      "VjsonAttributeId": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+        "description": "The ID of the attribute. It is unique in the database."
+      },
+      "VjsonAddVirtualChannelCommand": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VjsonVirtualChannel"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "cmdName": {
+                "type": "string",
+                "enum": [
+                  "addVirtualChannel"
+                ]
+              },
+              "virtualChannelId": {
+                "$ref": "#/components/schemas/VjsonVirtualChannelId"
+              }
+            },
+            "required": [
+              "cmdName",
+              "virtualChannelId"
+            ]
+          }
+        ],
+        "description": "Adds a virtual channel. Its attributes must be in the database or in the same request.",
+        "examples": [
+          {
+            "cmdName": "addVirtualChannel",
+            "virtualChannelId": "events",
+            "name": "Located Events",
+            "attributes": [
+              "AbsDateTime",
+              "X",
+              "Y",
+              "LUCY"
+            ]
+          }
+        ]
+      },
+      "VjsonVirtualChannelId": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+        "description": "The ID of the virtual channel. It is unique in the database."
+      },
+      "VjsonAddVirtualChannelAttributesCommand": {
+        "type": "object",
+        "properties": {
+          "cmdName": {
+            "type": "string",
+            "enum": [
+              "addVirtualChannelAttributes"
+            ]
+          },
+          "virtualChannelId": {
+            "$ref": "#/components/schemas/VjsonVirtualChannelId"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VjsonVirtualChannelAttribute"
+            },
+            "minItems": 1,
+            "description": "Attributes that the virtual channel does not have yet.\nThe server adds them at the end of the data row. Then send rows with the new number of values.\nThe server refuses `AbsDateTime` with `400`."
+          }
+        },
+        "required": [
+          "cmdName",
+          "virtualChannelId",
+          "attributes"
+        ],
+        "description": "Adds attributes to a virtual channel.",
+        "examples": [
+          {
+            "cmdName": "addVirtualChannelAttributes",
+            "virtualChannelId": "hits",
+            "attributes": [
+              "max(A)"
+            ]
+          }
+        ]
+      },
+      "VjsonVirtualChannelAttribute": {
+        "type": "string",
+        "description": "An attribute ID or a function entry.\nA function entry, e.g. `min(TEMP1)`, is a column.\nIn each data row, the client sends the minimum of the `TEMP1` values since the previous row. The server does not calculate it.\n\n- `nbVals(attr)`: Count (number of values)\n- `min(attr)`: Minimum\n- `max(attr)`: Maximum\n- `sum(attr)`: Sum\n- `avg(attr)`: Average\n- `var(attr)`: Variance\n- `stdDev(attr)`: Standard deviation\n- `first(attr)`: First value\n- `last(attr)`: Last value\n- `deltaT()`: Time difference in seconds\n\nThe function names are case-insensitive.\nThe column name is the function name and the attribute ID, e.g. `min(TEMP1)`.\nThe server changes `nbVals` to `count` and `stdDev` to `stddev`. The column of `deltaT()` is `_deltaT`.",
+        "examples": [
+          "TEMP1",
+          "min(TEMP1)",
+          "deltaT()"
+        ]
+      },
+      "InfluxV1Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "An InfluxDB 1.x error."
+      },
+      "InfluxV2Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "description": "An InfluxDB 2.x error."
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Check health",
+        "responses": {
+          "200": {
+            "description": "The server is up. The response does not show if the server can read or write data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tokens": {
+      "post": {
+        "operationId": "createToken",
+        "tags": [
+          "tokens"
+        ],
+        "summary": "Create a token",
+        "security": [
+          {
+            "Bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "description": "The token to create.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created token.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "description": "`no-store`, because the body contains a secret."
+                },
+                "required": true,
+                "description": "`no-store`, because the body contains a secret."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid, or it breaks a token rule.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "admin-not-alone": {
+                    "value": {
+                      "status": 400,
+                      "title": "Bad Request",
+                      "detail": "\"admin\" must stand alone: it implies every permission",
+                      "message": "\"admin\" must stand alone: it implies every permission"
+                    }
+                  },
+                  "admin-not-all": {
+                    "value": {
+                      "status": 400,
+                      "title": "Bad Request",
+                      "detail": "\"admin\" must be on all databases (\"*\")",
+                      "message": "\"admin\" must be on all databases (\"*\")"
+                    }
+                  },
+                  "reset-on-all": {
+                    "value": {
+                      "status": 400,
+                      "title": "Bad Request",
+                      "detail": "\"database:reset\" must name its databases, not \"*\"",
+                      "message": "\"database:reset\" must name its databases, not \"*\""
+                    }
+                  },
+                  "expired-in-past": {
+                    "value": {
+                      "status": 400,
+                      "title": "Bad Request",
+                      "detail": "\"expiresAt\" must be in the future",
+                      "message": "\"expiresAt\" must be in the future"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `admin` permission.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"admin\" permission",
+                      "message": "Token lacks \"admin\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A token with that name already exists.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "duplicate-name": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Duplicate token: uploader",
+                      "message": "Duplicate token: uploader"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A database in `databases` does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-database": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Unknown database: plant-a",
+                      "message": "Unknown database: plant-a"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listTokens",
+        "tags": [
+          "tokens"
+        ],
+        "summary": "List the tokens",
+        "x-mcp": {
+          "readOnlyHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Token"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `admin` permission.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"admin\" permission",
+                      "message": "Token lacks \"admin\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tokens/self": {
+      "get": {
+        "operationId": "getCurrentToken",
+        "tags": [
+          "tokens"
+        ],
+        "summary": "Read the current token",
+        "description": "Returns the token of the request. Requires no permission.",
+        "x-mcp": {
+          "readOnlyHint": true
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The token of the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tokens/{name}": {
+      "delete": {
+        "operationId": "deleteToken",
+        "tags": [
+          "tokens"
+        ],
+        "summary": "Delete a token",
+        "description": "The next request with that token fails with `401`.",
+        "x-mcp": {
+          "destructiveHint": true,
+          "idempotentHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the token."
+            },
+            "required": true,
+            "description": "The name of the token.",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The token was deleted."
+          },
+          "400": {
+            "description": "Schema violation in the path parameters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `admin` permission.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"admin\" permission",
+                      "message": "Token lacks \"admin\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The token does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-name": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown token: uploader",
+                      "message": "Unknown token: uploader"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "You cannot delete `_admin`, the token from `DATAHUB_TOKEN`.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "provisioned": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Token \"_admin\" is provisioned from DATAHUB_TOKEN, can't be deleted",
+                      "message": "Token \"_admin\" is provisioned from DATAHUB_TOKEN, can't be deleted"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/databases": {
+      "post": {
+        "operationId": "createDatabase",
+        "tags": [
+          "databases"
+        ],
+        "summary": "Create a database",
+        "x-mcp": {
+          "destructiveHint": false
+        },
+        "security": [
+          {
+            "Bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "description": "The database to create.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDatabaseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created database.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Database"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the body.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `admin` permission.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"admin\" permission",
+                      "message": "Token lacks \"admin\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A database with that name already exists.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "duplicate-name": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Duplicate database: plant-a",
+                      "message": "Duplicate database: plant-a"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listDatabases",
+        "tags": [
+          "databases"
+        ],
+        "summary": "List the databases",
+        "x-mcp": {
+          "readOnlyHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "database:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The token's databases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Database"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:read` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:read\" permission",
+                      "message": "Token lacks \"database:read\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/databases/{database}": {
+      "delete": {
+        "operationId": "deleteDatabase",
+        "tags": [
+          "databases"
+        ],
+        "summary": "Delete a database",
+        "description": "Deletes its tables and data.",
+        "x-mcp": {
+          "destructiveHint": true,
+          "idempotentHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database."
+            },
+            "required": true,
+            "description": "The name of the database.",
+            "name": "database",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The database was deleted."
+          },
+          "400": {
+            "description": "Schema violation in the path parameters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `admin` permission.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"admin\" permission",
+                      "message": "Token lacks \"admin\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-name": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown database: plant-a",
+                      "message": "Unknown database: plant-a"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/databases/{database}/tables": {
+      "get": {
+        "operationId": "listTables",
+        "tags": [
+          "databases"
+        ],
+        "summary": "List the tables",
+        "x-mcp": {
+          "readOnlyHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "database:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database."
+            },
+            "required": true,
+            "description": "The name of the database.",
+            "name": "database",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tables and their columns.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Table"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the path parameters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:read` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:read\" permission",
+                      "message": "Token lacks \"database:read\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-name": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown database: plant-a",
+                      "message": "Unknown database: plant-a"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/databases/{database}/tables/{table}": {
+      "delete": {
+        "operationId": "deleteTable",
+        "tags": [
+          "databases"
+        ],
+        "summary": "Delete a table",
+        "description": "Deletes its columns and data.",
+        "x-mcp": {
+          "destructiveHint": true,
+          "idempotentHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database."
+            },
+            "required": true,
+            "description": "The name of the database.",
+            "name": "database",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the table."
+            },
+            "required": true,
+            "description": "The name of the table.",
+            "name": "table",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The table was deleted."
+          },
+          "400": {
+            "description": "Schema violation in the path parameters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `admin` permission.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"admin\" permission",
+                      "message": "Token lacks \"admin\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database or table does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-name": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown database: plant-a",
+                      "message": "Unknown database: plant-a"
+                    }
+                  },
+                  "unknown-table": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown table: sensors",
+                      "message": "Unknown table: sensors"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/databases/{database}/tables/{table}/data": {
+      "get": {
+        "operationId": "readData",
+        "tags": [
+          "databases"
+        ],
+        "summary": "Read a table's data",
+        "description": "Each row holds `time`, then the tags, then the fields. A missing value is `null`.\nRows are sorted by time, then by tag set.\nWith `select`, only those fields are returned, and only the rows that have one of them.\n`time` is UTC with 6 fractional digits.\nIf the read fails after the `200` status, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.\nThere is no row limit. For long ranges, read in parts.",
+        "x-codeSamples": [
+          {
+            "lang": "python",
+            "label": "pandas",
+            "source": "import pandas as pd\n\ndf = pd.read_csv(\n    \"https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv\",\n    storage_options={\"Authorization\": \"Bearer …\"},\n    parse_dates=[\"time\"],\n)"
+          },
+          {
+            "lang": "sql",
+            "label": "DuckDB",
+            "source": "CREATE SECRET (TYPE http, BEARER_TOKEN '…');\nSELECT * FROM read_csv('https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv');"
+          },
+          {
+            "lang": "plaintext",
+            "label": "Excel (Power Query)",
+            "source": "let\n  Source = Csv.Document(Web.Contents(\"https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv\", [Headers=[Authorization=\"Bearer …\"]]), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),\n  Table = Table.PromoteHeaders(Source, [PromoteAllScalars=true])\nin\n  Table"
+          }
+        ],
+        "security": [
+          {
+            "Bearer": [
+              "database:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database."
+            },
+            "required": true,
+            "description": "The name of the database.",
+            "name": "database",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the table."
+            },
+            "required": true,
+            "description": "The name of the table.",
+            "name": "table",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Start of the range, inclusive.",
+              "examples": [
+                "2020-01-21T12:50:23.123456Z"
+              ]
+            },
+            "required": true,
+            "description": "Start of the range, inclusive.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End of the range, exclusive.",
+              "examples": [
+                "2020-01-21T13:50:23.123456Z"
+              ]
+            },
+            "required": true,
+            "description": "End of the range, exclusive.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true,
+              "description": "The fields to return, in this order. Separate them with commas, repeat the parameter, or both.\nWithout `select`, the server returns all fields. It always returns `time` and the tags."
+            },
+            "required": false,
+            "description": "The fields to return, in this order. Separate them with commas, repeat the parameter, or both.\nWithout `select`, the server returns all fields. It always returns `time` and the tags.",
+            "name": "select",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json",
+              "description": "The body format. CSV always has a header row, also for an empty range, and LF line ends.\nA `null` is an empty cell. Whole floats end in `.0`.\nTags are text: to keep a tag such as `1` as text, read it as a string (pandas `dtype`, DuckDB `types`)."
+            },
+            "required": false,
+            "description": "The body format. CSV always has a header row, also for an empty range, and LF line ends.\nA `null` is an empty cell. Whole floats end in `.0`.\nTags are text: to keep a tag such as `1` as text, read it as a string (pandas `dtype`, DuckDB `types`).",
+            "name": "format",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rows in the range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "time": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "UTC, with 6 fractional digits."
+                      }
+                    },
+                    "required": [
+                      "time"
+                    ],
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "examples": [
+                    [
+                      {
+                        "time": "2026-01-01T00:00:00.000000Z",
+                        "site": "plant-a",
+                        "temp": 24.1,
+                        "on": true
+                      },
+                      {
+                        "time": "2026-01-01T00:01:00.000000Z",
+                        "site": "plant-a",
+                        "temp": null,
+                        "on": false
+                      }
+                    ]
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "time,site,temp,on\n2026-01-01T00:00:00.000000Z,plant-a,24.1,true\n2026-01-01T00:01:00.000000Z,plant-a,,false\n"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the path parameters or query.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:read` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:read\" permission",
+                      "message": "Token lacks \"database:read\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database or table does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-name": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown database: plant-a",
+                      "message": "Unknown database: plant-a"
+                    }
+                  },
+                  "unknown-table": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown table: sensors",
+                      "message": "Unknown table: sensors"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A `select` entry is not a field.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "not-a-field": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Not a field: hits/CHAN",
+                      "message": "Not a field: hits/CHAN"
+                    }
+                  },
+                  "unknown-column": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Unknown column: hits/RMSS",
+                      "message": "Unknown column: hits/RMSS"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/vjson/v1/setup": {
+      "get": {
+        "operationId": "getSetup",
+        "tags": [
+          "vjson"
+        ],
+        "summary": "Read the current setup",
+        "security": [
+          {
+            "Bearer": [
+              "database:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "database",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The setup of the database. It is empty if there is no setup or no database.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VjsonSetupRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the query.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:write` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:write\" permission",
+                      "message": "Token lacks \"database:write\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSetup",
+        "tags": [
+          "vjson"
+        ],
+        "summary": "Create the initial setup",
+        "description": "Send this once, before the first data. To change the setup later, use `POST /upload/vjson/v1/commands`.",
+        "security": [
+          {
+            "Bearer": [
+              "database:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "database",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "description": "The attributes and virtual channels to create.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VjsonSetup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The numbers of new objects.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VjsonCreateSetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the query or body.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:write` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:write\" permission",
+                      "message": "Token lacks \"database:write\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "message": "Not Found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The database already has tables or attributes, or a virtual channel has an attribute twice.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "setup-exists": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Setup already exists; extend it with commands",
+                      "message": "Setup already exists; extend it with commands"
+                    }
+                  },
+                  "duplicate-virtual-channel-attribute": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Duplicate attribute \"DSET\" in virtual channel \"hits\"",
+                      "message": "Duplicate attribute \"DSET\" in virtual channel \"hits\""
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A virtual channel uses an undeclared attribute, or an attribute other than `AbsDateTime` has the type `dateTime`.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-attribute": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Unknown attribute \"TEMP1\"",
+                      "message": "Unknown attribute \"TEMP1\""
+                    }
+                  },
+                  "unsupported-type": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Attribute \"MyTime\" has unsupported type \"dateTime\"",
+                      "message": "Attribute \"MyTime\" has unsupported type \"dateTime\""
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/vjson/v1/data": {
+      "post": {
+        "operationId": "uploadData",
+        "tags": [
+          "vjson"
+        ],
+        "summary": "Upload data",
+        "security": [
+          {
+            "Bearer": [
+              "database:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "database",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "description": "The rows to store.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VjsonUploadDataRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result for each virtual channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VjsonUploadDataResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the query or body.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:write` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:write\" permission",
+                      "message": "Token lacks \"database:write\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "message": "Not Found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/vjson/v1/commands": {
+      "post": {
+        "operationId": "applyCommands",
+        "tags": [
+          "vjson"
+        ],
+        "summary": "Extend the existing setup",
+        "description": "Add attributes and virtual channels. Send the setup first.",
+        "security": [
+          {
+            "Bearer": [
+              "database:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "database",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "description": "Commands to apply.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VjsonApplyCommandsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The numbers of applied commands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VjsonApplyCommandsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the query or body.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:write` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:write\" permission",
+                      "message": "Token lacks \"database:write\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "message": "Not Found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is no setup, an attribute or virtual channel already exists, or a virtual channel would have an attribute twice.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "no-setup": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "No setup; create it before sending commands",
+                      "message": "No setup; create it before sending commands"
+                    }
+                  },
+                  "duplicate-attribute": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Duplicate attribute \"DSET\"",
+                      "message": "Duplicate attribute \"DSET\""
+                    }
+                  },
+                  "duplicate-virtual-channel": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Duplicate virtual channel \"hits\"",
+                      "message": "Duplicate virtual channel \"hits\""
+                    }
+                  },
+                  "duplicate-virtual-channel-attribute": {
+                    "value": {
+                      "status": 409,
+                      "title": "Conflict",
+                      "detail": "Duplicate attribute \"DSET\" in virtual channel \"hits\"",
+                      "message": "Duplicate attribute \"DSET\" in virtual channel \"hits\""
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A command uses an attribute or virtual channel that does not exist, or an attribute other than `AbsDateTime` has the type `dateTime`.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-attribute": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Unknown attribute \"TEMP1\"",
+                      "message": "Unknown attribute \"TEMP1\""
+                    }
+                  },
+                  "unknown-virtual-channel": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Unknown virtual channel \"weather\"",
+                      "message": "Unknown virtual channel \"weather\""
+                    }
+                  },
+                  "unsupported-type": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Attribute \"MyTime\" has unsupported type \"dateTime\"",
+                      "message": "Attribute \"MyTime\" has unsupported type \"dateTime\""
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/vjson/v1/dev/timeseriesdata": {
+      "delete": {
+        "operationId": "deleteTimeseriesData",
+        "tags": [
+          "vjson"
+        ],
+        "summary": "Delete all data",
+        "description": "The server keeps the setup. Dashboards stay valid but show no data.",
+        "security": [
+          {
+            "Bearer": [
+              "database:reset"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "database",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The data was deleted."
+          },
+          "400": {
+            "description": "Schema violation in the query.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:reset` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:reset\" permission",
+                      "message": "Token lacks \"database:reset\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "message": "Not Found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/vjson/v1/dev/recreate": {
+      "get": {
+        "operationId": "recreateDatabase",
+        "tags": [
+          "vjson"
+        ],
+        "summary": "Delete all data and the setup",
+        "description": "The server keeps the database and its tokens.\nIf you create the setup again with the same IDs, dashboards continue to work.",
+        "security": [
+          {
+            "Bearer": [
+              "database:reset"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "database",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The data and the setup were deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "enum": [
+                        "recreated"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the query.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:reset` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:reset\" permission",
+                      "message": "Token lacks \"database:reset\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "message": "Not Found"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/influx/ping": {
+      "get": {
+        "operationId": "pingInflux",
+        "tags": [
+          "influx"
+        ],
+        "summary": "Ping the server",
+        "responses": {
+          "204": {
+            "description": "The server is up."
+          }
+        }
+      }
+    },
+    "/influx/write": {
+      "post": {
+        "operationId": "writeInfluxV1",
+        "tags": [
+          "influx"
+        ],
+        "summary": "Write line protocol (InfluxDB 1.x)",
+        "description": "The server stores the valid lines, even if it refuses other lines.",
+        "security": [
+          {
+            "Bearer": [
+              "database:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "db",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "n",
+                "ns",
+                "u",
+                "ms",
+                "s",
+                "m",
+                "h"
+              ],
+              "default": "ns",
+              "description": "The unit of the timestamps. `n` is ns, `u` is µs, `m` is minutes, `h` is hours."
+            },
+            "required": false,
+            "description": "The unit of the timestamps. `n` is ns, `u` is µs, `m` is minutes, `h` is hours.",
+            "name": "precision",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "description": "Line protocol in UTF-8, optionally compressed with gzip or deflate.",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "string",
+                "example": "cpu,host=a usage=0.5,count=3i 1700000000000000000\nmem,host=a free=2048u,ok=t 1700000000000000000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The server stored all lines."
+          },
+          "400": {
+            "description": "The server refused a line or a query parameter.\nThe message lists the first 10 refused lines.\nAfter 100 lines with syntax errors, the server stops reading.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": "partial write: line 2: field \"uptime_format\" is a string, not supported; line 5: field \"temp\" is int64, stored as float64"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV1Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV1Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:write` permission or access to the database.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV1Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV1Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV1Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/influx/api/v2/write": {
+      "post": {
+        "operationId": "writeInfluxV2",
+        "tags": [
+          "influx"
+        ],
+        "summary": "Write line protocol (InfluxDB 2.x)",
+        "description": "The server stores the valid lines, even if it refuses other lines.",
+        "security": [
+          {
+            "Bearer": [
+              "database:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database. Required unless the token has exactly one database."
+            },
+            "required": false,
+            "description": "The name of the database. Required unless the token has exactly one database.",
+            "name": "bucket",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ns",
+                "us",
+                "ms",
+                "s"
+              ],
+              "default": "ns",
+              "description": "The unit of the timestamps."
+            },
+            "required": false,
+            "description": "The unit of the timestamps.",
+            "name": "precision",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "description": "Line protocol in UTF-8, optionally compressed with gzip or deflate.",
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "string",
+                "example": "cpu,host=a usage=0.5,count=3i 1700000000000000000\nmem,host=a free=2048u,ok=t 1700000000000000000"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The server stored all lines."
+          },
+          "400": {
+            "description": "The server refused a line or a query parameter.\nThe message lists the first 10 refused lines.\nAfter 100 lines with syntax errors, the server stops reading.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid",
+                  "message": "partial write: line 2: field \"uptime_format\" is a string, not supported; line 5: field \"temp\" is int64, stored as float64"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV2Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV2Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:write` permission or access to the database.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV2Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV2Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 1048576 bytes, as sent or after decompression. The server changed nothing.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "too-large": {
+                    "value": {
+                      "status": 413,
+                      "title": "Content Too Large",
+                      "detail": "Body exceeds the 1048576 byte limit",
+                      "message": "Body exceeds the 1048576 byte limit"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The Content-Type or Content-Encoding is not supported.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 415,
+                      "title": "Unsupported Media Type",
+                      "message": "Unsupported Media Type"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluxV2Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}
