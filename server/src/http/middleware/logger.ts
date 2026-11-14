@@ -1,7 +1,8 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
-import { UnavailableError } from "#errors.ts";
+import { QueryAbortedError, UnavailableError } from "#errors.ts";
+import { CLIENT_CLOSED_REQUEST } from "#http/error.ts";
 import type { Bindings, Logger } from "#logger.ts";
 
 /** `assign` folds a handler's fields into the request's one completion line. */
@@ -21,6 +22,8 @@ function resolveLevel(thrown: Error | undefined, status: number) {
   if (thrown === undefined) return status < 500 ? "info" : "error";
   // An outage, not a bug: the client retries.
   if (thrown instanceof UnavailableError) return "warn";
+  // The client left mid-query: nothing broke.
+  if (thrown instanceof QueryAbortedError && status === CLIENT_CLOSED_REQUEST) return "info";
   // A bug is a bug whatever status answered it, including the 499 of a client that gave up.
   if (!(thrown instanceof HTTPException)) return "error";
   // A 5xx we chose to send (the query route's 504 on a too-wide range) is client-caused and

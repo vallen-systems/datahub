@@ -1,3 +1,4 @@
+import postgres from "postgres";
 import { expect } from "vitest";
 import { AGGREGATE_FNS, type AggregateFn } from "#aggregation.ts";
 import {
@@ -526,4 +527,18 @@ test("an abort is reported before the first statement and while one is in flight
   const running = runQuery(sql, spec, controller.signal);
   controller.abort(); // past the up-front check: the transaction is already opening
   await expect(running).rejects.toThrow(QueryAbortedError);
+});
+
+// Faked: a real server gives no way to time a cancel onto COMMIT.
+test("a cancel landing on COMMIT after the caller aborted is that abort", async () => {
+  const controller = new AbortController();
+  const sql = {
+    begin: () => {
+      controller.abort("gone");
+      return Promise.reject(new postgres.PostgresError({ code: "57014" }));
+    },
+  } as unknown as SqlClient;
+  await expect(runQuery(sql, query("db" as DatabaseName), controller.signal)).rejects.toMatchObject(
+    { name: "QueryAbortedError", reason: "gone" },
+  );
 });

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import pino from "pino";
 import { beforeEach, describe, expect, test } from "vitest";
-import { UnavailableError } from "#errors.ts";
+import { QueryAbortedError, UnavailableError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
 import { requestLogger, type LoggerEnv } from "#http/middleware/logger.ts";
 import { compress } from "#http/test-utils/index.ts";
@@ -33,6 +33,9 @@ const app = createBaseApp(logger)
   // How the query route reports a statement timeout: a 5xx we chose to send.
   .get("/timeout", () => {
     throw new HTTPException(504, { message: "Query exceeded 25s" });
+  })
+  .get("/aborted", () => {
+    throw new QueryAbortedError();
   })
   .get("/storage-down", () => {
     throw new UnavailableError();
@@ -113,6 +116,17 @@ describe("errors", () => {
     expect(res.status).toBe(499);
     expect(lines[0]).toMatchObject({ level: "error", status: 499 });
     expect(lines[0]!.err).toMatchObject({ type: "Error", message: "kaboom" });
+  });
+
+  // Grafana's refresh aborts the query: info. An abort the client didn't cause stays an error.
+  test.for([
+    [499, "info"],
+    [500, "error"],
+  ] as const)("an aborted query answered %i logs at %s", async ([status, level]) => {
+    const signal = status === 499 ? AbortSignal.abort() : undefined;
+    const res = await app.request("/aborted", { signal });
+    expect(res.status).toBe(status);
+    expect(lines[0]).toMatchObject({ level, status });
   });
 
   // `errorHandler` answers 499 here, so the line's status is not the one that was thrown. Reading

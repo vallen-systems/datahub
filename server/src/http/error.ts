@@ -8,7 +8,7 @@ import { UnavailableError } from "#errors.ts";
 import type { Problem } from "./error.schema.ts";
 
 // Non-standard (nginx) "Client Closed Request": the client disconnected before we responded.
-const CLIENT_CLOSED_REQUEST = 499 as ContentfulStatusCode;
+export const CLIENT_CLOSED_REQUEST = 499 as ContentfulStatusCode;
 
 // Reason phrases Node's `STATUS_CODES` either does not know or still spells the old way.
 const CUSTOM_STATUS_CODES: Partial<Record<number, string>> = {

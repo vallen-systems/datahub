@@ -94,7 +94,7 @@ export function isUniqueViolation(err: unknown): boolean {
   return isSqlState(err, "23505");
 }
 
-function isStatementTimeout(err: unknown): boolean {
+export function isStatementTimeout(err: unknown): boolean {
   return isSqlState(err, "57014");
 }
 

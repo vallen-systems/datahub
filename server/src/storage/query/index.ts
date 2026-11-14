@@ -1,6 +1,12 @@
 import { QueryAbortedError, QueryTimeoutError } from "#errors.ts";
 import type { Milliseconds } from "#types.ts";
-import { INT8_ARRAY_OID, abortable, withStatementTimeout, type SqlClient } from "../client.ts";
+import {
+  INT8_ARRAY_OID,
+  abortable,
+  isStatementTimeout,
+  withStatementTimeout,
+  type SqlClient,
+} from "../client.ts";
 import { decodeResult } from "./decode.ts";
 import { planQuery } from "./plan.ts";
 import { renderSql } from "./render.ts";
@@ -42,6 +48,10 @@ export async function runQuery(
     // Our own deadline, not the caller hanging up: report it as the timeout it is.
     if (err instanceof QueryAbortedError && deadline.aborted) {
       throw new QueryTimeoutError(QUERY_DEADLINE);
+    }
+    // A cancel landing on COMMIT, past `abortable`: the caller's abort all the same.
+    if (isStatementTimeout(err) && signal?.aborted) {
+      throw new QueryAbortedError(signal.reason, { cause: err });
     }
     throw err;
   }
