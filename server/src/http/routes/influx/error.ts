@@ -2,7 +2,7 @@ import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { STATUS_CODES } from "node:http";
-import { UnavailableError, UnknownDatabaseError } from "#errors.ts";
+import { UnavailableError } from "#errors.ts";
 import { errorHandler, RETRY_AFTER_SECONDS } from "#http/error.ts";
 
 export type InfluxVersion = "v1" | "v2";
@@ -19,11 +19,6 @@ const V2_CODES: Partial<Record<number, string>> = {
 function toStatus(err: Error): { status: ContentfulStatusCode; message: string } {
   if (err instanceof HTTPException) {
     return { status: err.status, message: err.message || STATUS_CODES[err.status] || "error" };
-  }
-  // Only on a `"*"` token, which auth doesn't check against existing databases. Never "database
-  // not found": Telegraf's v1 output answers it with CREATE DATABASE and a retry, forever.
-  if (err instanceof UnknownDatabaseError) {
-    return { status: 404, message: `unknown database "${err.database}"` };
   }
   if (err instanceof UnavailableError) return { status: 503, message: "temporarily unavailable" };
   return { status: 500, message: "internal error" };

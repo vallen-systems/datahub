@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import type { HonoRequest } from "hono";
 import { HTTPException } from "hono/http-exception";
 import assert from "node:assert/strict";
+import { UnknownDatabaseError } from "#errors.ts";
 import { createOperation, createRouter, RETRY_AFTER_HEADER } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { isReservedColumnName, NAME_PATTERN } from "#http/name.schema.ts";
@@ -295,7 +296,18 @@ export function createWriteRoute(storage: WritePort, version: InfluxVersion) {
     async (c) => {
       const { database, precision } = c.req.valid("query");
       const authorized = requireDatabase(c, database);
-      await write(storage, authorized, await readBody(c.req), precision);
+      try {
+        await write(storage, authorized, await readBody(c.req), precision);
+      } catch (err) {
+        // Never "database not found": Telegraf's v1 output answers it with CREATE DATABASE, forever.
+        if (err instanceof UnknownDatabaseError) {
+          throw new HTTPException(404, {
+            message: `unknown database "${err.database}"`,
+            cause: err,
+          });
+        }
+        throw err;
+      }
       return c.body(null, 204);
     },
     throwInvalid,

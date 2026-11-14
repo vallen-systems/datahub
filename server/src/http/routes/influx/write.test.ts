@@ -247,11 +247,13 @@ describe("errors", () => {
     expect(await res.json()).toEqual({ error });
   });
 
-  test("an unknown database is 404, never 'database not found'", async () => {
+  test("an unknown database is 404 logged at info, never 'database not found'", async () => {
+    const info = vi.spyOn(SILENT_LOGGER, "info");
     fake.error = new UnknownDatabaseError("plant-a");
     const res = await post(V1, "cpu v=1");
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'unknown database "plant-a"' });
+    expect(info).toHaveBeenCalledWith(expect.objectContaining({ status: 404 }), "request");
   });
 
   test.for([
