@@ -38,6 +38,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           include: ["e2e/**/*.test.ts"],
+          setupFiles: ["src/http/test-utils/undocumented-setup.ts"],
           ...postgresProject,
         },
       },

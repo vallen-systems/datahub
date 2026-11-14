@@ -60,3 +60,12 @@ test("a token sees only its database", async ({ app, admin, upload }) => {
 
   expect((await admin.delete("/v1/databases/other")).status).toBe(204);
 });
+
+test("a token for a database that does not exist is 422", async ({ admin }) => {
+  const res = await admin.post("/v1/tokens", {
+    name: "orphan",
+    databases: ["missing"],
+    permissions: ["database:write"],
+  });
+  expect(res.status).toBe(422);
+});

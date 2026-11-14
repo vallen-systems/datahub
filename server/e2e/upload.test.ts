@@ -195,3 +195,13 @@ test("a hit channel stores CHAN as a tag, read back as JSON and CSV", async ({
       "2020-01-01T12:00:01.000037Z,1,,3.0\n",
   );
 });
+
+test("adding attributes to an unknown virtual channel is 422", async ({ upload }) => {
+  expect((await upload.post(`${VJSON}/setup`, SETUP)).status).toBe(201);
+  const res = await upload.post(`${VJSON}/commands`, {
+    commands: [
+      { cmdName: "addVirtualChannelAttributes", virtualChannelId: "nope", attributes: ["A"] },
+    ],
+  });
+  expect(res.status).toBe(422);
+});
