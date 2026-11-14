@@ -1,6 +1,6 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { createBaseApp } from "#http/factory.ts";
-import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { DatabaseName } from "#types.ts";
 import { createDevRoute, type DevPort } from "./dev.ts";
 

@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { createProvisionedToken } from "#auth.ts";
 import { createApp } from "#http/app.ts";
-import { SILENT_LOGGER } from "#http/test-utils.ts";
+import { SILENT_LOGGER } from "#http/test-utils/index.ts";
 import { createPools } from "#storage/client.ts";
 import { Storage } from "#storage/index.ts";
 import { test as storageTest } from "#storage/test-utils/index.ts";

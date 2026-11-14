@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { DELTA_T_FN, STAT_FNS } from "#http/routes/vjson/constants.ts";
-import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Storage } from "#storage/index.ts";
 import pkg from "../../package.json" with { type: "json" };
 import { createApp } from "./app.ts";

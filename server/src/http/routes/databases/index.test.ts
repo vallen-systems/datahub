@@ -7,7 +7,7 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
-import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { ReadRow } from "#storage/index.ts";
 import { tag } from "#test-utils.ts";
 import type {

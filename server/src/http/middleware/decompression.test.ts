@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createBaseApp } from "#http/factory.ts";
-import { compress, SILENT_LOGGER } from "#http/test-utils.ts";
+import { compress, SILENT_LOGGER } from "#http/test-utils/index.ts";
 
 const app = createBaseApp(SILENT_LOGGER).post("/", async (c) => c.text(await c.req.text()));
 

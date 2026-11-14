@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { hashToken } from "#auth.ts";
-import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Storage } from "#storage/index.ts";
 import type { DatabaseName } from "#types.ts";
 import { createApp } from "./app.ts";

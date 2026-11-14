@@ -1,3 +1,4 @@
+// Tests wrap `createRoute` to check every error answer is documented: see test-utils/undocumented-setup.ts.
 import { createRoute, OpenAPIHono, type RouteConfig, type z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";

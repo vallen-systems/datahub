@@ -12,7 +12,7 @@ import { asHttpError } from "#http/error.ts";
 import { createOperation, createRouter } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
-import { jsonContent, jsonContentRequired } from "#http/openapi/content.ts";
+import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
 import type { Dimension, Query, StoragePort, TimeRange } from "#storage/index.ts";
 import type { DatabaseName, Microseconds, Milliseconds } from "#types.ts";
@@ -60,6 +60,11 @@ export function createQueryRoute(storage: QueryPort) {
       },
       responses: {
         200: jsonContent(JsonFramesSchema, "The query result as Grafana JSON data frames."),
+        422: problemContent(
+          422,
+          "The query names an unknown database, table or column, or cannot run.",
+        ),
+        504: problemContent(504, "The query took too long."),
       },
     }),
     async (c) => {

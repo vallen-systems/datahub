@@ -8,7 +8,7 @@ import {
   type ProblemResponse,
 } from "./openapi/content.ts";
 import { requireToken } from "./openapi/security.ts";
-import { compress, SILENT_LOGGER } from "./test-utils.ts";
+import { compress, SILENT_LOGGER } from "./test-utils/index.ts";
 
 const NameSchema = z.object({ name: z.string() });
 

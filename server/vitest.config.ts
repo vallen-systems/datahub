@@ -21,6 +21,7 @@ export default defineConfig({
           name: "api",
           include: ["src/**/*.test.ts"],
           exclude: [...configDefaults.exclude, "src/storage/**"],
+          setupFiles: ["src/http/test-utils/undocumented-setup.ts"],
           sequence: { groupOrder: 0 },
         },
       },

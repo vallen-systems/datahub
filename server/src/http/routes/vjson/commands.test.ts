@@ -1,6 +1,6 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { createBaseApp } from "#http/factory.ts";
-import { AUTH_HEADER, createTestToken, fakeWrite, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, fakeWrite, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Schema } from "#storage/index.ts";
 import { columnFrom } from "#test-utils.ts";
 import type { Attribute, AttributeName, Table, TableName, DatabaseName } from "#types.ts";

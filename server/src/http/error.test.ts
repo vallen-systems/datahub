@@ -3,7 +3,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { describe, expect, test } from "vitest";
 import { UnavailableError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
-import { SILENT_LOGGER } from "#http/test-utils.ts";
+import { SILENT_LOGGER } from "#http/test-utils/index.ts";
 
 const app = createBaseApp(SILENT_LOGGER)
   .get("/error", () => {

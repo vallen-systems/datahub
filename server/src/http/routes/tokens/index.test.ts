@@ -2,7 +2,7 @@ import { describe, expect, test, vi, beforeEach } from "vitest";
 import { PROVISIONED_TOKEN_NAME, type Token, type TokenName } from "#auth.ts";
 import { DuplicateTokenError, UnknownTokenError, UnknownDatabaseError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
-import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { DatabaseName } from "#types.ts";
 import type { CreateTokenResponseInput } from "./index.schema.ts";
 import { createTokensRoute, type TokensPort } from "./index.ts";

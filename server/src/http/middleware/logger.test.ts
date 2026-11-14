@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { UnavailableError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
 import { requestLogger, type LoggerEnv } from "#http/middleware/logger.ts";
-import { compress } from "#http/test-utils.ts";
+import { compress } from "#http/test-utils/index.ts";
 
 // `silent` in vitest does not muzzle pino, so capture the stream. Level formatter as production's.
 const lines: Record<string, unknown>[] = [];

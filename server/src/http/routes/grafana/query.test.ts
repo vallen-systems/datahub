@@ -9,7 +9,7 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
-import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import { columnFrom } from "#test-utils.ts";
 import type { EpochMicroseconds, DatabaseName, Milliseconds } from "#types.ts";
 import type { JsonFrame } from "./frames.ts";

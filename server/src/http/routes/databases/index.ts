@@ -228,6 +228,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       request: { params: TableParamsSchema },
       responses: {
         200: { description: "The table's tag columns, each with its distinct values." },
+        404: UNKNOWN_TABLE,
       },
     }),
     async (c) => {

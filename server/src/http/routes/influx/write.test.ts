@@ -7,7 +7,7 @@ import {
   createTestToken,
   fakeWrite,
   SILENT_LOGGER,
-} from "#http/test-utils.ts";
+} from "#http/test-utils/index.ts";
 import type { Schema } from "#storage/index.ts";
 import { field, tag } from "#test-utils.ts";
 import type { Column, DatabaseName, TableName } from "#types.ts";

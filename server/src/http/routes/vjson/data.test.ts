@@ -1,7 +1,7 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { UnknownDatabaseError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
-import { AUTH_HEADER, createTestToken, fakeWrite, SILENT_LOGGER } from "#http/test-utils.ts";
+import { AUTH_HEADER, createTestToken, fakeWrite, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Schema } from "#storage/index.ts";
 import { field, tag } from "#test-utils.ts";
 import type { Column, Table, TableName, DatabaseName } from "#types.ts";

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createApp } from "#http/app.ts";
-import { SILENT_LOGGER } from "#http/test-utils.ts";
+import { SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Storage } from "#storage/index.ts";
 
 test("the committed openapi.json matches the served document", async () => {
