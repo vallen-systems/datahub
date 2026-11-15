@@ -28,7 +28,9 @@ export const CreateTokenRequestSchema = z
       .union([ALL_DATABASES, z.array(DatabaseNameSchema)])
       .describe("The databases that the permissions of the token apply to."),
     expiresAt: InstantSchema.optional()
-      .describe("When the token expires. Omit for a token that never expires.")
+      .describe(
+        "When the token expires. Must be in the future. Omit for a token that never expires.",
+      )
       .openapi({ examples: ["2099-01-01T00:00:00Z"] }),
   })
   .openapi("CreateTokenRequest", {

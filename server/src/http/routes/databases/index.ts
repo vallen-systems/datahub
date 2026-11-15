@@ -267,7 +267,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
           },
         },
         404: UNKNOWN_TABLE,
-        422: problemContent(422, "A `select` entry is not a field.", {
+        422: problemContent(422, "A `select` entry is unknown or not a field.", {
           "not-a-field": { detail: "Not a field: hits/CHAN" },
           "unknown-column": { detail: "Unknown column: hits/RMSS" },
         }),

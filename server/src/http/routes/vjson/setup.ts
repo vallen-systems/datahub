@@ -5,7 +5,7 @@ import { requireToken } from "#http/openapi/security.ts";
 import type { StoragePort } from "#storage/index.ts";
 import { DatabaseQuerySchema } from "./common.schema.ts";
 import { hasSetup, parseSetup, serializeSetup, SetupExistsError } from "./converters.ts";
-import { problemExamples, toHttpException } from "./error.ts";
+import { problemExamples, toHttpException, UNKNOWN_DATABASE } from "./error.ts";
 import { CreateSetupResponseSchema, SetupReadSchema, SetupSchema } from "./setup.schema.ts";
 
 export type SetupPort = AuthPort & StoragePort<"getSchema" | "write">;
@@ -57,7 +57,7 @@ export function createSetupRoute(storage: SetupPort) {
           "The database already has tables or attributes, or a virtual channel has an attribute twice.",
           problemExamples("setup-exists", "duplicate-virtual-channel-attribute"),
         ),
-        404: problemContent(404, "The database does not exist."),
+        404: UNKNOWN_DATABASE,
         422: problemContent(
           422,
           "A virtual channel uses an undeclared attribute, or an attribute other than `AbsDateTime` has the type `dateTime`.",

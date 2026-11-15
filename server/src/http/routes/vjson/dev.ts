@@ -1,12 +1,12 @@
 import { createOperation, createRouter } from "#http/factory.ts";
 import { requireDatabase, LEGACY_UPLOAD_HEADER, type AuthPort } from "#http/middleware/auth.ts";
-import { jsonContent, problemContent } from "#http/openapi/content.ts";
+import { jsonContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
 import type { StoragePort } from "#storage/index.ts";
 import { dedent } from "#utils.ts";
 import { DatabaseQuerySchema } from "./common.schema.ts";
 import { RecreateDatabaseResponseSchema } from "./dev.schema.ts";
-import { toHttpException } from "./error.ts";
+import { toHttpException, UNKNOWN_DATABASE } from "./error.ts";
 
 export type DevPort = AuthPort & StoragePort<"deleteData" | "resetDatabase">;
 
@@ -27,7 +27,7 @@ export function createDevRoute(storage: DevPort) {
       request: { query: DatabaseQuerySchema },
       responses: {
         204: { description: "The data was deleted." },
-        404: problemContent(404, "The database does not exist."),
+        404: UNKNOWN_DATABASE,
       },
     }),
     async (c) => {
@@ -54,7 +54,7 @@ export function createDevRoute(storage: DevPort) {
       request: { query: DatabaseQuerySchema },
       responses: {
         200: jsonContent(RecreateDatabaseResponseSchema, "The data and the setup were deleted."),
-        404: problemContent(404, "The database does not exist."),
+        404: UNKNOWN_DATABASE,
       },
     }),
     async (c) => {

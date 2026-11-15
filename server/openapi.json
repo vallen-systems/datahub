@@ -260,7 +260,7 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time",
-            "description": "When the token expires. Omit for a token that never expires.",
+            "description": "When the token expires. Must be in the future. Omit for a token that never expires.",
             "examples": [
               "2099-01-01T00:00:00Z"
             ]
@@ -2734,7 +2734,7 @@
             }
           },
           "422": {
-            "description": "A `select` entry is not a field.",
+            "description": "A `select` entry is unknown or not a field.",
             "content": {
               "application/problem+json": {
                 "examples": {
@@ -3032,11 +3032,12 @@
             "content": {
               "application/problem+json": {
                 "examples": {
-                  "default": {
+                  "unknown-database": {
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "message": "Not Found"
+                      "detail": "Database \"plant-a\" does not exist",
+                      "message": "Database \"plant-a\" does not exist"
                     }
                   }
                 },
@@ -3285,11 +3286,12 @@
             "content": {
               "application/problem+json": {
                 "examples": {
-                  "default": {
+                  "unknown-database": {
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "message": "Not Found"
+                      "detail": "Database \"plant-a\" does not exist",
+                      "message": "Database \"plant-a\" does not exist"
                     }
                   }
                 },
@@ -3483,11 +3485,12 @@
             "content": {
               "application/problem+json": {
                 "examples": {
-                  "default": {
+                  "unknown-database": {
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "message": "Not Found"
+                      "detail": "Database \"plant-a\" does not exist",
+                      "message": "Database \"plant-a\" does not exist"
                     }
                   }
                 },
@@ -3743,11 +3746,12 @@
             "content": {
               "application/problem+json": {
                 "examples": {
-                  "default": {
+                  "unknown-database": {
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "message": "Not Found"
+                      "detail": "Database \"plant-a\" does not exist",
+                      "message": "Database \"plant-a\" does not exist"
                     }
                   }
                 },
@@ -3902,11 +3906,12 @@
             "content": {
               "application/problem+json": {
                 "examples": {
-                  "default": {
+                  "unknown-database": {
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "message": "Not Found"
+                      "detail": "Database \"plant-a\" does not exist",
+                      "message": "Database \"plant-a\" does not exist"
                     }
                   }
                 },

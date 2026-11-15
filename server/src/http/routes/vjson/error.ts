@@ -10,6 +10,7 @@ import {
   UnknownDatabaseError,
 } from "#errors.ts";
 import type { ProblemOverrides } from "#http/error.ts";
+import { problemContent } from "#http/openapi/content.ts";
 import { NoSetupError, SetupExistsError, UnsupportedTypeError } from "./converters.ts";
 
 type Problem = {
@@ -72,6 +73,7 @@ const PROBLEM_SAMPLES = {
   "unsupported-type": new UnsupportedTypeError("MyTime", "dateTime"),
   "setup-exists": new SetupExistsError(),
   "no-setup": new NoSetupError(),
+  "unknown-database": new UnknownDatabaseError("plant-a"),
 };
 
 /**
@@ -89,3 +91,9 @@ export function problemExamples(
     }),
   );
 }
+
+export const UNKNOWN_DATABASE = problemContent(
+  404,
+  "The database does not exist.",
+  problemExamples("unknown-database"),
+);

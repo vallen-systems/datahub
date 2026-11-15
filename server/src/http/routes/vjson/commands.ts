@@ -19,7 +19,7 @@ import {
   parseVirtualChannel,
   type AttributeDict,
 } from "./converters.ts";
-import { problemExamples, toHttpException } from "./error.ts";
+import { problemExamples, toHttpException, UNKNOWN_DATABASE } from "./error.ts";
 
 const COMMAND_ORDER: Record<Command["cmdName"], number> = {
   addAttribute: 0,
@@ -83,7 +83,7 @@ export function createCommandsRoute(storage: CommandsPort) {
       },
       responses: {
         201: jsonContent(ApplyCommandsResponseSchema, "The numbers of applied commands."),
-        404: problemContent(404, "The database does not exist."),
+        404: UNKNOWN_DATABASE,
         409: problemContent(
           409,
           "There is no setup, an attribute or virtual channel already exists, or a virtual channel would have an attribute twice.",

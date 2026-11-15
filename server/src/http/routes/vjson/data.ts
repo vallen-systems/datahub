@@ -2,7 +2,7 @@ import { UnknownTableError } from "#errors.ts";
 import { createOperation, createRouter } from "#http/factory.ts";
 import { requireDatabase, LEGACY_UPLOAD_HEADER, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
-import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
+import { jsonContent, jsonContentRequired } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
 import type { WriteBatch, Schema, StoragePort } from "#storage/index.ts";
 import type { EpochMicroseconds, Table, TableName, TagSet } from "#types.ts";
@@ -13,7 +13,7 @@ import {
   UploadDataResponseSchema,
   type UploadDataResponse,
 } from "./data.schema.ts";
-import { toHttpException, vjsonProblem } from "./error.ts";
+import { toHttpException, UNKNOWN_DATABASE, vjsonProblem } from "./error.ts";
 
 export type DataPort = AuthPort & StoragePort<"write">;
 
@@ -83,7 +83,7 @@ export function createDataRoute(storage: DataPort) {
       },
       responses: {
         201: jsonContent(UploadDataResponseSchema, "The result for each virtual channel."),
-        404: problemContent(404, "The database does not exist."),
+        404: UNKNOWN_DATABASE,
       },
     }),
     async (c) => {
