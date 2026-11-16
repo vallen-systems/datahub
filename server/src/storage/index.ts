@@ -37,7 +37,7 @@ function guard<S>(sql: S): Run<S> {
 /**
  * Every storage operation the rest of the application can perform, bound to the pools.
  * Each method delegates to a domain module in `./`, which take the handle as their first argument.
- * Transient driver failures surface as `UnavailableError`, except those `read` rows raise while
+ * Transient driver failures surface as `UnavailableError`, including those `read` rows raise while
  * draining.
  */
 export class Storage {

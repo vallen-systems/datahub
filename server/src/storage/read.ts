@@ -1,4 +1,4 @@
-import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { UnavailableError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import type {
   Column,
   ColumnName,
@@ -7,7 +7,7 @@ import type {
   TableName,
   TagSet,
 } from "#types.ts";
-import type { SqlClient } from "./client.ts";
+import { isTransientError, type SqlClient } from "./client.ts";
 import type { TimeRange } from "./query/types.ts";
 import { requireColumn, resolveTables } from "./tables.ts";
 import type { ColumnId, TagSetId } from "./types.ts";
@@ -99,6 +99,8 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
           }
         }
         if (row) yield row;
+      } catch (err) {
+        throw isTransientError(err) ? new UnavailableError({ cause: err }) : err;
       } finally {
         await finish();
       }

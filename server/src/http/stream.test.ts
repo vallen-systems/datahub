@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { streamChunks } from "./stream.ts";
+import { ClientIdleError, streamChunks } from "./stream.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -21,7 +21,7 @@ test.for([0, 1])("a client idle after %i reads ends the read", async (reads) => 
   for (let i = 0; i < reads; i++) await reader.read();
   await vi.runAllTimersAsync();
   expect(rows.return).toHaveBeenCalled();
-  await expect(reader.read()).rejects.toThrow("Client idle for 30000 ms");
+  await expect(reader.read()).rejects.toThrow(ClientIdleError);
 });
 
 test("a slow chunk is not idle", async () => {

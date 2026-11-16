@@ -1,10 +1,14 @@
+import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import pino from "pino";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { QueryAbortedError, UnavailableError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
 import { requestLogger, type LoggerEnv } from "#http/middleware/logger.ts";
+import { ClientIdleError } from "#http/stream.ts";
 import { compress } from "#http/test-utils/index.ts";
 
 // `silent` in vitest does not muzzle pino, so capture the stream. Level formatter as production's.
@@ -43,7 +47,31 @@ const app = createBaseApp(logger)
   .get("/non-error", () => {
     const notAnError: unknown = { code: "E_WEIRD" };
     throw notAnError;
+  })
+  .get("/stream/:end", (c) => c.body(bodyEnding(c.req.param("end"))))
+  .get("/late", async (c) => {
+    entered.resolve();
+    await new Promise((resolve) => c.req.raw.signal.addEventListener("abort", resolve));
+    return c.text("late");
   });
+
+// Each sends a chunk, then ends this way a little later, once its headers are out.
+const ENDINGS: Record<string, (ctrl: ReadableStreamDefaultController<Uint8Array>) => void> = {
+  drain: (ctrl) => ctrl.close(),
+  idle: (ctrl) => ctrl.error(new ClientIdleError("Client idle")),
+  hang: () => {},
+};
+
+function bodyEnding(end: string) {
+  return new ReadableStream<Uint8Array>({
+    start(ctrl) {
+      ctrl.enqueue(new TextEncoder().encode("a"));
+      setTimeout(() => ENDINGS[end]!(ctrl), 50);
+    },
+  });
+}
+
+let entered = Promise.withResolvers<void>();
 
 beforeEach(() => {
   lines.length = 0;
@@ -64,80 +92,39 @@ describe("completion line", () => {
   });
 });
 
-describe("request id", () => {
-  // The header survives the throw, so a reported 500 can be matched to its line.
-  test("an unhandled throw still answers and logs the id", async () => {
-    const res = await app.request("/boom");
-    expect(res.status).toBe(500);
-    expect(res.headers.get("X-Request-Id")).toBe(lines[0]!.requestId);
-  });
-});
-
 describe("level", () => {
-  test("a 5xx logs at error", async () => {
-    await app.request("/unavailable");
-    expect(lines[0]!.level).toBe("error");
-  });
+  // `err` is the throw's type when the line keeps it.
+  test.for([
+    // Nothing threw: a 5xx we merely returned is a real fault.
+    ["/unavailable", false, 503, "error", undefined],
+    ["/boom", false, 500, "error", "Error"],
+    // Grafana cancels on every refresh, so the 499 path is where real bugs hide.
+    ["/boom", true, 499, "error", "Error"],
+    // The API working: the status alone carries it.
+    ["/teapot", false, 418, "info", undefined],
+    // A 5xx we chose to send is recoverable: out of the error band, but the line says which query
+    // timed out. Also once `errorHandler` answers 499, which would read as info.
+    ["/timeout", false, 504, "warn", "HTTPException"],
+    ["/timeout", true, 499, "warn", "HTTPException"],
+    // Grafana's refresh aborts the query. An abort the client didn't cause stays an error.
+    ["/aborted", true, 499, "info", undefined],
+    ["/aborted", false, 500, "error", "QueryAbortedError"],
+    // An outage, not a bug.
+    ["/storage-down", false, 503, "warn", "UnavailableError"],
+  ] as const)(
+    "%s (client gone: %s) answers %i, logs at %s with err %s",
+    async ([path, gone, status, level, err]) => {
+      const res = await app.request(path, { signal: gone ? AbortSignal.abort() : undefined });
+      expect(res.status).toBe(status);
+      // The id survives a throw, so a reported 500 can be matched to its line.
+      expect(res.headers.get("X-Request-Id")).toBe(lines[0]!.requestId);
+      expect(lines).toMatchObject([{ level, status }]);
+      expect((lines[0]!.err as { type: string } | undefined)?.type).toBe(err);
+    },
+  );
 });
 
 describe("errors", () => {
-  test("an unhandled throw logs at error, under err", async () => {
-    const res = await app.request("/boom");
-    expect(res.status).toBe(500);
-    expect(lines[0]).toMatchObject({ level: "error", status: 500 });
-    expect(lines[0]!.err).toMatchObject({ type: "Error", message: "kaboom" });
-  });
-
-  test("a thrown HTTPException is the API working: the status alone carries it", async () => {
-    const res = await app.request("/teapot");
-    expect(res.status).toBe(418);
-    expect(lines[0]).toMatchObject({ level: "info", status: 418 });
-    expect(lines[0]!.err).toBeUndefined();
-  });
-
-  // A 5xx we chose to send is recoverable and client-caused: it keeps the throw site, so the line
-  // says which query timed out, but stays out of the band that means "someone look at this".
-  test("a 5xx we chose to send logs at warn, still carrying what threw", async () => {
-    const res = await app.request("/timeout");
-    expect(res.status).toBe(504);
-    expect(lines[0]).toMatchObject({ level: "warn", status: 504 });
-    expect(lines[0]!.err).toMatchObject({ message: "Query exceeded 25s" });
-  });
-
-  test("unavailable storage logs at warn, keeping the throw", async () => {
-    await app.request("/storage-down");
-    expect(lines[0]).toMatchObject({ level: "warn", err: { type: "UnavailableError" } });
-  });
-
-  // Grafana cancels on every dashboard refresh, so the 499 path is where real bugs hide. Who is
-  // left to read the answer does not decide whether the throw was one.
-  test("an unhandled throw is an error even once the client is gone", async () => {
-    const res = await app.request("/boom", { signal: AbortSignal.abort() });
-    expect(res.status).toBe(499);
-    expect(lines[0]).toMatchObject({ level: "error", status: 499 });
-    expect(lines[0]!.err).toMatchObject({ type: "Error", message: "kaboom" });
-  });
-
-  // Grafana's refresh aborts the query: info. An abort the client didn't cause stays an error.
-  test.for([
-    [499, "info"],
-    [500, "error"],
-  ] as const)("an aborted query answered %i logs at %s", async ([status, level]) => {
-    const signal = status === 499 ? AbortSignal.abort() : undefined;
-    const res = await app.request("/aborted", { signal });
-    expect(res.status).toBe(status);
-    expect(lines[0]).toMatchObject({ level, status });
-  });
-
-  // `errorHandler` answers 499 here, so the line's status is not the one that was thrown. Reading
-  // the level off the answer would file this under info and drop the only record of the timeout.
-  test("a 5xx we chose to send keeps its level once the client is gone", async () => {
-    const res = await app.request("/timeout", { signal: AbortSignal.abort() });
-    expect(res.status).toBe(499);
-    expect(lines[0]).toMatchObject({ level: "warn", status: 499 });
-    expect(lines[0]!.err).toMatchObject({ message: "Query exceeded 25s" });
-  });
-
   // The one case where nothing answered: no normalizer, and Hono re-throws a non-Error past
   // `onError`. Reading `c.res` alone would fabricate a 200 and call the crash a success.
   test("a throw that escapes is a 500, not the response Hono invents", async () => {
@@ -154,6 +141,58 @@ describe("errors", () => {
   test("a non-Error throw carries what the normalizer made of it", async () => {
     await app.request("/non-error");
     expect(lines[0]!.err).toMatchObject({ message: "Non-Error thrown: { code: 'E_WEIRD' }" });
+  });
+});
+
+// Real sockets: `app.request` has no `outgoing`, so it writes the line at once.
+describe("streamed body", () => {
+  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+  let origin: string;
+  beforeAll(async () => {
+    if (!server.listening) await once(server, "listening");
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => void server.close());
+
+  const line = async () => {
+    await vi.waitFor(() => expect(lines).toHaveLength(1));
+    return lines[0]!;
+  };
+
+  test("logs its one line once the body is sent, timing all of it", async () => {
+    const res = await fetch(`${origin}/stream/drain`);
+    expect(await res.text()).toBe("a");
+    expect(await line()).toMatchObject({ level: "info", status: 200 });
+    expect(lines[0]!.durationMs).toBeGreaterThanOrEqual(40);
+  });
+
+  // Info, yet keeping the throw: else the cut reads as a full body.
+  test("a body cut for an idle client logs at info, keeping the throw", async () => {
+    const res = await fetch(`${origin}/stream/idle`);
+    await expect(res.text()).rejects.toThrow();
+    expect(await line()).toMatchObject({
+      level: "info",
+      status: 200,
+      err: { type: "ClientIdleError" },
+    });
+  });
+
+  test("a client that leaves mid-body logs 499 at info", async () => {
+    const abort = new AbortController();
+    const res = await fetch(`${origin}/stream/hang`, { signal: abort.signal });
+    await res.body!.getReader().read();
+    abort.abort();
+    expect(await line()).toMatchObject({ level: "info", status: 499 });
+  });
+
+  test("a client that leaves before the headers logs 499 at info", async () => {
+    entered = Promise.withResolvers();
+    const abort = new AbortController();
+    const res = fetch(`${origin}/late`, { signal: abort.signal }).catch(() => {});
+    await entered.promise;
+    abort.abort();
+    await res;
+    expect(await line()).toMatchObject({ level: "info", status: 499 });
   });
 });
 

@@ -3,10 +3,12 @@ import type { Milliseconds } from "#types.ts";
 /** A chunk unread or not drained this long ends the read, freeing its connection and socket. */
 const CLIENT_IDLE = 30_000 as Milliseconds;
 
+/** The client stopped pulling the body. */
+export class ClientIdleError extends Error {}
+
 /**
- * An encoder's chunks of `rows` as a body. Ending the body returns `rows` directly, which stops
- * after the batch in flight. Idle is time between pulls, not a slow chunk. An error cuts the body
- * short.
+ * An encoder's chunks of `rows` as a body. An error cuts it short; ending it returns `rows`, which
+ * stops after the batch in flight. Idle means no pull, not a slow chunk.
  */
 export function streamChunks(
   rows: { return(): Promise<unknown> },
@@ -22,7 +24,7 @@ export function streamChunks(
       ctrl.enqueue(typeof next.value === "string" ? encoder.encode(next.value) : next.value);
       timer = setTimeout(() => {
         // Error first: a pull after `return()` would see the rows end and close a truncated body.
-        ctrl.error(new Error(`Client idle for ${CLIENT_IDLE} ms`));
+        ctrl.error(new ClientIdleError(`Client idle for ${CLIENT_IDLE} ms`));
         rows.return().catch(() => {});
       }, CLIENT_IDLE);
     },
