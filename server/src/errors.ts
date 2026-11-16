@@ -167,7 +167,7 @@ export class QueryTooLargeError extends Error {
 
 export class QueryTimeoutError extends Error {
   constructor(timeout: Milliseconds) {
-    super(`Query exceeded ${timeout} ms time limit`);
+    super(`Query exceeded the time limit: ${timeout} ms`);
     this.name = "QueryTimeoutError";
   }
 }
