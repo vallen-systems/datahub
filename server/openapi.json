@@ -2476,7 +2476,7 @@
           "databases"
         ],
         "summary": "Read a table's data",
-        "description": "Each row holds `time`, then the tags, then the fields. A missing value is `null`.\nRows are sorted by time, then by tag set.\nWith `select`, only those fields are returned, and only the rows that have one of them.\n`time` is UTC with 6 fractional digits.\nIf the read fails after the `200` status, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.\nThere is no row limit. For long ranges, read in parts.",
+        "description": "Each row holds `time`, then the tags, then the fields. A missing value is `null`.\nRows are sorted by time, then by tag set.\nWith `select`, only those fields are returned, and only the rows that have one of them.\n`time` is UTC with 6 fractional digits.\nIf the read fails after its first row, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.\nThere is no row limit. For long ranges, read in parts.",
         "x-codeSamples": [
           {
             "lang": "python",

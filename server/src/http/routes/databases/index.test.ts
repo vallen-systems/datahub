@@ -2,6 +2,7 @@ import { describe, expect, test, vi, beforeEach } from "vitest";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
+  UnavailableError,
   UnknownColumnError,
   UnknownDatabaseError,
   UnknownTableError,
@@ -178,6 +179,7 @@ describe("GET /:database/tables/:table/data", () => {
     ["csv", "&format=csv", "text/csv; charset=utf-8; header=present"],
   ])("HEAD (%s) checks the table without reading rows", async (_, format, type) => {
     const rows = (async function* () {})();
+    const next = vi.spyOn(rows, "next");
     const end = vi.spyOn(rows, "return");
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
     const res = await app.request(`${path}?${range}${format}`, {
@@ -187,6 +189,7 @@ describe("GET /:database/tables/:table/data", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe(type);
     expect(await res.text()).toBe("");
+    expect(next).not.toHaveBeenCalled();
     expect(end).toHaveBeenCalled();
   });
 
@@ -249,6 +252,43 @@ describe("GET /:database/tables/:table/data", () => {
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
     const res = await app.request(`${path}?${range}${format}`, { headers: AUTH_HEADER });
     expect(count(await res.text())).toBe(3_000);
+  });
+
+  test("a query that fails before its first row answers 503", async () => {
+    const rows = (async function* () {})();
+    vi.spyOn(rows, "next").mockRejectedValue(new UnavailableError());
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
+    const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
+    expect(res.status).toBe(503);
+  });
+
+  test("a client gone during the first row answers 499 and ends the read", async () => {
+    const controller = new AbortController();
+    const rows = (async function* (): AsyncGenerator<ReadRow> {
+      controller.abort();
+      yield [0 as EpochMicroseconds];
+    })();
+    const end = vi.spyOn(rows, "return");
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
+    const res = await app.request(`${path}?${range}`, {
+      headers: AUTH_HEADER,
+      signal: controller.signal,
+    });
+    expect(res.status).toBe(499);
+    expect(end).toHaveBeenCalled();
+  });
+
+  test("an encoder failing on the first row ends the read", async () => {
+    const rows = (async function* (): AsyncGenerator<ReadRow> {
+      // A value without a column: the CSV encoder throws on it.
+      yield [0 as EpochMicroseconds, 1];
+      yield [1 as EpochMicroseconds, 1];
+    })();
+    const end = vi.spyOn(rows, "return");
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
+    const res = await app.request(`${path}?${range}&format=csv`, { headers: AUTH_HEADER });
+    await expect(res.text()).rejects.toThrow();
+    expect(end).toHaveBeenCalled();
   });
 
   test("a failed read cuts the response short", async () => {

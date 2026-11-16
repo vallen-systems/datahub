@@ -3,6 +3,7 @@ import { hasDatabase } from "#auth.ts";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
+  QueryAbortedError,
   UnknownColumnError,
   UnknownDatabaseError,
   UnknownTableError,
@@ -254,7 +255,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         Rows are sorted by time, then by tag set.
         With \`select\`, only those fields are returned, and only the rows that have one of them.
         \`time\` is UTC with 6 fractional digits.
-        If the read fails after the \`200\` status, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.
+        If the read fails after its first row, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.
         There is no row limit. For long ranges, read in parts.
       `,
       request: { params: TableParamsSchema, query: ReadDataQuerySchema },
@@ -287,7 +288,24 @@ export function createDatabasesRoute(storage: DatabasesPort) {
           await result.rows.return();
           return c.body(null, 200, headers);
         }
-        return c.body(streamChunks(result.rows, encoder.encode(result)), 200, headers);
+        // Before the 200: a query that fails to start answers 503.
+        const first = await result.rows.next();
+        // node-server never cancels a closed socket's body: the rows would hold their connection.
+        const { signal } = c.req.raw;
+        if (signal.aborted) {
+          await result.rows.return();
+          throw new QueryAbortedError(signal.reason);
+        }
+        const rows = (async function* () {
+          // An encoder that throws on the first row ends only this wrapper.
+          try {
+            if (!first.done) yield first.value;
+            yield* result.rows;
+          } finally {
+            await result.rows.return();
+          }
+        })();
+        return c.body(streamChunks(result.rows, encoder.encode({ ...result, rows })), 200, headers);
       } catch (err) {
         throw asHttpError(err, {
           404: [UnknownDatabaseError, UnknownTableError],
