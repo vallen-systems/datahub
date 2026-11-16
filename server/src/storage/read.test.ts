@@ -44,6 +44,32 @@ test("select reads only the named fields, in request order", async ({ sql, datab
   expect(await Array.fromAsync(rows)).toEqual([[0, "x", 3, 1]]);
 });
 
+test("rows are ordered by time, then tag set id", async ({ sql, database }) => {
+  await createTable(sql, database, {
+    name: SENSORS,
+    columns: [tag("site"), field("x"), field("y")],
+  });
+  // One set per batch, so ids follow batch order: c, a, b. The last batch writes c's early times.
+  const batches = [
+    batchOf(SENSORS, [2], { x: [1], y: [2] }, [{ site: "c" }]),
+    batchOf(SENSORS, [0, 1, 2], { x: [3, 4, 5], y: [6, null, 7] }, Array(3).fill({ site: "a" })),
+    batchOf(SENSORS, [0, 1], { x: [8, 9], y: [null, 10] }, Array(2).fill({ site: "b" })),
+    batchOf(SENSORS, [1, 0], { x: [11, 12], y: [13, null] }, Array(2).fill({ site: "c" })),
+  ];
+  for (const batch of batches) await writeData(sql, database, batch);
+
+  expect(await readRows(sql, database, SENSORS)).toEqual([
+    [0, "c", 12, null],
+    [0, "a", 3, 6],
+    [0, "b", 8, null],
+    [1, "c", 11, 13],
+    [1, "a", 4, null],
+    [1, "b", 9, 10],
+    [2, "c", 1, 2],
+    [2, "a", 5, 7],
+  ]);
+});
+
 test("a tag in select is refused", async ({ sql, database }) => {
   await createTable(sql, database, { name: SENSORS, columns: [tag("site"), field("a")] });
   const select = ["site"] as ColumnName[];

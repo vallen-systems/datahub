@@ -77,7 +77,7 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
       FROM data
       WHERE column_id = ANY(${fields.map((f) => f.columnId)}::int8[])
         AND time >= ${query.range.from} AND time < ${query.range.to}
-      ORDER BY time, tag_set_id, column_id
+      ORDER BY time
     `.values();
 
     /** Released by the generator's finally, or by return() before the first next(). */
@@ -86,19 +86,23 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
 
     const rowsOf = (async function* () {
       try {
-        let row: ReadRow | undefined;
-        let rowTagSet: TagSetId | undefined;
+        // One time's rows. Sorted here for stable output: in SQL it defeats the columnstore merge.
+        const rows = new Map<TagSetId, ReadRow>();
+        let rowsTime: EpochMicroseconds | undefined;
+        const sorted = () => [...rows.keys()].sort((a, b) => a - b).map((id) => rows.get(id)!);
         for await (const batch of points.cursor(BATCH_POINTS)) {
           for (const [time, tagSetId, columnId, value] of batch as Point[]) {
-            if (row?.[0] !== time || rowTagSet !== tagSetId) {
-              if (row) yield row;
-              row = [time, ...tagValues.get(tagSetId)!, ...noFields];
-              rowTagSet = tagSetId;
+            if (time !== rowsTime) {
+              yield* sorted();
+              rows.clear();
+              rowsTime = time;
             }
+            let row = rows.get(tagSetId);
+            if (!row) rows.set(tagSetId, (row = [time, ...tagValues.get(tagSetId)!, ...noFields]));
             row[slots.get(columnId)!] = value;
           }
         }
-        if (row) yield row;
+        yield* sorted();
       } catch (err) {
         throw isTransientError(err) ? new UnavailableError({ cause: err }) : err;
       } finally {
