@@ -9,7 +9,7 @@
 FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12-alpine AS pnpm
 
 # Build stage: frontend (TypeScript/webpack)
-FROM --platform=$BUILDPLATFORM node:26.13.0-alpine3.24 AS plugin-frontend-builder
+FROM --platform=$BUILDPLATFORM node:26.13.1-alpine3.24 AS plugin-frontend-builder
 COPY --from=pnpm /opt/pnpm /opt/pnpm
 ENV PATH=/opt/pnpm:$PATH
 WORKDIR /plugin

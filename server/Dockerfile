@@ -1,6 +1,6 @@
-FROM ghcr.io/amacneil/dbmate:2.37.0 AS dbmate
+FROM ghcr.io/amacneil/dbmate:2.38.2 AS dbmate
 
-FROM node:26.13.0-alpine3.24 AS deps
+FROM node:26.13.1-alpine3.24 AS deps
 COPY --from=ghcr.io/pnpm/pnpm:12-alpine /opt/pnpm /opt/pnpm
 ENV PATH=/opt/pnpm:$PATH
 WORKDIR /app
@@ -8,7 +8,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/var/cache/pnpm \
     pnpm install --frozen-lockfile --prod --store-dir /var/cache/pnpm
 
-FROM node:26.13.0-alpine3.24
+FROM node:26.13.1-alpine3.24
 
 ENV NODE_ENV=production
 ENV DBMATE_NO_DUMP_SCHEMA=true
