@@ -1,9 +1,14 @@
-import { expect } from "vitest";
-import { ColumnKindError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { expect, vi } from "vitest";
+import {
+  ColumnKindError,
+  UnavailableError,
+  UnknownDatabaseError,
+  UnknownTableError,
+} from "#errors.ts";
 import { field, tag } from "#test-utils.ts";
 import type { ColumnName, DatabaseName, TableName } from "#types.ts";
 import { toEpochMicroseconds } from "#utils.ts";
-import type { SqlClient } from "./client.ts";
+import { createSqlClient, type SqlClient } from "./client.ts";
 import { BATCH_POINTS, read } from "./read.ts";
 import { ALL_TIME, batchOf, createTable, readRows, test, writeData } from "./test-utils/index.ts";
 
@@ -119,4 +124,34 @@ test("rows at either end of the wire's years read back", async ({ sql, database 
     [time[0], 1],
     [time[1], 2],
   ]);
+});
+
+test("a backend terminated between cursor batches fails the read", async ({
+  sql,
+  database,
+  postgresUrl,
+}) => {
+  const time = Array.from({ length: 3 * BATCH_POINTS }, (_, i) => i);
+  await createTable(sql, database, { name: SENSORS, columns: [field("value")] });
+  await writeData(sql, database, batchOf(SENSORS, time, { value: time }));
+  const { promise: lost, resolve: onclose } = Promise.withResolvers<void>();
+  const reader = createSqlClient(postgresUrl, { max: 1, onclose: () => onclose() });
+  try {
+    const { rows } = await read(reader, { database, table: SENSORS, range: ALL_TIME });
+    for (let i = 0; i < BATCH_POINTS / 2; i++) await rows.next();
+    await sql`
+      SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+      WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
+    `;
+    // Processed before the next fetch is sent: the window where the loss went unnoticed.
+    await lost;
+
+    const err = await Array.fromAsync(rows).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UnavailableError);
+    expect((err as Error).cause).toMatchObject({ code: "57P01" });
+    await vi.waitUntil(async () => (await busyBackends(sql)).length === 0, { timeout: 5_000 });
+    expect(await readRows(reader, database, SENSORS)).toHaveLength(time.length);
+  } finally {
+    await reader.end();
+  }
 });
