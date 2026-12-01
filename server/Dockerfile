@@ -1,7 +1,10 @@
 FROM ghcr.io/amacneil/dbmate:2.38.2 AS dbmate
 
-FROM node:26.13.1-alpine3.24 AS deps
-COPY --from=ghcr.io/pnpm/pnpm:12-alpine /opt/pnpm /opt/pnpm
+# Production deps are pure JS, so install them natively instead of under emulation
+FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12-alpine AS pnpm
+
+FROM --platform=$BUILDPLATFORM node:26.13.1-alpine3.24 AS deps
+COPY --from=pnpm /opt/pnpm /opt/pnpm
 ENV PATH=/opt/pnpm:$PATH
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
