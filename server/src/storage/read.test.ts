@@ -89,8 +89,8 @@ test.for([
   ["during a fetch", (rows: AsyncIterator<unknown>) => void rows.next()],
 ] as const)("return() %s ends the read", async ([, before], { sql, database }) => {
   await createTable(sql, database, { name: SENSORS, columns: [field("value")] });
-  // Past one cursor batch, so the cursor is still open when a fetch lands.
-  const time = Array.from({ length: BATCH_POINTS + 1 }, (_, i) => i);
+  // Past two cursor batches, so the one fetched ahead leaves the cursor open.
+  const time = Array.from({ length: 2 * BATCH_POINTS + 1 }, (_, i) => i);
   await writeData(sql, database, batchOf(SENSORS, time, { value: time }));
   const { rows } = await read(sql, { database, table: SENSORS, range: ALL_TIME });
   before(rows);
@@ -99,8 +99,8 @@ test.for([
 });
 
 test("a row split across batches is joined", async ({ sql, database }) => {
-  // 3 fields × 3,334 times: the 10,000-point batch boundary splits the last row.
-  const time = Array.from({ length: 3_334 }, (_, i) => i);
+  // 3 fields per row and a batch size not divisible by 3: the first batch boundary splits a row.
+  const time = Array.from({ length: Math.ceil(BATCH_POINTS / 3) }, (_, i) => i);
   await createTable(sql, database, {
     name: SENSORS,
     columns: ["a", "b", "c"].map((name) => field(name)),
@@ -108,8 +108,9 @@ test("a row split across batches is joined", async ({ sql, database }) => {
   await writeData(sql, database, batchOf(SENSORS, time, { a: time, b: time, c: time }));
 
   const rows = await readRows(sql, database, SENSORS);
-  expect(rows).toHaveLength(3_334);
-  expect(rows.at(-1)).toEqual([3_333, 3_333, 3_333, 3_333]);
+  const last = time.length - 1;
+  expect(rows).toHaveLength(time.length);
+  expect(rows.at(-1)).toEqual([last, last, last, last]);
 });
 
 // Past ±2^53 µs, so read back as the nearest `number`.

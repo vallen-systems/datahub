@@ -13,7 +13,7 @@ import { requireColumn, resolveTables } from "./tables.ts";
 import type { ColumnId, TagSetId } from "./types.ts";
 
 /** Points per cursor batch. */
-export const BATCH_POINTS = 10_000;
+export const BATCH_POINTS = 50_000;
 
 export type ReadQuery = {
   database: DatabaseName;
@@ -31,12 +31,32 @@ export type ReadResult = {
   columns: Column[];
   /**
    * Single use. Holds a connection until drained, failed or `return()`ed: time out an idle consumer.
-   * A `return()` mid-fetch waits for the batch in flight.
+   * The next batch is fetched while rows stream, so a `return()` waits for the batch in flight.
    */
   rows: AsyncIterableIterator<ReadRow> & Required<Pick<AsyncIterator<ReadRow>, "return">>;
 };
 
 type Point = [EpochMicroseconds, TagSetId, ColumnId, number];
+
+/** Asks `source` for its next item before yielding the current one, so the two overlap. */
+async function* prefetched<T>(source: AsyncIterable<T>): AsyncGenerator<T> {
+  const it = source[Symbol.asyncIterator]();
+  let pending = it.next();
+  try {
+    for (;;) {
+      const result = await pending;
+      if (result.done) return;
+      pending = it.next();
+      // Surfaces at the next await; until then the consumer is busy with `result`.
+      pending.catch(() => {});
+      yield result.value;
+    }
+  } finally {
+    // Settled already when the source ended or failed; otherwise wait out the item in flight.
+    await pending.catch(() => {});
+    await it.return?.();
+  }
+}
 
 /**
  * One row per time and tag set, ordered by both. Tags are strings, fields float8, `null` where
@@ -90,7 +110,7 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
         const rows = new Map<TagSetId, ReadRow>();
         let rowsTime: EpochMicroseconds | undefined;
         const sorted = () => [...rows.keys()].sort((a, b) => a - b).map((id) => rows.get(id)!);
-        for await (const batch of points.cursor(BATCH_POINTS)) {
+        for await (const batch of prefetched(points.cursor(BATCH_POINTS))) {
           for (const [time, tagSetId, columnId, value] of batch as Point[]) {
             if (time !== rowsTime) {
               yield* sorted();

@@ -173,6 +173,29 @@ describe("createSqlClient", () => {
     ]);
   });
 
+  test.for([0, 7, -7, 999_999_999_999_999, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER])(
+    "reads int8 %d as a number",
+    async (n, { sql }) => {
+      const [{ v }] = await sql<[{ v: number }]>`SELECT ${String(n)}::int8 AS v`;
+      expect(v).toBe(n);
+    },
+  );
+
+  test.for(["9007199254740992", "-9007199254740992"])(
+    "refuses int8 %s, past a safe integer",
+    async (raw, { sql }) => {
+      await expect(sql`SELECT ${raw}::int8 AS v`).rejects.toThrow(RangeError);
+    },
+  );
+
+  test("reads an int8[] element-wise", async ({ sql }) => {
+    const [{ vs }] = await sql<[{ vs: number[] }]>`
+      SELECT ARRAY[-9007199254740991, 0, 9007199254740991]::int8[] AS vs
+    `;
+    expect(vs).toEqual([Number.MIN_SAFE_INTEGER, 0, Number.MAX_SAFE_INTEGER]);
+    await expect(sql`SELECT ARRAY[9007199254740992]::int8[] AS vs`).rejects.toThrow(RangeError);
+  });
+
   test("pins DateStyle over both the server's default and the caller", async ({ postgresUrl }) => {
     // `Instant.from` reads ISO output and nothing else, so the parser is only as good as this.
     const sql = createSqlClient(postgresUrl, { max: 1, connection: { DateStyle: "SQL, DMY" } });

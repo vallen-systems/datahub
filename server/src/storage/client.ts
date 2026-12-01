@@ -23,6 +23,14 @@ export type Sql = postgres.ISql<CustomTypes>;
 
 type SqlClientOptions = Omit<postgres.Options<Record<string, never>>, "types">;
 
+function parseInt8(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) {
+    throw new RangeError(`Value of type int8 exceeds 2^53: ${raw}`);
+  }
+  return value;
+}
+
 /** One type configuration for the server and the tests. */
 export function createSqlClient(url: string, options: SqlClientOptions): SqlClient {
   return postgres(url, {
@@ -44,12 +52,15 @@ export function createSqlClient(url: string, options: SqlClientOptions): SqlClie
         to: INT8_OID,
         from: [INT8_OID],
         serialize: (value: number) => String(value),
-        parse: (raw: string) => {
-          const value = Number(raw);
-          if (!Number.isSafeInteger(value)) {
-            throw new RangeError(`Value of type int8 exceeds 2^53: ${raw}`);
-          }
-          return value;
+        parse: parseInt8,
+        // No string per value. Up to 15 digits always fit a safe integer.
+        decode: (x: Buffer, start: number, end: number) => {
+          const negative = x[start] === 45; // -
+          const digits = negative ? start + 1 : start;
+          if (end - digits > 15) return parseInt8(x.toString("latin1", start, end));
+          let n = 0;
+          for (let i = digits; i < end; i++) n = n * 10 + x[i]! - 48;
+          return negative ? -n : n;
         },
       },
     },
