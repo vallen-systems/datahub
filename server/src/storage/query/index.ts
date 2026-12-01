@@ -13,11 +13,12 @@ import { renderSql } from "./render.ts";
 import { answersEmpty, resolveQuery } from "./resolve.ts";
 import type { Query, QueryResult } from "./types.ts";
 
-/** Per statement: at most two extent scans and the aggregation scan, each capped on its own. */
-const QUERY_STATEMENT_TIMEOUT = 25_000 as Milliseconds;
-
-/** The whole query, resolution included. Surfaces as `QueryTimeoutError`, a 504 at the route. */
-const QUERY_DEADLINE = 30_000 as Milliseconds;
+/**
+ * The whole query, resolution included; a 504 at the route. Under the Grafana plugin's 30 s client
+ * timeout, so Grafana shows our 504. Also each statement's cap: the deadline starts first, so that
+ * only fires when the process is wedged, with the same answer.
+ */
+const QUERY_TIMEOUT = 25_000 as Milliseconds;
 
 /**
  * Resolve, plan, render, run, decode — one transaction. Under READ COMMITTED each statement has
@@ -32,10 +33,10 @@ export async function runQuery(
   // Bail before opening a transaction if the caller already cancelled.
   if (signal?.aborted) throw new QueryAbortedError(signal.reason);
 
-  const deadline = AbortSignal.timeout(QUERY_DEADLINE);
+  const deadline = AbortSignal.timeout(QUERY_TIMEOUT);
   const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
   try {
-    return await withStatementTimeout(sql, QUERY_STATEMENT_TIMEOUT, async (tx) => {
+    return await withStatementTimeout(sql, QUERY_TIMEOUT, async (tx) => {
       const resolved = await resolveQuery(tx, query, abort);
       if (answersEmpty(resolved)) return decodeResult(resolved, []);
       const { text, params } = renderSql(planQuery(resolved));
@@ -47,7 +48,7 @@ export async function runQuery(
   } catch (err) {
     // Our own deadline, not the caller hanging up: report it as the timeout it is.
     if (err instanceof QueryAbortedError && deadline.aborted) {
-      throw new QueryTimeoutError(QUERY_DEADLINE);
+      throw new QueryTimeoutError(QUERY_TIMEOUT);
     }
     // A cancel landing on COMMIT, past `abortable`: the caller's abort all the same.
     if (isStatementTimeout(err) && signal?.aborted) {

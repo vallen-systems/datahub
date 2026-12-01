@@ -148,7 +148,7 @@ describe("POST /query", () => {
   });
 
   test("returns 504 when the query exceeds the deadline", async () => {
-    vi.mocked(mockStorage.query).mockRejectedValue(new QueryTimeoutError(30_000 as Milliseconds));
+    vi.mocked(mockStorage.query).mockRejectedValue(new QueryTimeoutError(25_000 as Milliseconds));
     const res = await postQuery({ spec: SPEC, range: RANGE_ISO, intervalMs: 1000 });
     expect(res.status).toBe(504);
   });
