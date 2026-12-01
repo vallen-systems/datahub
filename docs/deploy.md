@@ -163,6 +163,10 @@ The `secret` is shown once and never stored in plain text. Configure the upload 
 
 Org Admins can also manage databases and tokens in Grafana under Administration → Vallen DataHub → Databases / Tokens.
 
+## Slow statements
+
+Postgres logs statements that take 5 s or longer: `docker compose logs db | grep duration:`. To change the threshold, copy the db `command` from `compose.yaml` into `compose.override.yaml` and edit `log_min_duration_statement` (`-1` disables it), then `docker compose up -d db`.
+
 ## Backup
 
 Postgres:

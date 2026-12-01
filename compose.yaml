@@ -19,6 +19,8 @@ services:
       "-c", "effective_io_concurrency=200",  # recommendation for SSDs
       "-c", "max_locks_per_transaction=256", # ~4 locks per compressed chunk; full-range scans lock all
       "-c", "work_mem=64MB",
+      "-c", "log_min_duration_statement=5s",
+      "-c", "log_line_prefix=%m [%p] %a ",  # %a: application_name, i.e. the server pool
     ]
     ports:
       - "127.0.0.1:5432:5432"
