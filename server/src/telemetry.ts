@@ -3,6 +3,7 @@ import { defaultResource, resourceFromAttributes } from "@opentelemetry/resource
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { AlwaysOffSampler, NoopSpanProcessor, type SpanProcessor } from "@opentelemetry/sdk-trace";
 import type { Logger } from "#logger.ts";
+import { subscribeQuerySpans } from "#storage/telemetry.ts";
 import pkg from "../package.json" with { type: "json" };
 
 type TracesExporter = "none" | "otlp" | "console";
@@ -48,5 +49,7 @@ export function startTracing(
     ...(off && { spanProcessors: [new NoopSpanProcessor()], sampler: new AlwaysOffSampler() }),
   });
   sdk.start();
+  // postgres.js builds trace data only while subscribed.
+  if (!off) subscribeQuerySpans();
   return sdk;
 }
