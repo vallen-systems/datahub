@@ -165,9 +165,11 @@ jobs:
         include:
           - name: datahub-server
             context: server
+            description: Vallen DataHub HTTP server
           - name: datahub-grafana-plugin
             context: grafana
             target: plugin
+            description: Vallen DataHub Grafana plugin init container (copies to /out)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -182,9 +184,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@v6
+        env:
+          # GHCR reads a multi-platform image's description from its index
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ghcr.io/vallen-systems/${{ matrix.name }}
           flavor: latest=false
+          labels: org.opencontainers.image.description=${{ matrix.description }}
+          annotations: org.opencontainers.image.description=${{ matrix.description }}
           tags: |
             type=edge,branch=main
             type=semver,pattern={{version}}
@@ -197,6 +204,7 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,scope=${{ matrix.name }},mode=max
 
