@@ -155,38 +155,13 @@ jobs:
           fi
           echo "version=$server" >> "$GITHUB_OUTPUT"
 
-  # v* tags: attach the plugin zip to a draft release, published by hand
-  release:
-    if: github.ref_type == 'tag'
-    needs: [version, plugin-zip]
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: vallen-datahub-app-${{ needs.version.outputs.version }}.zip
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          gh release view "$TAG" > /dev/null 2>&1 ||
-            gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes
-          gh release upload "$TAG" "vallen-datahub-app-$VERSION.zip" --clobber
-
-  # PRs only build; main pushes edge, v* tags push X.Y.Z and X.Y
+  # Builds only; publish-image pushes the same build once ci-ok passes
   image:
     name: image (${{ matrix.name }})
     needs: version
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    strategy:
+    strategy: &image-strategy
       fail-fast: false
       matrix:
         include:
@@ -199,13 +174,13 @@ jobs:
             target: plugin
             title: Vallen DataHub Grafana plugin
             description: Vallen DataHub Grafana plugin init container (copies to /out)
-    steps:
+    steps: &image-steps
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # No QEMU: the final stages run no commands, earlier ones run on the build platform
       - uses: docker/setup-buildx-action@v4
-      - if: github.event_name != 'pull_request'
+      - if: env.PUSH == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -237,7 +212,7 @@ jobs:
           context: ${{ matrix.context }}
           target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ env.PUSH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
@@ -263,9 +238,48 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, image, release, compose-smoke]
+    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, image, compose-smoke]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
+
+  # main pushes edge, v* tags push X.Y.Z and X.Y; rebuilds from the image job's cache
+  publish-image:
+    name: publish-image (${{ matrix.name }})
+    # Explicit result check: the implicit success() also fails on skipped
+    # ancestors such as compose-smoke on main
+    if: ${{ !cancelled() && needs.ci-ok.result == 'success' && github.event_name != 'pull_request' }}
+    needs: ci-ok
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: true
+    strategy: *image-strategy
+    steps: *image-steps
+
+  # v* tags: attach the plugin zip to a draft release, published by hand
+  release:
+    if: ${{ !cancelled() && needs.publish-image.result == 'success' && github.ref_type == 'tag' }}
+    needs: [version, plugin-zip, ci-ok, publish-image]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vallen-datahub-app-${{ needs.version.outputs.version }}.zip
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes
+          gh release upload "$TAG" "vallen-datahub-app-$VERSION.zip" --clobber
