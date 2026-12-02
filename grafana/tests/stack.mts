@@ -22,6 +22,8 @@ export function composeArgs(dir: string) {
     '-f',
     path.join(root, 'compose.yaml'),
     '-f',
+    path.join(root, 'compose.build.yaml'),
+    '-f',
     path.join(dir, 'compose.e2e.yaml'),
   ];
 }

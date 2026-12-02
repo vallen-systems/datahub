@@ -84,6 +84,9 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
+      # Bumped by release commits
+      - dependency-name: ghcr.io/vallen-systems/datahub-server
+      - dependency-name: ghcr.io/vallen-systems/datahub-grafana-plugin
 
   - package-ecosystem: github-actions
     directory: /

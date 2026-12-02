@@ -1,0 +1,13 @@
+# Build server and plugin images from source instead of pulling them.
+services:
+  migrate:
+    image: !reset null
+    build: ./server
+  server:
+    image: !reset null
+    build: ./server
+  grafana-plugin:
+    image: !reset null
+    build:
+      context: ./grafana
+      target: plugin
