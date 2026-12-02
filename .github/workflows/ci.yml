@@ -171,13 +171,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           gh release view "$TAG" > /dev/null 2>&1 ||
             gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes
-          gh release upload "$TAG" vallen-datahub-app-*.zip --clobber
+          gh release upload "$TAG" "vallen-datahub-app-$VERSION.zip" --clobber
 
   # PRs only build; main pushes edge, v* tags push X.Y.Z and X.Y
   image:
+    name: image (${{ matrix.name }})
     needs: version
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -190,10 +192,12 @@ jobs:
         include:
           - name: datahub-server
             context: server
+            title: Vallen DataHub server
             description: Vallen DataHub HTTP server
           - name: datahub-grafana-plugin
             context: grafana
             target: plugin
+            title: Vallen DataHub Grafana plugin
             description: Vallen DataHub Grafana plugin init container (copies to /out)
     steps:
       - uses: actions/checkout@v7
@@ -215,8 +219,15 @@ jobs:
         with:
           images: ghcr.io/vallen-systems/${{ matrix.name }}
           flavor: latest=false
-          labels: org.opencontainers.image.description=${{ matrix.description }}
-          annotations: org.opencontainers.image.description=${{ matrix.description }}
+          # Same overrides in both: metadata-action builds them separately
+          labels: |
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          annotations: |
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
           tags: |
             type=edge,branch=main
             type=semver,pattern={{version}}
