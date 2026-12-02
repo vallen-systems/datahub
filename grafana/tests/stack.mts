@@ -16,6 +16,8 @@ export function composeArgs(dir: string) {
     '-p',
     `datahub-e2e-${name}-${hash}`,
     '--env-file',
+    path.join(root, '.env.example'),
+    '--env-file',
     path.join(dir, '.env.e2e'),
     '-f',
     path.join(root, 'compose.yaml'),

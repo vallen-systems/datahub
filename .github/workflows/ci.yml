@@ -219,26 +219,9 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,scope=${{ matrix.name }},mode=max
 
-  # The stack as operators run it, from the shipped compose.yaml and .env.example
-  compose-smoke:
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - run: sed "s/^DATAHUB_TOKEN=.*/DATAHUB_TOKEN=$(openssl rand -hex 32)/" .env.example > .env
-      - run: docker compose up -d --wait
-      - run: curl -fsS http://127.0.0.1:8000/health
-      # Plugin loaded and reaches the server with the token
-      - run: curl -fsS -u admin:admin http://127.0.0.1:3000/api/datasources/uid/datahub/health
-      - if: failure()
-        run: docker compose logs
-
   ci-ok:
     if: always()
-    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, image, compose-smoke]
+    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, image]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -248,8 +231,7 @@ jobs:
   # main pushes edge, v* tags push X.Y.Z and X.Y; rebuilds from the image job's cache
   publish-image:
     name: publish-image (${{ matrix.name }})
-    # Explicit result check: the implicit success() also fails on skipped
-    # ancestors such as compose-smoke on main
+    # Explicit result check: the implicit success() also fails on skipped ancestors
     if: ${{ !cancelled() && needs.ci-ok.result == 'success' && github.event_name != 'pull_request' }}
     needs: ci-ok
     runs-on: ubuntu-26.04
