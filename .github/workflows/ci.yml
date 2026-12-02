@@ -132,8 +132,28 @@ jobs:
           if-no-files-found: error
           archive: false
 
+  version:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          server=$(jq -r .version server/package.json)
+          plugin=$(jq -r .version grafana/package.json)
+          if [ "$server" != "$plugin" ]; then
+            echo "::error::server/package.json ($server) and grafana/package.json ($plugin) differ"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$server" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $server"
+            exit 1
+          fi
+
   # PRs only build; main pushes edge, v* tags push X.Y.Z and X.Y
   image:
+    needs: version
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -182,7 +202,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, image]
+    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, image]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
