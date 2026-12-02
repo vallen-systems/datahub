@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import { QueryAbortedError, UnavailableError } from "#errors.ts";
 import { CLIENT_CLOSED_REQUEST } from "#http/error.ts";
 import { ClientIdleError } from "#http/stream.ts";
+import { startRequestSpan } from "#http/telemetry.ts";
 import type { Bindings, Logger } from "#logger.ts";
 
 /**
@@ -19,7 +20,7 @@ export type LoggerEnv = {
 
 /**
  * `assign` for a middleware that publishes its own env, which `Context` being invariant in it puts
- * out of reach. A no-op without this logger, which only an app not built by `createBaseApp` can be.
+ * out of reach. A no-op without this logger (an app not built by `createBaseApp`) and on `/health`.
  */
 export function addLogFields(c: Context, bindings: Bindings): void {
   const assign = c.get("assign") as LoggerEnv["Variables"]["assign"] | undefined;
@@ -27,7 +28,7 @@ export function addLogFields(c: Context, bindings: Bindings): void {
 }
 
 function resolveLevel(thrown: unknown, status: number) {
-  // Nothing threw: a 5xx we merely returned (a health check reporting down) is a real fault.
+  // Nothing threw: a 5xx we merely returned is a real fault.
   if (thrown === undefined) return status < 500 ? "info" : "error";
   // An outage, not a bug: the client retries.
   if (thrown instanceof UnavailableError) return "warn";
@@ -64,59 +65,70 @@ async function readBody(c: Context): Promise<string | undefined> {
   return undefined;
 }
 
+/**
+ * Calls `done` with the outcome once the response is off the wire; at once for a throw or without
+ * `outgoing` (`app.request`).
+ */
+function settle(c: Context<LoggerEnv>, done: (thrown: unknown, status: number) => void) {
+  // Unfinalized means nothing answered the throw, and `c.res` would invent a 200.
+  const status = c.finalized ? c.res.status : 500;
+  const { outgoing } = c.env ?? {};
+  if (!outgoing || c.error !== undefined) {
+    done(c.error, status);
+  }
+  // The client left before the response did.
+  else if (outgoing.closed) {
+    done(undefined, CLIENT_CLOSED_REQUEST);
+  } else {
+    outgoing.once("close", () => {
+      // A body that failed mid-stream is the reason; one cut short without it, a client gone.
+      const err = outgoing.errored ?? undefined;
+      done(err, outgoing.writableFinished || err ? status : CLIENT_CLOSED_REQUEST);
+    });
+  }
+}
+
+/** The body the route read, on its own line. Not awaited: a pending read must not hold the response. */
+function logBody(c: Context, logger: Logger, ids: Bindings) {
+  void readBody(c).then((body) => {
+    if (body !== undefined) logger.debug({ ...ids, body }, "request body");
+  });
+}
+
 export function requestLogger(logger: Logger): MiddlewareHandler<LoggerEnv> {
   return createMiddleware<LoggerEnv>(async (c, next) => {
+    // Docker probes it every 5 s.
+    if (c.req.path === "/health") return next();
+
+    const span = startRequestSpan(c);
     const assigned: Bindings = {};
     c.set("assign", (bindings: Bindings) => void Object.assign(assigned, bindings));
 
     const start = performance.now();
-    const write = (thrown: unknown, status: number) => {
-      const level = resolveLevel(thrown, status);
-      // Anything above `info` keeps its throw: the status alone never says which query timed out.
-      // So does an idle cut, else it reads as a body sent whole.
-      const keep = level === "warn" || level === "error" || thrown instanceof ClientIdleError;
-      const err = keep ? thrown : undefined;
-      logger[level](
-        {
-          // First, so a handler's `assign` can never shadow the fields below.
-          ...assigned,
-          method: c.req.method,
-          path: c.req.path,
-          status,
-          requestId: c.var.requestId,
-          durationMs: Math.round(performance.now() - start),
-          ...(err !== undefined && { err }),
-        },
-        "request",
-      );
-    };
     try {
-      await next();
+      await span.run(next);
     } finally {
-      // Unfinalized means nothing answered the throw, and `c.res` would invent a 200.
-      const status = c.finalized ? c.res.status : 500;
-      const { outgoing } = c.env ?? {};
-      if (!outgoing || c.error !== undefined) {
-        write(c.error, status);
-      }
-      // The client left before the response did.
-      else if (outgoing.closed) {
-        write(undefined, CLIENT_CLOSED_REQUEST);
-      } else {
-        outgoing.once("close", () => {
-          // A body that failed mid-stream is the reason; one cut short without it, a client gone.
-          const err = outgoing.errored ?? undefined;
-          write(err, outgoing.writableFinished || err ? status : CLIENT_CLOSED_REQUEST);
-        });
-      }
-      // Not awaited: a read the route left pending must not hold the response.
-      if (logger.isLevelEnabled("debug")) {
-        void readBody(c).then((body) => {
-          if (body !== undefined) {
-            logger.debug({ requestId: c.var.requestId, body }, "request body");
-          }
-        });
-      }
+      settle(c, (thrown, status) => {
+        const level = resolveLevel(thrown, status);
+        span.finish(thrown, status, level === "error");
+        // Anything above `info` keeps its throw: the status alone never says which query timed out.
+        // So does an idle cut, else it reads as a body sent whole.
+        const keep = level === "warn" || level === "error" || thrown instanceof ClientIdleError;
+        logger[level](
+          {
+            // First, so a handler's `assign` can never shadow the fields below.
+            ...assigned,
+            method: c.req.method,
+            path: c.req.path,
+            status,
+            ...span.ids,
+            durationMs: Math.round(performance.now() - start),
+            ...(keep && thrown !== undefined && { err: thrown }),
+          },
+          "request",
+        );
+      });
+      if (logger.isLevelEnabled("debug")) logBody(c, logger, span.ids);
     }
   });
 }

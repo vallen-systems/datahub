@@ -1,9 +1,11 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { SpanKind } from "@opentelemetry/api";
 import { beforeEach, expect, test, vi } from "vitest";
 import { hashToken } from "#auth.ts";
 import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Storage } from "#storage/index.ts";
+import { recordSpans } from "#test-utils/spans.ts";
 import type { DatabaseName } from "#types.ts";
 import { createApp } from "./app.ts";
 
@@ -25,6 +27,7 @@ const mockStorage = {
 } as unknown as Storage;
 
 const app = createApp(mockStorage, SILENT_LOGGER);
+const spans = recordSpans();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -95,6 +98,16 @@ test("calls a tool with a body, validated against the input schema", async () =>
   const result = await callTool("createDatabase", { body: { name: "plant-c" } });
   expect(result.isError).toBe(false);
   expect(createDatabase).toHaveBeenCalledWith("plant-c");
+});
+
+// A replay is no second request: one INTERNAL span under the /mcp call's SERVER span.
+test("a tool call is one trace", async () => {
+  await callTool("listDatabases");
+  const recorded = await spans();
+  const replay = recorded.find((s) => s.kind === SpanKind.INTERNAL);
+  expect(replay?.name).toBe("GET /v1/databases");
+  const parent = recorded.find((s) => s.spanContext().spanId === replay!.parentSpanContext?.spanId);
+  expect(parent).toMatchObject({ name: "POST /mcp", kind: SpanKind.SERVER });
 });
 
 test("lists only the tools the token permits", async () => {
