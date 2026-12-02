@@ -88,6 +88,9 @@ pnpm --dir ./grafana run dev
 pnpm --dir ./grafana run e2e        # build and start the stack, then run the tests
 pnpm --dir ./grafana run e2e:up     # only build and start the stack
 pnpm --dir ./grafana run e2e:down   # remove the stack, its volumes and built images
+
+# Full stack with server and plugin built from source
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
 ### Bumping Grafana

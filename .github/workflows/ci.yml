@@ -204,7 +204,7 @@ jobs:
             org.opencontainers.image.description=${{ matrix.description }}
             org.opencontainers.image.licenses=AGPL-3.0-only
           tags: |
-            type=edge,branch=main
+            type=raw,value=main,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - uses: docker/build-push-action@v7
@@ -228,7 +228,7 @@ jobs:
       - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
 
-  # main pushes edge, v* tags push X.Y.Z and X.Y; rebuilds from the image job's cache
+  # main pushes main, v* tags push X.Y.Z and X.Y; rebuilds from the image job's cache
   publish-image:
     name: publish-image (${{ matrix.name }})
     # Explicit result check: the implicit success() also fails on skipped ancestors
