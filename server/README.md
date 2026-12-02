@@ -32,6 +32,8 @@ pnpm run check
 pnpm run openapi
 ```
 
+Traces: `OTEL_TRACES_EXPORTER=console` prints spans. To browse them, run `docker run -d -p 3001:3000 -p 4318:4318 grafana/otel-lgtm` and set `OTEL_TRACES_EXPORTER=otlp` and `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`; Grafana is on port 3001. See [Tracing](../docs/deploy.md#tracing).
+
 Configuration is read from `.env` (see [`.env.example`](./.env.example)). The API is served at `http://localhost:8000`, with its reference at `/docs`. See [`api.http`](api.http) for example requests.
 
 ## Conventions

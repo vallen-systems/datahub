@@ -163,6 +163,31 @@ The `secret` is shown once and never stored in plain text. Configure the upload 
 
 Org Admins can also manage databases and tokens in Grafana under Administration → Vallen DataHub → Databases / Tokens.
 
+## Tracing
+
+Off by default. When on, the server traces every request, with a span per database query. A caller that sends a W3C `traceparent`, like Grafana, continues its own trace: a panel query is one trace from Grafana to Postgres.
+
+Export to a collector (e.g. Grafana Alloy) that forwards to your trace backend (e.g. Tempo) with TLS and auth. Run it on the same host or a trusted network: the plugin exports plaintext gRPC only. In `compose.override.yaml`:
+
+```yaml
+services:
+  server:
+    environment:
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://<collector>:4318
+  grafana:
+    environment:
+      GF_TRACING_OPENTELEMETRY_OTLP_ADDRESS: <collector>:4317
+```
+
+Without the `grafana` part, traces start at the server.
+
+The server reads the standard [`OTEL_*` variables](https://opentelemetry.io/docs/languages/sdk-configuration/). `OTEL_TRACES_EXPORTER` is `none` (default), `otlp` (over HTTP, or gRPC with `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`) or `console`. To turn tracing off, use `none`, not `OTEL_SDK_DISABLED`, which also drops the trace ids from the logs.
+
+- **Volume:** each write is its own trace of about 9 spans. `OTEL_TRACES_SAMPLER=parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG=0.1` keeps 10 % of them and every trace Grafana starts. To keep all error traces, tail-sample at the collector. Spans the export can't keep up with are dropped; requests never wait for it.
+- **Logs:** each request line carries `trace_id`. In Grafana's Loki data source, add a derived field matching `"trace_id":"(\w+)"` that links to the Tempo data source.
+- **Trust:** a client's `traceparent` sets its trace id and can force sampling.
+
 ## Slow statements
 
 Postgres logs statements that take 5 s or longer: `docker compose logs db | grep duration:`. To change the threshold, copy the db `command` from `compose.yaml` into `compose.override.yaml` and edit `log_min_duration_statement` (`-1` disables it), then `docker compose up -d db`.
