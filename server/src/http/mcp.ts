@@ -23,7 +23,7 @@ function inputSchema({ request }: RouteConfig) {
   return z.object({ ...shape(request?.params), ...(body instanceof z.ZodType ? { body } : {}) });
 }
 
-/** Replays the call as an HTTP request against `app`, under the caller's token and request id. */
+/** Replays the call as an HTTP request against `app`, under the caller's token. */
 async function call<E extends Env>(
   app: OpenAPIHono<E>,
   { method, path }: RouteConfig,
@@ -31,13 +31,12 @@ async function call<E extends Env>(
   incoming: Headers | undefined,
 ): Promise<CallToolResult> {
   const authorization = incoming?.get("authorization");
-  const requestId = incoming?.get("X-Request-Id");
-  assert(authorization && requestId, "auth() and /mcp set both");
+  assert(authorization, "auth() sets it");
   let url = path;
   for (const [name, value] of Object.entries(params)) {
     url = url.replace(`{${name}}`, encodeURIComponent(String(value)));
   }
-  const headers: Record<string, string> = { authorization, "X-Request-Id": requestId };
+  const headers: Record<string, string> = { authorization };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await app.request(url, {
     method: method.toUpperCase(),
@@ -96,11 +95,8 @@ export function registerMcp<E extends Env>(app: OpenAPIHono<E>, storage: AuthPor
   // A plain 401 up front; the forwarded token still decides each call. The tool list only drops
   // tools whose permission the token lacks.
   app.all("/mcp", auth(storage), async (c: Context<AuthEnv>) => {
-    const req = new Request(c.req.raw);
-    // Echoed by the replayed requests' `requestId()`, so their log lines join this one's.
-    req.headers.set("X-Request-Id", c.var.requestId);
     const { name, permissions } = c.var.token;
-    const res = await handler.fetch(req, {
+    const res = await handler.fetch(c.req.raw, {
       authInfo: { token: "", clientId: name, scopes: permissions },
     });
     return c.newResponse(res.body, res);

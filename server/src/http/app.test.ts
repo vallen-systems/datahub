@@ -130,7 +130,6 @@ test("a wrong method on a known path is a 405 problem with Allow", async () => {
   expect(res.status).toBe(405);
   expect(res.headers.get("Allow")).toBe("POST, GET, HEAD");
   expect(res.headers.get("Content-Type")).toContain("application/problem+json");
-  expect(res.headers.get("X-Request-Id")).toBeTruthy();
   expect(await res.json()).toEqual({
     status: 405,
     title: "Method Not Allowed",

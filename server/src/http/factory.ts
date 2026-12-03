@@ -3,7 +3,6 @@ import { createRoute, OpenAPIHono, type RouteConfig, type z } from "@hono/zod-op
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { methodNotAllowed } from "hono/method-not-allowed";
-import { requestId } from "hono/request-id";
 import { UnavailableError } from "#errors.ts";
 import { bodyDecompression } from "#http/middleware/decompression.ts";
 import { requestLogger, type LoggerEnv } from "#http/middleware/logger.ts";
@@ -50,7 +49,6 @@ const BODY_LIMIT_DETAIL = `Body exceeds the ${MAX_BODY_SIZE} byte limit`;
  * this call are covered.
  *
  * Middleware order matters:
- * - Request id first, so every log line carries it.
  * - Normalizer inside the logger, so `onError` has answered a throw before the line is written.
  * - 405 acts after `next()`, so a body's 413 or 415 wins.
  * - Body limits before every route's auth, so an oversized body is refused before a key is read,
@@ -71,7 +69,6 @@ export function createBaseApp(logger: Logger) {
   return app
     .onError(errorHandler)
     .notFound(notFoundHandler)
-    .use(requestId()) // echoes a valid client X-Request-Id or mints a UUID
     .use(requestLogger(logger))
     .use(errorNormalizer)
     .use(methodNotAllowed({ app, onMethodNotAllowed: methodNotAllowedHandler }))
