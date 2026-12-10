@@ -9,7 +9,7 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { asHttpError } from "#http/error.ts";
-import { CODE_SAMPLES, createOperation, createRouter, MCP_TOOL } from "#http/factory.ts";
+import { createOperation, createRouter, MCP_TOOL } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
@@ -52,43 +52,6 @@ const UNKNOWN_TABLE = problemContent(404, "The database or table does not exist.
 
 /** Keyed by `format`; a format missing here fails typecheck at the lookup. */
 const ENCODERS = { json, csv };
-
-const CSV_URL = "https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv";
-
-const READ_DATA_CODE_SAMPLES = [
-  {
-    lang: "python",
-    label: "pandas",
-    source: dedent`
-      import pandas as pd
-
-      df = pd.read_csv(
-          "${CSV_URL}",
-          storage_options={"Authorization": "Bearer …"},
-          parse_dates=["time"],
-      )
-    `,
-  },
-  {
-    lang: "sql",
-    label: "DuckDB",
-    source: dedent`
-      CREATE SECRET (TYPE http, BEARER_TOKEN '…');
-      SELECT * FROM read_csv('${CSV_URL}');
-    `,
-  },
-  {
-    lang: "plaintext",
-    label: "Excel (Power Query)",
-    source: dedent`
-      let
-        Source = Csv.Document(Web.Contents("${CSV_URL}", [Headers=[Authorization="Bearer …"]]), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
-        Table = Table.PromoteHeaders(Source, [PromoteAllScalars=true])
-      in
-        Table
-    `,
-  },
-];
 
 export function createDatabasesRoute(storage: DatabasesPort) {
   const router = createRouter();
@@ -273,7 +236,6 @@ export function createDatabasesRoute(storage: DatabasesPort) {
           "unknown-column": { detail: "Unknown column: hits/RMSS" },
         }),
       },
-      [CODE_SAMPLES]: READ_DATA_CODE_SAMPLES,
     }),
     async (c) => {
       const { database: requested, table } = c.req.valid("param");

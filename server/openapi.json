@@ -11,7 +11,7 @@
       "name": "Vallen Systeme GmbH",
       "url": "https://www.vallen.de"
     },
-    "description": "Vallen DataHub receives time series data from upload clients, stores it, and serves it to Grafana and other readers.\n\nTo install and run the server, see the [deployment guide](https://github.com/vallen-systems/datahub/blob/main/docs/deploy.md).\n\nThe server serves plain HTTP on port 8000.\nOutside a trusted network, put a TLS proxy in front of the server.\nIgnore unknown fields in responses. Newer server versions can add fields.\n\n## Getting started\n\nYou need a token with `admin` permission.\nAt startup, the server creates one, `_admin`. Its secret is the value of the `DATAHUB_TOKEN` environment variable.\n\n1. Create the database: [`POST /v1/databases`](#tag/databases/POST/v1/databases).\n2. Create a token for that database with `database:write` permission: [`POST /v1/tokens`](#tag/tokens/POST/v1/tokens).\n3. With that token, declare the [attributes and virtual channels](#tag/vjson): [`POST /upload/vjson/v1/setup`](#tag/vjson/POST/upload/vjson/v1/setup). Do this once for each database.\n4. Send data: [`POST /upload/vjson/v1/data`](#tag/vjson/POST/upload/vjson/v1/data).\n5. Add attributes or virtual channels later: [`POST /upload/vjson/v1/commands`](#tag/vjson/POST/upload/vjson/v1/commands).\n\nFor InfluxDB clients, do steps 1 and 2. Then send [line protocol](#tag/influx) to `/influx`.\nThe first write creates the tables and columns.\n\nTo read the data, use Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).\n\n## Concepts\n\n- **Database**: the isolated scope that an upload client writes into. It owns its tables and data. Its name is unique.\n- **Table**: time series data that a client samples at the same times. The client uploads one row for each timestamp. The vJSON API calls a table a _virtual channel_.\n- **Column**: one quantity of a table, e.g. a temperature. Each row has one value for it. Its name is unique in its table. In vJSON, the columns come from _attributes_.\n- **Tag** and **field**: the two kinds of columns. A tag identifies a series, e.g. a sensor channel. A field holds a measured value.\n- **Series**: the rows of a table with the same tag values.\n\n## Authentication\n\nA **token** is the credential of a client. It has permissions and databases.\nSend its **secret** as `Authorization: Bearer <secret>`. The [InfluxDB endpoints](#tag/influx) also accept the formats of InfluxDB clients.\n`GET /health` and `GET /influx/ping` need no token.\n\n| Permission       | Grants                                                       |\n| ---------------- | ------------------------------------------------------------ |\n| `admin`          | Manage databases and tokens. Includes all other permissions. |\n| `database:read`  | Read databases, tables and data, e.g. from Grafana.          |\n| `database:write` | Write tables, columns and data.                              |\n| `database:reset` | Delete all tables and data of a database.                    |\n\nA token has a list of databases (`databases`), or `\"*\"` for all databases, including databases that you create later.\nEach permission applies to each database of the token.\nThe other permissions do not include each other.\n\nThe upload endpoints take the database from a query parameter.\nA token with exactly one database can omit it. Other tokens get `403` if they omit it.\n\n- `401`: the token is missing or not valid. The response has the header `WWW-Authenticate`.\n- `403`: the token is valid, but it does not have the permission or the database. In this case, the header `WWW-Authenticate` has `error=\"insufficient_scope\"`.\n\nTo manage tokens, see [Tokens](#tag/tokens).\n\n## Errors\n\nAn error response has a `Problem` body (RFC 9457), with `status`, `title` and usually `detail`.\nIf the request is not valid, `errors` lists each field that failed.\nThe InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for `413`, `415` and a body that is not valid gzip or deflate.\n\n- After a `4xx` response, correct the request. Do not send it again unchanged.\n- After a `5xx` response, retry the request. After `503`, first wait for the number of seconds in `Retry-After`.\n- Data uploads with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that column and timestamp. Other `POST` requests can fail with `409` when you send them again.\n- After `413`, split the batch into two halves and send each half.\n- A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.\n\n## Limits\n\n- **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).\n- **Names** of databases, tokens and tables: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive.\n- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC.\n- **Values**: JSON cannot represent NaN and infinite values. Send `null` for them.\n\n## MCP\n\nAI agents can call some endpoints with the [Model Context Protocol](https://modelcontextprotocol.io).\nConnect an MCP client to `/mcp` (Streamable HTTP) and send the secret as `Authorization: Bearer <secret>`.\nAn MCP client lists the tools. Each tool calls one endpoint and needs its [permission](#description/authentication)."
+    "description": "Vallen DataHub receives time series data from clients, stores it, and serves it to Grafana and other readers.\n\nThe server serves plain HTTP on port 8000.\nOutside a trusted network, put a TLS proxy in front of the server.\nIgnore unknown fields in responses. Newer server versions can add fields.\n\n## Getting started\n\n1. With the admin token, create a [database](#tag/databases/POST/v1/databases).\n2. Create a [token](#tag/tokens/POST/v1/tokens) with `database:write` permission.\n3. Write with [vJSON](#tag/vjson) or [line protocol](#tag/influx).\n4. Read with Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).\n\n## Concepts\n\n- **Database**: a named, isolated scope, e.g. `weather`, or one per plant or test campaign. It holds tables. Tokens grant access per database.\n- **Table**: rows with the same columns, e.g. `stations`. Each row has a time (UTC) and one value per column. In line protocol, a table is a _measurement_; in vJSON, a _virtual channel_.\n- **Column**: a tag or a field of a table. Its name is unique in the table. It can have a description, a field also a unit. In vJSON, columns come from _attributes_.\n- **Tag**: a column whose text values say where or by what a row was measured, e.g. `location`. One combination of tag values is a _tag set_, e.g. `location=Munich`; a table has one row per time and tag set.\n- **Field**: a column that holds measured values: numbers or booleans, e.g. `temp`.\n- **Series**: the values of one field for one tag set, e.g. `temp` of Munich.\n\n## Authentication\n\nA **token** is the credential of a client. It has permissions and databases.\nSend its **secret** as `Authorization: Bearer <secret>`.\nAt each start, the server creates the admin token `_admin` from the environment variable `DATAHUB_TOKEN` (at least 32 characters). Use it to create the other tokens. The [InfluxDB endpoints](#tag/influx) also accept `Authorization: Token <secret>`, and Basic auth with the secret as the password and any user name; not the `u` and `p` query parameters.\n`GET /health` and `GET /influx/ping` need no token.\n\nA token has a list of databases (`databases`), or `\"*\"` for all databases, including databases that you create later.\nEach permission applies to each database of the token.\nOnly `admin` implies the others.\n\nThe write operations take the database from a query parameter.\nA token with exactly one database can omit it. Other tokens get `403` if they omit it.\n\n- `401`: the token is missing or not valid. The response has the header `WWW-Authenticate`.\n- `403`: the token is valid, but it does not have the permission or the database. In this case, the header `WWW-Authenticate` has `error=\"insufficient_scope\"`.\n\nTo manage tokens, see [Tokens](#tag/tokens).\n\n## Errors\n\nAn error response has a `Problem` body (RFC 9457), with `status`, `title` and usually `detail`.\nIf the request is not valid, `errors` lists each field that failed.\nThe InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for `413`, `415` and a body that is not valid gzip or deflate.\n\n- After a `4xx` response, correct the request. Do not send it again unchanged.\n- After a `5xx` response, retry the request. After `503`, first wait for the number of seconds in `Retry-After`.\n- Writes with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that series and timestamp. Other `POST` requests can fail with `409` when you send them again.\n- After `413`, split the batch into two halves and send each half.\n- A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.\n\n## Limits\n\n- **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).\n- **Names** of databases, tokens, tables and columns: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive. A leading `_` is reserved for names that the server owns. Exception: vJSON names a column of pre-aggregated values `fn(ID)`, for example `min(TEMP1)`.\n- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC; in line protocol, times are at most 2^53 µs (about 285 years) from 1970.\n- **Values**: numbers and booleans only; text exists only as tag values. The server stores every value as a 64-bit float (booleans as 0 and 1), so integers with an absolute value larger than 2^53 lose precision. JSON cannot represent NaN and infinite values: send `null` for them.\n\n## MCP\n\nAI agents can call these operations as tools at `/mcp` ([Model Context Protocol](https://modelcontextprotocol.io), Streamable HTTP), authenticated with `Authorization: Bearer <secret>` only.\nEach tool is named by its `operationId`; an agent sees only the tools its token permits, and no tool returns data rows."
   },
   "externalDocs": {
     "description": "Source code",
@@ -20,23 +20,23 @@
   "tags": [
     {
       "name": "databases",
-      "description": "Create and delete databases and tables, and read data.\nFor the terms, see [Concepts](#description/concepts).",
+      "description": "Create, list and delete databases, list and delete tables, and read data.\nFor the terms, see [Concepts](#description/concepts).",
       "x-displayName": "Databases"
     },
     {
       "name": "tokens",
-      "description": "Create, list and delete tokens. To manage tokens, use a token with `admin` permission.\nFor the permissions and the databases of a token, see [Authentication](#description/authentication).\n\n`admin` must be the only permission of its token and must apply to `\"*\"`.\nA token with `database:reset` permission must name its databases.\n\n[`POST /v1/tokens`](#tag/tokens/POST/v1/tokens) returns the secret only once. The server keeps only its hash.\nLater responses show only its `prefix`.\nIf you lose a secret, create a new token.\n\nAfter `expiresAt`, the server refuses the token with `401`. The token stays in the list until you delete it. A token without `expiresAt` does not expire.\n\nYou cannot delete `_admin`, the token that the server creates from the `DATAHUB_TOKEN` environment variable.\nTo replace it, see [Rotate the admin token](https://github.com/vallen-systems/datahub/blob/main/docs/deploy.md#rotate-the-admin-token).",
+      "description": "Managing tokens requires a token with `admin` permission.\nFor the permissions and the databases of a token, see [Authentication](#description/authentication).\n\n`admin` must be the only permission of its token and must apply to `\"*\"`.\nA token with `database:reset` permission must name its databases.\n\n[`POST /v1/tokens`](#tag/tokens/POST/v1/tokens) returns the secret only once. The server keeps only its hash.\nLater responses show only its `prefix`.\nIf you lose a secret, create a new token.\n\nAfter `expiresAt`, the server refuses the token with `401`. The token stays in the list until you delete it. A token without `expiresAt` does not expire.\n\nYou cannot delete `_admin`, the token that the server creates from the `DATAHUB_TOKEN` environment variable.\nThe server recreates it from `DATAHUB_TOKEN` at each start: to replace its secret, change the variable and restart the server.",
       "x-displayName": "Tokens"
     },
     {
       "name": "vjson",
-      "description": "Upload time series data as JSON. Declare the structure of the data once, then send rows.\n\nFor the database of an upload, see [Authentication](#description/authentication).\nThe `UPLOAD-API-KEY` header is deprecated. Use `Authorization: Bearer <secret>`.\n\n## Attributes and virtual channels\n\nAn **attribute** is one measured quantity, e.g. the peak amplitude in dB.\n\nA **virtual channel** (table) is a group of attributes.\nEach data row has one value for each attribute.\n\n| Virtual channel | Attributes                      |\n| --------------- | ------------------------------- |\n| `hits`          | `AbsDateTime`, `A`, `CNTS`, `E` |\n| `events`        | `AbsDateTime`, `X`, `Y`, `LUCY` |\n\nPut attributes into one virtual channel if the client measures them at the same time.\nOtherwise, use separate virtual channels, e.g. for hits and parametric inputs.\nThe rows can be in any order and can be older than the stored rows.\n\n`AbsDateTime` is the timestamp of a row. The server defines it.\n\nIn a virtual channel with the property `HIT` or `STATUS`, the attribute `CHAN` is a [tag](#description/concepts).\nReads return `CHAN` as text.\nDeclare `CHAN` as an attribute and put it in the `attributes` list. The property names are case-sensitive. The server stores other properties but does not use them.\n\nIn the [database endpoints](#tag/databases), a virtual channel is a table, and each entry in its `attributes` is a column.\n\n## Reset endpoints\n\nThe `dev` endpoints delete data. They require a token with `database:reset` permission.\nThe old paths `/dev/timeseriesdata` and `/dev/recreate` redirect to them with `308`.",
-      "x-displayName": "Upload (vJSON)"
+      "description": "Write time series data as JSON. Declare the structure of the data once, then send rows.\n\nFor the database to write to, see [Authentication](#description/authentication).\nThe `UPLOAD-API-KEY` header is deprecated. Use `Authorization: Bearer <secret>`.\n\n## Attributes and virtual channels\n\nAn **attribute** is one measured quantity, e.g. the peak amplitude in dB.\n\nA **virtual channel** (table) is a group of attributes.\nEach data row has one value per `attributes` entry.\n\n| Virtual channel | Attributes                      |\n| --------------- | ------------------------------- |\n| `hits`          | `AbsDateTime`, `A`, `CNTS`, `E` |\n| `events`        | `AbsDateTime`, `X`, `Y`, `LUCY` |\n\nPut attributes into one virtual channel if the client measures them at the same time.\nOtherwise, use separate virtual channels, e.g. for hits and parametric inputs.\nThe rows can be in any order and can be older than the stored rows.\n\n`AbsDateTime` is the row timestamp, defined by the server; a declaration is ignored. List it first in each virtual channel's `attributes`.\n\nIn a virtual channel whose `prop` includes `HIT` or `STATUS` (case-sensitive), `CHAN` is a [tag](#description/concepts); reads return it as text. Declare `CHAN` and list it in `attributes`.\nThe server stores other properties but does not use them.\n\n## Example\n\nDeclare the attributes and a virtual channel once, then send rows. Each row is `[virtual channel, time, ...values]`, with one value per `attributes` entry after `AbsDateTime`:\n\n```bash\ncurl -X POST \"http://localhost:8000/upload/vjson/v1/setup?database=plant-a\" \\\n  -H \"Authorization: Bearer $TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"attributes\": {\"A\": {\"type\": \"float32\", \"descr\": \"Amplitude\", \"unit\": \"dB\", \"softLimits\": [0, 134], \"format\": \"%.2f\"}},\n       \"virtual_channels\": {\"hits\": {\"name\": \"Hits\", \"attributes\": [\"AbsDateTime\", \"A\"]}}}'\n\ncurl -X POST \"http://localhost:8000/upload/vjson/v1/data?database=plant-a\" \\\n  -H \"Authorization: Bearer $TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"data\": [[\"hits\", \"2026-01-21T12:50:23Z\", 79.23], [\"hits\", \"2026-01-21T12:52:23Z\", 73.52]]}'\n```\n\nThe data response has a result per virtual channel, `success` (stored rows) or `error`. Check each: `201` doesn't mean all rows were stored.\n\n```json\n{ \"hits\": { \"success\": 2 } }\n```\n\nA second setup fails with `409`. To add attributes or virtual channels later, use [`/upload/vjson/v1/commands`](#tag/vjson/POST/upload/vjson/v1/commands).\n\n## Reset endpoints\n\nThe `dev` endpoints delete data. They require a token with `database:reset` permission.\nThe old paths `/dev/timeseriesdata` and `/dev/recreate` redirect to them with `308`.",
+      "x-displayName": "Write (vJSON)"
     },
     {
       "name": "influx",
-      "description": "Write [InfluxDB line protocol](https://docs.influxdata.com/influxdb/v2/reference/syntax/line-protocol/) as Telegraf and the InfluxDB client libraries send it.\nSet `<server>/influx` as the URL in the client.\n\nThe server creates a table for each measurement, a tag column for each tag key and a field column for each field key.\nThe first write creates them. A write does not create a [database](#tag/databases/POST/v1/databases).\n\n## Line protocol rules\n\nField values are floats (`float64`), `i` integers (`int64`), `u` integers (`uint64`) or booleans (`bool`).\nIntegers with an absolute value larger than 2^53 lose precision.\nA line without a timestamp gets the time when the server receives the request. A retry stores it again.\n\nThe server refuses a line if:\n\n- A measurement, tag key or field key is not a valid name: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first.\n- A tag key or field key is `time`, in upper or lower case.\n- A field value is a string.\n- A field value has a different type than the field. The first value sets the type: `temp=21` after `temp=21i` is refused. The server also refuses values for a column of a type that line protocol cannot write, e.g. `float32`.\n- A key is a tag in one place and a field in another. The first use decides.\n- A tag value contains control characters, or the tag set is larger than 2 KiB.\n\n## Differences from InfluxDB\n\n- **The server keeps the first value.** It does not overwrite a stored value (see [Errors](#description/errors)). In one request, too, it keeps the first of two lines with the same series, time and field. InfluxDB keeps the last.\n- **Microseconds.** The server rounds times down to microseconds. Points in the same microsecond become one point. The server refuses times more than 2^53 µs from 1970 (about 285 years).\n- **Partial writes.** `/influx/write` and `/influx/api/v2/write` store the valid lines and return `400` with a list of the refused lines. InfluxDB 2.x refuses the full batch on a syntax error and returns `422` on a type conflict.\n- **No reads.** There is no `/query`, Flux or InfluxQL. Use Grafana to read the data.\n- **No v3.** There is no `/api/v3/write_lp`. Use the Telegraf output `influxdb_v2`.\n\n## Configure Telegraf\n\n```toml\n[[outputs.influxdb_v2]]\n  urls = [\"http://datahub:8000/influx\"]\n  token = \"dh_...\"\n  bucket = \"plant-a\"\n\n# Or the 1.x output:\n# [[outputs.influxdb]]\n#   urls = [\"http://datahub:8000/influx\"]\n#   database = \"plant-a\"\n#   password = \"dh_...\"\n#   skip_database_creation = true  # the server does not support CREATE DATABASE\n\n# The server refuses string fields. Drop them, or convert them with processors.converter.\n[[inputs.system]]\n  fielddrop = [\"uptime_format\"]\n\n# Replace characters that are not valid in names.\n[[processors.strings]]\n  [[processors.strings.replace]]\n    measurement = \"*\"\n    old = \":\"\n    new = \"_\"\n```",
-      "x-displayName": "Upload (InfluxDB)"
+      "description": "Write [InfluxDB line protocol](https://docs.influxdata.com/influxdb/v2/reference/syntax/line-protocol/) as Telegraf and the InfluxDB client libraries send it.\nSet `<server>/influx` as the URL in the client.\nThe database is `bucket` (2.x) or `db` (1.x); for when to omit it, see [Authentication](#description/authentication).\n\nThe server creates a table for each measurement, a tag column for each tag key and a field column for each field key.\nThe first write creates them. A write does not create a [database](#tag/databases/POST/v1/databases).\n\n## Line protocol rules\n\nField values are floats (`float64`), `i` integers (`int64`), `u` integers (`uint64`) or booleans (`bool`). For precision, see [Limits](#description/limits).\nA line without a timestamp gets the time when the server receives the request. A retry stores it again.\n\nThe server refuses a line if:\n\n- A measurement, tag key or field key is not a valid [name](#description/limits).\n- A tag key or field key is `time`, in upper or lower case.\n- A field value is a string.\n- A field value has a different type than the field. The first value sets the type: `temp=21` after `temp=21i` is refused. The server also refuses values for a column of a type that line protocol cannot write, e.g. `float32`.\n- A key is a tag in one place and a field in another. The first use decides.\n- A tag value contains control characters, or the tag set is larger than 2 KiB.\n\n## Example\n\nWith `curl`, on the DataHub host:\n\n```bash\ncurl -X POST \"http://localhost:8000/influx/api/v2/write?bucket=plant-a&precision=s\" \\\n  -H \"Authorization: Bearer $TOKEN\" \\\n  --data-binary \"pump,line=1 temp=21.5,rpm=1200i 1767225600\"\n```\n\nA success returns `204`. The 1.x endpoint `/influx/write?db=plant-a` works too.\n\nWith a client library, use the InfluxDB 2.x client of your language. Set the URL to `<server>/influx`, the bucket to the database name and the token to the DataHub token. The organization is ignored.\n\n## Differences from InfluxDB\n\n- **The server keeps the first value.** It does not overwrite a stored value (see [Errors](#description/errors)). In one request, too, it keeps the first of two lines with the same series, time and field. InfluxDB keeps the last.\n- **Microseconds.** Points in the same microsecond become one point; see [Limits](#description/limits).\n- **Partial writes.** `/influx/write` and `/influx/api/v2/write` store the valid lines and return `400` with a list of the refused lines. InfluxDB 2.x refuses the full batch on a syntax error and returns `422` on a type conflict.\n- **No InfluxDB reads.** There is no `/query`, Flux or InfluxQL. Read with Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).\n- **No v3.** No `/api/v3/write_lp`. Telegraf: use `outputs.influxdb_v2`.",
+      "x-displayName": "Write (InfluxDB)"
     }
   ],
   "components": {
@@ -68,6 +68,22 @@
           }
         ]
       },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "database:read",
+          "database:write",
+          "database:reset"
+        ],
+        "description": "What a token may do, on each of its databases.",
+        "x-enumDescriptions": {
+          "admin": "Manage databases and tokens. Includes all other permissions.",
+          "database:read": "Read databases, tables and data, e.g. from Grafana.",
+          "database:write": "Write tables, columns and data.",
+          "database:reset": "Delete all tables and data of a database. Must name its databases, not \"*\"."
+        }
+      },
       "Token": {
         "type": "object",
         "properties": {
@@ -82,13 +98,7 @@
           "permissions": {
             "type": "array",
             "items": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "database:read",
-                "database:write",
-                "database:reset"
-              ]
+              "$ref": "#/components/schemas/Permission"
             },
             "description": "The permissions of the token."
           },
@@ -226,13 +236,7 @@
           "permissions": {
             "type": "array",
             "items": {
-              "type": "string",
-              "enum": [
-                "admin",
-                "database:read",
-                "database:write",
-                "database:reset"
-              ]
+              "$ref": "#/components/schemas/Permission"
             },
             "minItems": 1,
             "description": "The permissions of the token."
@@ -433,7 +437,7 @@
                   }
                 }
               ],
-              "description": "A group of attributes that the client samples at the same time.",
+              "description": "A group of attributes that the client measures at the same time.",
               "examples": [
                 {
                   "name": "Weather station",
@@ -614,7 +618,7 @@
         "required": [
           "attributes"
         ],
-        "description": "A group of attributes that the client samples at the same time.",
+        "description": "A group of attributes that the client measures at the same time.",
         "examples": [
           {
             "name": "Weather station",
@@ -825,7 +829,7 @@
             ]
           }
         ],
-        "description": "The virtual channel ID, the timestamp, and one value for each other attribute, in order. To omit a value, send `null`.\nIf a row has a different number of values, the server returns an `error` for that virtual channel and stores none of its rows.",
+        "description": "The virtual channel ID, the timestamp, and one value per `attributes` entry after `AbsDateTime`, in order. To omit a value, send `null`.\nIf a row has a different number of values, the server returns an `error` for that virtual channel and stores none of its rows.",
         "items": {
           "type": [
             "number",
@@ -2028,7 +2032,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
-              "description": "The name of the database."
+              "description": "The name of the database.",
+              "examples": [
+                "plant-a"
+              ]
             },
             "required": true,
             "description": "The name of the database.",
@@ -2172,7 +2179,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
-              "description": "The name of the database."
+              "description": "The name of the database.",
+              "examples": [
+                "plant-a"
+              ]
             },
             "required": true,
             "description": "The name of the database.",
@@ -2328,7 +2338,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
-              "description": "The name of the database."
+              "description": "The name of the database.",
+              "examples": [
+                "plant-a"
+              ]
             },
             "required": true,
             "description": "The name of the database.",
@@ -2339,7 +2352,10 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "The name of the table."
+              "description": "The name of the table.",
+              "examples": [
+                "hits"
+              ]
             },
             "required": true,
             "description": "The name of the table.",
@@ -2477,23 +2493,6 @@
         ],
         "summary": "Read a table's data",
         "description": "Each row holds `time`, then the tags, then the fields. A missing value is `null`.\nRows are sorted by time, then by tag set.\nWith `select`, only those fields are returned, and only the rows that have one of them.\n`time` is UTC with 6 fractional digits.\nIf the read fails after its first row, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.\nThere is no row limit. For long ranges, read in parts.",
-        "x-codeSamples": [
-          {
-            "lang": "python",
-            "label": "pandas",
-            "source": "import pandas as pd\n\ndf = pd.read_csv(\n    \"https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv\",\n    storage_options={\"Authorization\": \"Bearer …\"},\n    parse_dates=[\"time\"],\n)"
-          },
-          {
-            "lang": "sql",
-            "label": "DuckDB",
-            "source": "CREATE SECRET (TYPE http, BEARER_TOKEN '…');\nSELECT * FROM read_csv('https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv');"
-          },
-          {
-            "lang": "plaintext",
-            "label": "Excel (Power Query)",
-            "source": "let\n  Source = Csv.Document(Web.Contents(\"https://<host>/v1/databases/{database}/tables/{table}/data?from=…&to=…&format=csv\", [Headers=[Authorization=\"Bearer …\"]]), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),\n  Table = Table.PromoteHeaders(Source, [PromoteAllScalars=true])\nin\n  Table"
-          }
-        ],
         "security": [
           {
             "Bearer": [
@@ -2506,7 +2505,10 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
-              "description": "The name of the database."
+              "description": "The name of the database.",
+              "examples": [
+                "plant-a"
+              ]
             },
             "required": true,
             "description": "The name of the database.",
@@ -2517,7 +2519,10 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "The name of the table."
+              "description": "The name of the table.",
+              "examples": [
+                "hits"
+              ]
             },
             "required": true,
             "description": "The name of the table.",
@@ -3180,7 +3185,7 @@
         "tags": [
           "vjson"
         ],
-        "summary": "Upload data",
+        "summary": "Write data",
         "security": [
           {
             "Bearer": [
@@ -3973,7 +3978,7 @@
         "tags": [
           "influx"
         ],
-        "summary": "Write line protocol (InfluxDB 1.x)",
+        "summary": "Write data (v1)",
         "description": "The server stores the valid lines, even if it refuses other lines.",
         "security": [
           {
@@ -4140,7 +4145,7 @@
         "tags": [
           "influx"
         ],
-        "summary": "Write line protocol (InfluxDB 2.x)",
+        "summary": "Write data (v2)",
         "description": "The server stores the valid lines, even if it refuses other lines.",
         "security": [
           {

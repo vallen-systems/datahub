@@ -171,7 +171,7 @@ export const VirtualChannelSchema = z
         `The attributes in the order of the values in a data row. \`${ABS_DATE_TIME_ID}\` is first. A virtual channel can have only \`${ABS_DATE_TIME_ID}\`.`,
       ),
   })
-  .describe("A group of attributes that the client samples at the same time.")
+  .describe("A group of attributes that the client measures at the same time.")
   .openapi("VjsonVirtualChannel", {
     examples: [{ name: "Weather station", attributes: [ABS_DATE_TIME_ID, "TEMP1", "min(TEMP1)"] }],
   });

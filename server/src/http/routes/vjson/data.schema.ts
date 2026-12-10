@@ -25,7 +25,7 @@ const UploadDataRowSchema = z
   .tuple([VirtualChannelIdRefSchema, InstantSchema], z.number().nullable())
   .describe(
     dedent`
-    The virtual channel ID, the timestamp, and one value for each other attribute, in order. To omit a value, send \`null\`.
+    The virtual channel ID, the timestamp, and one value per \`attributes\` entry after \`AbsDateTime\`, in order. To omit a value, send \`null\`.
     If a row has a different number of values, the server returns an \`error\` for that virtual channel and stores none of its rows.
     `,
   )

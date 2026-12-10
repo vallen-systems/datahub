@@ -76,7 +76,7 @@ export function createDataRoute(storage: DataPort) {
       path: "/",
       operationId: "uploadData",
       tags: ["vjson"],
-      summary: "Upload data",
+      summary: "Write data",
       request: {
         query: DatabaseQuerySchema,
         body: jsonContentRequired(UploadDataRequestSchema, "The rows to store."),

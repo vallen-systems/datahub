@@ -8,11 +8,11 @@ import { dedent } from "#utils.ts";
 export const TableNameSchema = z.string().min(1).brand<"TableName">();
 
 export const DatabaseParamsSchema = z.object({
-  database: RequestedDatabaseNameSchema,
+  database: RequestedDatabaseNameSchema.openapi({ examples: ["plant-a"] }),
 });
 
 export const TableParamsSchema = DatabaseParamsSchema.extend({
-  table: TableNameSchema.describe("The name of the table."),
+  table: TableNameSchema.describe("The name of the table.").openapi({ examples: ["hits"] }),
 });
 
 export const CreateDatabaseRequestSchema = z
