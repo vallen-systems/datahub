@@ -128,7 +128,7 @@ Before signing a plugin for the first time please consult the Grafana [plugin si
 
 ## Signing a plugin
 
-### Using Github actions release workflow
+### Using the GitHub Actions release workflow
 
 If the plugin is using the github actions supplied with `@grafana/create-plugin` signing a plugin is included out of the box. The [release workflow](./.github/workflows/release.yml) can prepare everything to make submitting your plugin to Grafana as easy as possible. Before being able to sign the plugin however a secret needs adding to the Github repository.
 

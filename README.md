@@ -1,27 +1,19 @@
 # Vallen DataHub
 
 <p align="center">
-  <img src="assets/mascot.png" alt="Mascot" width="500"><br>
-  <em>Chubby Hubby</em>
+  <img src="docs/images/mascot.png" alt="Chubby Hubby mascot" width="400"><br>
 </p>
 
 Vallen DataHub is a time series server with tight [Grafana](https://grafana.com/oss/grafana/) integration.
 
 - **The server** receives data over HTTP via vJSON or [InfluxDB line protocol](https://docs.influxdata.com/influxdb/v2/reference/syntax/line-protocol/), stores it in TimescaleDB, and serves it via REST API and MCP.
-- **The Grafana plugin** queries, charts, and alerts on it, and manages databases and tokens.
+- **The Grafana plugin** adds a data source for dashboards and alerts, and admin pages for databases and tokens.
 
-## Quickstart
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Architecture">
+</p>
 
-```bash
-cp .env.example .env   # then set DATAHUB_TOKEN to the output of: openssl rand -base64 32
-docker compose up -d
-```
-
-Then open http://localhost:3000 (Grafana; `admin`/`admin`). For production, follow [docs/deploy.md](docs/deploy.md).
-
-## Architecture
-
-![Architecture](docs/architecture.svg)
+To install the stack, send your first data and see it in Grafana, follow [Getting started](docs/getting-started.md).
 
 ## Development
 
@@ -31,6 +23,7 @@ Requires Node.js 26+, pnpm.
 # Install dependencies
 pnpm --dir ./server install
 pnpm --dir ./grafana install
+pnpm --dir ./docs install
 
 # Run local TimescaleDB
 cp .env.example .env   # first time; set DATAHUB_TOKEN
@@ -67,7 +60,7 @@ Check the [support matrix](https://www.tigerdata.com/docs/deploy/self-hosted/upg
 
 ## Documentation
 
-Guides are in [docs/](docs/). The server serves its API reference at `/docs` and `/openapi.json`; the same document is committed as [server/openapi.json](server/openapi.json).
+Guides are in [docs/](docs/), which also holds the [VitePress](https://vitepress.dev/) website: run `pnpm run dev` or `pnpm run build` there. The server serves its API reference at `/docs` and `/openapi.json`; the same document is committed as [server/openapi.json](server/openapi.json).
 
 ## License
 

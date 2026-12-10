@@ -1,0 +1,64 @@
+.VPFeature .icon {
+  color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-brand-soft);
+}
+
+.VPFeature .icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Zoomed images above the nav bar */
+.medium-zoom-overlay,
+.medium-zoom-image--opened {
+  z-index: calc(var(--vp-z-index-nav) + 1);
+}
+
+.diagram {
+  margin: 24px 0;
+  overflow-x: auto;
+}
+
+/* Below this width the text gets too small; scroll instead */
+.diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+
+/* Badge stays on the first line when the name wraps */
+#VPSidebarNav .OASidebarItem {
+  align-items: baseline;
+  padding-inline: 0;
+}
+
+/* Same width for all method badges so the operation names line up */
+#VPSidebarNav .OASidebarItem-badge {
+  flex: none;
+  min-width: 4.5em;
+  margin-right: 8px;
+  text-align: center;
+}
+
+/* Method colours from the VitePress palette, like its badges; #app beats the library's dark and hover rules */
+#app .OAMethodBadge--get {
+  color: var(--vp-c-green-1);
+  background-color: var(--vp-c-green-soft);
+}
+
+#app .OAMethodBadge--post {
+  color: var(--vp-c-indigo-1);
+  background-color: var(--vp-c-indigo-soft);
+}
+
+#app .OAMethodBadge--delete {
+  color: var(--vp-c-red-1);
+  background-color: var(--vp-c-red-soft);
+}
+
+#app .OAMethodBadge--put,
+#app .OAMethodBadge--patch {
+  color: var(--vp-c-yellow-1);
+  background-color: var(--vp-c-yellow-soft);
+}

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" width="720" height="280" role="img">
+  <!-- Grid (shared rules in .claude/rules/diagrams.md): columns 168/176/208, gaps 80; arrows stop 4 before boxes and enter the hub at 84/120/156 on both sides; TimescaleDB and AI agents on a row 24 below the others -->
+  <title>Vallen AE Suite, Telegraf and InfluxDB clients write to the DataHub server, which stores data in TimescaleDB. Grafana with the DataHub plugin, HTTP clients and AI agents query and manage it.</title>
+  <!-- Theme colors (vp-c-*) apply when inlined in the docs; the local variables are fallbacks for img, e.g. on GitHub -->
+  <style>
+    @scope {
+      :scope {
+        --text-1: #3c3c43; --text-2: #67676c; --text-3: #929295;
+        --bg-soft: #f6f6f7;
+        --brand-1: #3451b2; --brand-soft: rgba(100, 108, 255, 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :scope {
+          --text-1: #dfdfd6; --text-2: #98989f; --text-3: #6a6a71;
+          --bg-soft: #202127;
+          --brand-1: #a8b1ff; --brand-soft: rgba(100, 108, 255, 0.16);
+        }
+      }
+      text { font-family: var(--vp-font-family-base, Inter, ui-sans-serif, system-ui, sans-serif); fill: var(--vp-c-text-1, var(--text-1)); text-anchor: middle; dominant-baseline: central; }
+      .head { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--vp-c-text-2, var(--text-2)); }
+      .title { font-size: 15px; font-weight: 600; }
+      .hub-title { font-size: 17px; font-weight: 600; }
+      .sub { font-size: 11px; fill: var(--vp-c-text-2, var(--text-2)); }
+      .brand { fill: var(--vp-c-brand-1, var(--brand-1)); }
+      /* text-2 is 4.4:1 on the tint over a card; use text-1 on every tint */
+      .on-hub { fill: var(--vp-c-text-1, var(--text-1)); }
+      .card { fill: var(--vp-c-bg-soft, var(--bg-soft)); }
+      .open { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-dasharray: 5 4; }
+      .hub { fill: var(--vp-c-brand-soft, var(--brand-soft)); }
+      .arrow { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-width: 1.5; marker-end: url(#dh-arrowhead); }
+      marker path { fill: var(--vp-c-text-3, var(--text-3)); }
+      @media (forced-colors: active) {
+        /* [class] outranks the class rules above */
+        text, text[class] { fill: CanvasText; }
+        rect[class], path[class] { stroke: CanvasText; }
+        .card, .hub { fill: Canvas; }
+        marker path { fill: CanvasText; }
+      }
+    }
+  </style>
+  <defs>
+    <marker id="dh-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+
+  <text class="head" x="88" y="16">WRITE</text>
+  <text class="head" x="340" y="16">STORE</text>
+  <text class="head" x="612" y="16">QUERY &amp; MANAGE</text>
+
+  <rect class="card" x="4" y="36" width="168" height="48" rx="12"/>
+  <text class="title" x="88" y="50">Vallen AE Suite</text><text class="sub" x="88" y="70">Dashboard Uploader</text>
+  <rect class="card" x="4" y="96" width="168" height="48" rx="12"/>
+  <text class="title" x="88" y="110">Telegraf</text><text class="sub" x="88" y="130">MQTT, OPC UA, …</text>
+  <rect class="open" x="4" y="156" width="168" height="48" rx="12"/>
+  <text class="title" x="88" y="170">InfluxDB clients</text><text class="sub" x="88" y="190">Python, Go, JS, …</text>
+
+  <rect class="hub" x="252" y="36" width="176" height="168" rx="12"/>
+  <text class="hub-title brand" x="340" y="110">DataHub server</text><text class="sub on-hub" x="340" y="130">HTTP API · MCP</text>
+  <rect class="card" x="252" y="228" width="176" height="48" rx="12"/>
+  <text class="title" x="340" y="252">TimescaleDB</text>
+
+  <rect class="card" x="508" y="36" width="208" height="108" rx="12"/>
+  <text class="title" x="612" y="50">Grafana</text><text class="sub" x="612" y="70">Dashboards · alerts</text>
+  <rect class="hub" x="520" y="84" width="184" height="48" rx="8"/>
+  <text class="title brand" x="612" y="98">DataHub plugin</text><text class="sub on-hub" x="612" y="118">Data source · admin · panels</text>
+  <rect class="open" x="508" y="156" width="208" height="48" rx="12"/>
+  <text class="title" x="612" y="170">HTTP clients</text><text class="sub" x="612" y="190">curl, pandas, DuckDB, …</text>
+  <rect class="open" x="508" y="228" width="208" height="48" rx="12"/>
+  <text class="title" x="612" y="242">AI agents</text><text class="sub" x="612" y="262">MCP</text>
+
+  <path class="arrow" d="M176,60 C209,60 209,84 242,84 L248,84"/>
+  <path class="arrow" d="M176,120 L248,120"/>
+  <path class="arrow" d="M176,180 C209,180 209,156 242,156 L248,156"/>
+  <path class="arrow" d="M340,208 L340,224"/>
+  <path class="arrow" d="M504,108 C471,108 471,84 438,84 L432,84"/>
+  <path class="arrow" d="M504,180 C471,180 471,120 438,120 L432,120"/>
+  <path class="arrow" d="M504,252 C471,252 471,156 438,156 L432,156"/>
+</svg>

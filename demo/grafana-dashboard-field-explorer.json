@@ -1,0 +1,586 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_DATAHUB",
+      "label": "Vallen DataHub",
+      "type": "datasource",
+      "pluginId": "vallen-datahub-datasource",
+      "pluginName": "Vallen DataHub"
+    }
+  ],
+  "uid": "ae-field-explorer",
+  "title": "AE field explorer",
+  "timezone": "utc",
+  "time": {
+    "from": "2021-02-22T15:49:00.000Z",
+    "to": "2021-02-22T15:54:00.000Z"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "table",
+        "label": "Table",
+        "type": "query",
+        "datasource": {
+          "type": "vallen-datahub-datasource",
+          "uid": "${DS_DATAHUB}"
+        },
+        "query": {
+          "refId": "table-query",
+          "queryType": "tables",
+          "database": "demo"
+        },
+        "definition": "",
+        "refresh": 1,
+        "regex": "",
+        "sort": 0,
+        "current": {
+          "text": "2",
+          "value": "2"
+        },
+        "options": [],
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
+      },
+      {
+        "name": "field",
+        "label": "Field",
+        "type": "query",
+        "datasource": {
+          "type": "vallen-datahub-datasource",
+          "uid": "${DS_DATAHUB}"
+        },
+        "query": {
+          "refId": "field-query",
+          "queryType": "columns",
+          "database": "demo",
+          "table": "$table",
+          "columnKind": "field"
+        },
+        "definition": "",
+        "refresh": 1,
+        "regex": "",
+        "sort": 0,
+        "current": {
+          "text": "A",
+          "value": "A"
+        },
+        "options": [],
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
+      },
+      {
+        "name": "channel",
+        "label": "Channel",
+        "type": "query",
+        "datasource": {
+          "type": "vallen-datahub-datasource",
+          "uid": "${DS_DATAHUB}"
+        },
+        "query": {
+          "refId": "channel-query",
+          "queryType": "tagValues",
+          "database": "demo",
+          "table": "$table",
+          "column": "CHAN"
+        },
+        "definition": "",
+        "refresh": 1,
+        "regex": "",
+        "sort": 3,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "includeAll": true,
+        "multi": true,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "$field statistics",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "$table",
+            "filters": {
+              "tags": {
+                "CHAN": "$channel"
+              }
+            },
+            "aggregations": [
+              {
+                "column": "$field",
+                "fn": "count"
+              },
+              {
+                "column": "$field",
+                "fn": "min"
+              },
+              {
+                "column": "$field",
+                "fn": "avg"
+              },
+              {
+                "column": "$field",
+                "fn": "max"
+              },
+              {
+                "column": "$field",
+                "fn": "stddev"
+              }
+            ]
+          },
+          "view": {
+            "format": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^count\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "count"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^min\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "min"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^avg\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "mean"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^max\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "max"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^stddev\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "stddev"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 24
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "$field over time",
+      "interval": "10s",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 17,
+        "h": 9
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "$table",
+            "filters": {
+              "tags": {
+                "CHAN": "$channel"
+              }
+            },
+            "dimensions": [
+              {
+                "kind": "time"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "$field",
+                "fn": "min"
+              },
+              {
+                "column": "$field",
+                "fn": "avg"
+              },
+              {
+                "column": "$field",
+                "fn": "max"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "spanNulls": false,
+            "showPoints": "never",
+            "axisWidth": 60,
+            "insertNulls": 10000
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^min\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "min"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^max\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "max"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 25
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "min"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^avg\\(/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "mean"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "heatmap",
+      "title": "$field over time (count)",
+      "interval": "10s",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 17,
+        "h": 9
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "$table",
+            "filters": {
+              "tags": {
+                "CHAN": "$channel"
+              }
+            },
+            "dimensions": [
+              {
+                "kind": "time"
+              },
+              {
+                "kind": "field",
+                "column": "$field"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "$field",
+                "fn": "count"
+              }
+            ]
+          },
+          "view": {
+            "format": "heatmap"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "mode": "scheme",
+          "scheme": "Blues",
+          "steps": 64,
+          "fill": "dark-blue",
+          "scale": "exponential",
+          "exponent": 0.5,
+          "reverse": false
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "axisWidth": 60,
+          "reverse": false
+        },
+        "rowsFrame": {
+          "layout": "auto"
+        },
+        "cellValues": {},
+        "legend": {
+          "show": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": false,
+          "showColorScale": false
+        },
+        "exemplars": {
+          "color": "rgba(255,0,255,0.7)"
+        },
+        "filterValues": {
+          "le": 1e-09
+        },
+        "showValue": "never"
+      }
+    },
+    {
+      "id": 3,
+      "type": "histogram",
+      "title": "$field distribution",
+      "gridPos": {
+        "x": 17,
+        "y": 3,
+        "w": 7,
+        "h": 18
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "$table",
+            "filters": {
+              "tags": {
+                "CHAN": "$channel"
+              }
+            },
+            "dimensions": [
+              {
+                "kind": "field",
+                "column": "$field"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "$field",
+                "fn": "count"
+              }
+            ]
+          },
+          "view": {
+            "format": "histogram"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "fillOpacity": 60,
+            "lineWidth": 1
+          },
+          "displayName": "count"
+        },
+        "overrides": []
+      },
+      "options": {
+        "combine": false,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    }
+  ],
+  "schemaVersion": 41
+}
