@@ -9,7 +9,7 @@
 FROM --platform=$BUILDPLATFORM ghcr.io/pnpm/pnpm:12-alpine AS pnpm
 
 # Build stage: frontend (TypeScript/webpack)
-FROM --platform=$BUILDPLATFORM node:26.13.1-alpine3.24 AS plugin-frontend-builder
+FROM --platform=$BUILDPLATFORM node:26.14.0-alpine3.24 AS plugin-frontend-builder
 COPY --from=pnpm /opt/pnpm /opt/pnpm
 ENV PATH=/opt/pnpm:$PATH
 WORKDIR /plugin
@@ -48,7 +48,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go run github.com/magefile/mage -v
 
-FROM alpine:3.24 AS plugin
+FROM alpine:3.25 AS plugin
 COPY --from=plugin-frontend-builder /plugin/dist /plugin
 COPY --chmod=0755 --from=plugin-backend-builder /plugin/dist/datasource/gpx_*_linux_* /plugin/datasource/
 CMD ["sh", "-ec", "rm -rf /out/*; cp -r /plugin/. /out/"]
