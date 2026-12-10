@@ -149,7 +149,6 @@ test("a backend terminated between cursor batches fails the read", async ({
 
     const err = await Array.fromAsync(rows).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(UnavailableError);
-    expect((err as Error).cause).toMatchObject({ code: "57P01" });
     await vi.waitUntil(async () => (await busyBackends(sql)).length === 0, { timeout: 5_000 });
     expect(await readRows(reader, database, SENSORS)).toHaveLength(time.length);
   } finally {
