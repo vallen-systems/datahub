@@ -359,7 +359,7 @@ function heatmap(result: QueryResult, grids: (Grid | null)[]): JsonFrameBuilder 
  *
  * A timeseries is typed by the dataplane contract: one `timeseries-multi` or `numeric-multi` frame
  * per series, holding only its own rows; no series is one typed frame with no fields. Why:
- * docs/query-model.md.
+ * server/docs/query-model.md.
  */
 export function buildFrames(result: QueryResult, query: Query, format: Format): JsonFrame[] {
   const dims = result.dimensions;
