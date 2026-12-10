@@ -15,6 +15,7 @@
     "e2e:up": "pnpm run e2e:compose up -d --build --wait --wait-timeout 120",
     "e2e:down": "pnpm run e2e:compose down -v --rmi local",
     "e2e:compose": "node tests/compose.mts",
+    "screenshots": "pnpm run e2e:up && playwright test -c playwright.screenshots.config.ts",
     "server": "docker compose up --build",
     "sign": "sign-plugin"
   },

@@ -2,7 +2,7 @@ Clients write time series over HTTP → server (Hono, postgres.js) → Timescale
 
 - Server: `server/`
 - Grafana plugin: `grafana/`
-- Docs: `docs/`
+- Docs and website (VitePress): `docs/`
 
 ## Code
 - Comment only when necessary; brief, never restating the code.
@@ -12,6 +12,7 @@ Clients write time series over HTTP → server (Hono, postgres.js) → Timescale
 ## Done when
 - Lint, typecheck and tests pass for every area touched: server and plugin frontend `pnpm run lint:fix`, then `pnpm run check`; plugin backend the Go commands below.
 - Server ↔ plugin contract or UI flow changed: plugin E2E (Playwright) passes too.
+- Docs or server API changed: site build passes.
 - Report skipped or failing checks; don't claim done.
 
 ## Commands
@@ -33,6 +34,10 @@ Plugin backend (`grafana/`):
 - Test: `go test ./pkg/...`
 - Lint: `golangci-lint run ./pkg/...`; fix: `golangci-lint run --fix ./pkg/...`
 - Format check: `gofmt -l pkg` (must print nothing)
+
+Website (`docs/`):
+- Dev server: `pnpm run dev`
+- Build: `pnpm run build`; fails on dead links
 
 Plugin E2E (`grafana/`):
 - First time: `pnpm exec playwright install chromium`

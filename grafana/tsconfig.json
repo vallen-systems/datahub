@@ -14,5 +14,5 @@
       "@server/*": ["../server/src/*"]
     }
   },
-  "include": ["src", ".config/types", "tests", "playwright.config.ts"]
+  "include": ["src", ".config/types", "tests", "playwright.config.ts", "playwright.screenshots.config.ts"]
 }

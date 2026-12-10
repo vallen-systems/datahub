@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 252" width="720" height="252" role="img">
+  <!-- Grid (shared rules in .claude/rules/diagrams.md): identity 168 + values 176, gap 12; rows in 32px bands from +48; notes 12 right of the table; series marks r 4, rings r 3.5 -->
+  <title>Table stations: time and the tag location identify a row, the fields temp and humidity hold one value each per row. Rows 12:00 Munich 21.4 48, 12:00 Berlin 18.9 62 and 12:10 Munich 21.7 47 are stored. A second 12:00 Munich temp of 30.0 is ignored and the first value is kept. Each field has one series per location: Munich and Berlin.</title>
+  <!-- Theme colors (vp-c-*) apply when inlined in the docs; the local variables are fallbacks for img, e.g. on GitHub -->
+  <style>
+    @scope {
+      :scope {
+        --text-1: #3c3c43; --text-2: #67676c; --text-3: #929295;
+        --bg-soft: #f6f6f7;
+        --brand-1: #3451b2; --brand-soft: rgba(100, 108, 255, 0.14);
+      }
+      @media (prefers-color-scheme: dark) {
+        :scope {
+          --text-1: #dfdfd6; --text-2: #98989f; --text-3: #6a6a71;
+          --bg-soft: #202127;
+          --brand-1: #a8b1ff; --brand-soft: rgba(100, 108, 255, 0.16);
+        }
+      }
+      text { font-family: var(--vp-font-family-base, Inter, ui-sans-serif, system-ui, sans-serif); fill: var(--vp-c-text-1, var(--text-1)); text-anchor: middle; dominant-baseline: central; }
+      .head { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--vp-c-text-2, var(--text-2)); }
+      .title { font-size: 15px; font-weight: 600; }
+      .sub { font-size: 11px; fill: var(--vp-c-text-2, var(--text-2)); }
+      .cell { font-size: 13px; }
+      .muted { fill: var(--vp-c-text-2, var(--text-2)); }
+      .start { text-anchor: start; }
+      .struck { stroke: var(--vp-c-text-3, var(--text-3)); stroke-width: 1.5; }
+      /* text-2 is 4.4:1 on the tint over a card; use text-1 on every tint */
+      .on-hub { fill: var(--vp-c-text-1, var(--text-1)); }
+      .card { fill: var(--vp-c-bg-soft, var(--bg-soft)); }
+      .open { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-dasharray: 5 4; }
+      .hub { fill: var(--vp-c-brand-soft, var(--brand-soft)); }
+      .mark { fill: var(--vp-c-brand-1, var(--brand-1)); }
+      .mark-ring { fill: none; stroke: var(--vp-c-brand-1, var(--brand-1)); stroke-width: 1.5; }
+      @media (forced-colors: active) {
+        /* [class] outranks the class rules above */
+        text, text[class] { fill: CanvasText; }
+        rect[class], line[class], .mark-ring { stroke: CanvasText; }
+        .card, .hub { fill: Canvas; }
+        .mark { fill: CanvasText; }
+      }
+    }
+  </style>
+
+  <text class="head" x="88" y="16">IDENTITY</text>
+  <text class="head" x="272" y="16">VALUES</text>
+
+  <rect class="hub" x="4" y="36" width="168" height="144" rx="12"/>
+  <rect class="card" x="184" y="36" width="176" height="144" rx="12"/>
+
+  <text class="title" x="40" y="50">time</text>
+  <text class="title" x="124" y="50">location</text><text class="sub on-hub" x="124" y="70">tag</text>
+  <text class="title" x="234" y="50">temp</text><text class="sub" x="234" y="70">field · °C</text>
+  <text class="title" x="314" y="50">humidity</text><text class="sub" x="314" y="70">field · %</text>
+
+  <text class="cell" x="40" y="100">12:00</text><text class="cell" x="124" y="100">Munich</text>
+  <circle class="mark" cx="200" cy="100" r="4"/><text class="cell" x="234" y="100">21.4</text><circle class="mark" cx="286" cy="100" r="4"/><text class="cell" x="314" y="100">48</text>
+
+  <text class="cell" x="40" y="132">12:00</text><text class="cell" x="124" y="132">Berlin</text>
+  <circle class="mark-ring" cx="200" cy="132" r="3.5"/><text class="cell" x="234" y="132">18.9</text><circle class="mark-ring" cx="286" cy="132" r="3.5"/><text class="cell" x="314" y="132">62</text>
+  <text class="cell muted start" x="372" y="132">same time, other location: stored</text>
+
+  <text class="cell" x="40" y="164">12:10</text><text class="cell" x="124" y="164">Munich</text>
+  <circle class="mark" cx="200" cy="164" r="4"/><text class="cell" x="234" y="164">21.7</text><circle class="mark" cx="286" cy="164" r="4"/><text class="cell" x="314" y="164">47</text>
+
+  <rect class="open" x="4" y="192" width="356" height="32" rx="8"/>
+  <text class="cell muted" x="40" y="208">12:00</text><text class="cell muted" x="124" y="208">Munich</text>
+  <circle class="mark" cx="200" cy="208" r="4"/><text class="cell muted" x="234" y="208">30.0</text>
+  <line class="struck" x1="218" y1="208" x2="250" y2="208"/>
+  <text class="cell muted start" x="372" y="208">same time, same location: value ignored, first kept</text>
+
+  <text class="sub start" x="4" y="240">series per field:</text>
+  <circle class="mark" cx="104" cy="240" r="4"/><text class="sub start" x="114" y="240">Munich</text>
+  <circle class="mark-ring" cx="172" cy="240" r="3.5"/><text class="sub start" x="182" y="240">Berlin</text>
+</svg>

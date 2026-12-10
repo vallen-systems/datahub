@@ -1,0 +1,299 @@
+﻿<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Vallen_XML>
+  <DocumentProperties>
+    <Title>VisualAE Setup</Title>
+    <Version>01.00</Version>
+    <SaveInfo>
+      <SaveDate>2026-12-03T11:09:49.028Z</SaveDate>
+      <ApplicationInfo>
+        <Title>Vallen VisualAE</Title>
+        <Version>2026.0806</Version>
+      </ApplicationInfo>
+    </SaveInfo>
+  </DocumentProperties>
+  <VAESetup>
+    <ProjectSettings UpdOnlInterval="500" UpdOffInterval="500" TRFDisabled="True" ShowTimeMarkers="True" UseAbsFromRelTime="False" UseAbsTimeGap="False">
+      <PulseTracking TrackTimeMSec="15" TimeOutSec="10"/>
+      <PaxConversion>
+        <Input Channel="0" HWChannel="0x0" Available="False" Enabled="False" Name="PA0U" LongName="Par. 0 in user units" Description="Par. 0 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="1" HWChannel="0x0" Available="False" Enabled="False" Name="PA1U" LongName="Par. 1 in user units" Description="Par. 1 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="2" HWChannel="0x0" Available="False" Enabled="False" Name="PA2U" LongName="Par. 2 in user units" Description="Par. 2 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="3" HWChannel="0x0" Available="False" Enabled="False" Name="PA3U" LongName="Par. 3 in user units" Description="Par. 3 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="4" HWChannel="0x0" Available="False" Enabled="False" Name="PA4U" LongName="Par. 4 in user units" Description="Par. 4 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="5" HWChannel="0x0" Available="False" Enabled="False" Name="PA5U" LongName="Par. 5 in user units" Description="Par. 5 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="6" HWChannel="0x0" Available="False" Enabled="False" Name="PA6U" LongName="Par. 6 in user units" Description="Par. 6 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+        <Input Channel="7" HWChannel="0x0" Available="False" Enabled="False" Name="PA7U" LongName="Par. 7 in user units" Description="Par. 7 in user units" Mode="NA" Unit="[mV]" Offset="0" Factor="1" HighGain="False"/>
+      </PaxConversion>
+    </ProjectSettings>
+    <DataStructure>
+      <DataSource ID="1" ServerID="-1" TreeID="plate.pridb">
+        <Comment>
+          <Caption Visible="True" Align="2"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </DataSource>
+      <Diagram2DControl WantSubhit="False" PageIndex="1" PosIndex="0" ID="3" ServerID="1" TreeID="2D1: Peak Amp [dB] vs. Time [s]">
+        <PlaneMapperL IsoTropic="False">
+          <X Attr="Generic.Time.S" Scale="0" FixLo="False" FixHi="False" HideGrid="False" Invert="False" SlideLo="False" SlideHi="False"/>
+          <Y Attr="Hit.Amp.dB" Scale="0" FixLo="True" FixHi="True" UsLo="19" UsHi="100" HideGrid="False" Invert="False"/>
+          <Correlation>
+            <Planes>
+              <Plane BarStyle="0" DotStyle="8" ColIdx="1">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="1"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+              <Plane BarStyle="0" DotStyle="2" ColIdx="2">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="2"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+              <Plane BarStyle="0" DotStyle="4" ColIdx="3">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="3"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+              <Plane BarStyle="0" DotStyle="3" ColIdx="4">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="4"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+            </Planes>
+          </Correlation>
+          <Distribution Bins="600" BinWidth="1" FixWidth="False" Accumulation="4"/>
+        </PlaneMapperL>
+        <PlaneMapperR>
+          <Y Attr="Hit.RMS" Scale="1" FixLo="True" FixHi="True" UsLo="1" UsHi="100000" HideGrid="True" Invert="False"/>
+          <Distribution Accumulation="4">
+            <Planes>
+              <Plane BarStyle="1" DotStyle="0" ColIdx="1">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="1"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+              <Plane BarStyle="1" DotStyle="0" ColIdx="2">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="2"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+              <Plane BarStyle="1" DotStyle="0" ColIdx="3">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="3"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+              <Plane BarStyle="1" DotStyle="0" ColIdx="4">
+                <Filter>
+                  <FilterPass>
+                    <Condition Attr="Generic.Channel" Rel="=" Val="4"/>
+                  </FilterPass>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+            </Planes>
+          </Distribution>
+        </PlaneMapperR>
+        <Legend Visible="True">
+          <HeaderLeft Caption="=[Y-AttrLongUnit]" Visible="True" Align="2"/>
+          <HeaderRight Caption="=[YR-AttrLongUnit]" Visible="True" Align="2"/>
+          <HeaderBottom Caption="=[X-AttrLongUnit]" Visible="True" Align="2"/>
+          <AxisTextX Visible="False" Align="0"/>
+          <AxisTextY Visible="False" Align="0"/>
+          <AxisTextZ Visible="False" Align="0"/>
+        </Legend>
+        <Comment>
+          <Caption Visible="False" Align="2" Text="=[Y-AttrLongUnit] vs. =[X-AttrLongUnit]"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </Diagram2DControl>
+      <LocationProcessor ID="4" ServerID="1" TreeID="Lc1: Location Processor">
+        <Location UserUnit="mm" Velocity="1.87" MaxDist="0.3" LongitudeRange="180">
+          <ChannelGroups>
+            <ChannelGroup Enabled="True" Radius="0.5" Velocity="1.87" OwnVelocity="False" MaxHits="7" ClipResults="False" ClipMargin="2" LocationType="LSetPlanar">
+              <ChannelPos Chan="1" X="0.05" Y="0.05"/>
+              <ChannelPos Chan="2" X="0.25" Y="0.05"/>
+              <ChannelPos Chan="3" X="0.05" Y="0.25"/>
+              <ChannelPos Chan="4" X="0.25" Y="0.25"/>
+            </ChannelGroup>
+          </ChannelGroups>
+        </Location>
+        <EventBuilder DT1XMax="2" DTNXMax="2" FHCDT="2" AllowDuplicates="False">
+          <Channels>
+            <Channel Chan="1" Function="1"/>
+            <Channel Chan="2" Function="1"/>
+            <Channel Chan="3" Function="1"/>
+            <Channel Chan="4" Function="1"/>
+          </Channels>
+        </EventBuilder>
+        <Comment>
+          <Caption Visible="True" Align="2" Text="Location Processor"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </LocationProcessor>
+      <Diagram2DControl WantSubhit="False" PageIndex="1" PosIndex="1" ID="5" ServerID="4" TreeID="Lc1\2D2: Y-Loc. [mm] vs. X-Loc. [mm]">
+        <PlaneMapperL IsoTropic="True">
+          <X Attr="Location.X" Scale="0" FixLo="False" FixHi="False" HideGrid="False" Invert="False" SlideLo="False" SlideHi="False"/>
+          <Y Attr="Location.Y" Scale="0" FixLo="False" FixHi="False" HideGrid="False" Invert="False"/>
+          <Correlation>
+            <Planes>
+              <Plane BarStyle="0" DotStyle="8" ColIdx="1">
+                <Filter>
+                  <Comment>
+                    <Caption Visible="True" Align="2" Text="=[Filter]"/>
+                    <Comment Visible="False" Align="0"/>
+                  </Comment>
+                </Filter>
+              </Plane>
+            </Planes>
+          </Correlation>
+          <Distribution Bins="4000" BinWidth="1" FixWidth="False" Accumulation="0"/>
+        </PlaneMapperL>
+        <Legend Visible="True">
+          <HeaderLeft Caption="=[Y-AttrLongUnit]" Visible="True" Align="2"/>
+          <HeaderRight Caption="=[YR-AttrLongUnit]" Visible="False" Align="2"/>
+          <HeaderBottom Caption="=[X-AttrLongUnit]" Visible="True" Align="2"/>
+          <AxisTextX Visible="False" Align="0"/>
+          <AxisTextY Visible="False" Align="0"/>
+          <AxisTextZ Visible="False" Align="0"/>
+        </Legend>
+        <Comment>
+          <Caption Visible="False" Align="2" Text="=[Y-AttrLongUnit] vs. =[X-AttrLongUnit]"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </Diagram2DControl>
+      <ListControl WantHit="True" WantSubhit="True" WantPax="False" WantStatus="False" WantLabel="True" UseNAString="False" PageIndex="1" PosIndex="2" ID="6" ServerID="4" TreeID="Lc1\Ls1: Listing">
+        <Attributes>
+          <Attribute ID="Generic.Dataset.Number"/>
+          <Attribute ID="Generic.Time.HHMMSS"/>
+          <Attribute ID="Generic.Time.MSEC"/>
+          <Attribute ID="Generic.Channel"/>
+          <Attribute ID="Hit.Amp.dB"/>
+          <Attribute ID="Hit.RiseT"/>
+          <Attribute ID="Hit.Dur"/>
+          <Attribute ID="Hit.Counts"/>
+          <Attribute ID="Hit.EnyTE"/>
+          <Attribute ID="Hit.RMS"/>
+          <Attribute ID="Event.Subhit.DT1X"/>
+          <Attribute ID="Location.X"/>
+          <Attribute ID="Location.Y"/>
+          <Attribute ID="Location.Lucy"/>
+        </Attributes>
+        <Legend Visible="True">
+          <HeaderLeft Visible="False" Align="0"/>
+          <HeaderRight Visible="False" Align="0"/>
+          <HeaderBottom Visible="False" Align="0"/>
+          <AxisTextX Visible="False" Align="0"/>
+          <AxisTextY Visible="False" Align="0"/>
+          <AxisTextZ Visible="False" Align="0"/>
+        </Legend>
+        <Comment>
+          <Caption Visible="False" Align="2" Text="Listing"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </ListControl>
+      <ExportProcessor ID="7" ServerID="4" TreeID="Lc1\Exp3: Events">
+        <Table ID="15" Name="PlateLocatedEvents" Description="PlateLocatedEvents" Type="LOC" DataSetType="LOC" BinWidth="600" WantSubhits="False">
+          <Attributes>
+            <Attribute ShortName="AbsDateTime" StatFunc="none"/>
+            <Attribute ShortName="DSET" StatFunc="none"/>
+            <Attribute ShortName="X" StatFunc="none"/>
+            <Attribute ShortName="Y" StatFunc="none"/>
+            <Attribute ShortName="LUCY" StatFunc="none"/>
+          </Attributes>
+        </Table>
+        <Comment>
+          <Caption Visible="True" Align="2" Text="Events"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </ExportProcessor>
+      <ExportProcessor ID="8" ServerID="1" TreeID="Exp1: Hits">
+        <Table ID="13" Name="PlateHits" Description="PlateHits" Type="STREAM" DataSetType="HIT" BinWidth="600" WantSubhits="False">
+          <Attributes>
+            <Attribute ShortName="AbsDateTime" StatFunc="none"/>
+            <Attribute ShortName="DSET" StatFunc="none"/>
+            <Attribute ShortName="CHAN" StatFunc="none"/>
+            <Attribute ShortName="A" StatFunc="none"/>
+            <Attribute ShortName="E" StatFunc="none"/>
+            <Attribute ShortName="CNTS" StatFunc="none"/>
+          </Attributes>
+        </Table>
+        <Comment>
+          <Caption Visible="True" Align="2" Text="Hits"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </ExportProcessor>
+      <ExportProcessor ID="9" ServerID="1" TreeID="Exp2: Status">
+        <Table ID="14" Name="PlateStatus" Description="PlateStatus" Type="STREAM" DataSetType="STATUS" BinWidth="600" WantSubhits="False">
+          <Attributes>
+            <Attribute ShortName="AbsDateTime" StatFunc="none"/>
+            <Attribute ShortName="DSET" StatFunc="none"/>
+            <Attribute ShortName="CHAN" StatFunc="none"/>
+            <Attribute ShortName="RMSS" StatFunc="none"/>
+            <Attribute ShortName="ENYS" StatFunc="none"/>
+          </Attributes>
+        </Table>
+        <Comment>
+          <Caption Visible="True" Align="2" Text="Status"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </ExportProcessor>
+    </DataStructure>
+    <PageStructure ActivePageIndex="0">
+      <Page PageType="0" Name="Page 1" Layout="02030102 01020002">
+        <Comment>
+          <Caption Visible="False" Align="2"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </Page>
+      <Page PageType="0" Name="Seite 2" Layout="01000001">
+        <Comment>
+          <Caption Visible="False" Align="2"/>
+          <Comment Visible="False" Align="0"/>
+        </Comment>
+      </Page>
+    </PageStructure>
+  </VAESetup>
+</Vallen_XML>

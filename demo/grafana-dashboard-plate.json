@@ -1,0 +1,551 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_DATAHUB",
+      "label": "Vallen DataHub",
+      "type": "datasource",
+      "pluginId": "vallen-datahub-datasource",
+      "pluginName": "Vallen DataHub"
+    }
+  ],
+  "uid": "ae-plate-demo",
+  "title": "AE plate demo",
+  "timezone": "utc",
+  "time": {
+    "from": "2021-02-22T15:49:00.000Z",
+    "to": "2021-02-22T15:54:00.000Z"
+  },
+  "schemaVersion": 41,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Amplitude and noise",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 11
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "interval": "1s",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "2",
+            "dimensions": [
+              {
+                "kind": "time"
+              },
+              {
+                "kind": "tag",
+                "column": "CHAN"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "A",
+                "fn": "max"
+              }
+            ]
+          }
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "3",
+            "dimensions": [
+              {
+                "kind": "time"
+              },
+              {
+                "kind": "tag",
+                "column": "CHAN"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "RMSS",
+                "fn": "avg"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 7,
+            "axisLabel": "Amplitude",
+            "spanNulls": true
+          },
+          "displayName": "Ch ${__field.labels.CHAN}",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Noise RMS"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 20
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": true,
+                  "tooltip": false,
+                  "viz": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ch 1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ch 2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ch 3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ch 4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "xychart",
+      "title": "Location",
+      "description": "Located events on the 300 × 300 mm plate, sized by count per 1 mm cell.",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 9,
+        "h": 12
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "1",
+            "dimensions": [
+              {
+                "kind": "field",
+                "column": "X",
+                "buckets": {
+                  "width": 1
+                }
+              },
+              {
+                "kind": "field",
+                "column": "Y",
+                "buckets": {
+                  "width": 1
+                }
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "X",
+                "fn": "count"
+              }
+            ]
+          },
+          "view": {
+            "format": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 300,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "custom": {
+            "show": "points",
+            "pointSize": {
+              "fixed": 8,
+              "min": 8,
+              "max": 16
+            },
+            "fillOpacity": 60,
+            "pointShape": "circle",
+            "pointStrokeWidth": 1,
+            "axisPlacement": "auto",
+            "axisGridShow": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "count(X)"
+            },
+            "properties": [
+              {
+                "id": "min",
+                "value": 1
+              },
+              {
+                "id": "max",
+                "value": 5
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "X"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "X [mm]"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Y"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Y [mm]"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "mapping": "manual",
+        "series": [
+          {
+            "frame": {
+              "matcher": {
+                "id": "byIndex",
+                "options": 0
+              }
+            },
+            "x": {
+              "matcher": {
+                "id": "byName",
+                "options": "X"
+              }
+            },
+            "y": {
+              "matcher": {
+                "id": "byName",
+                "options": "Y"
+              }
+            },
+            "size": {
+              "matcher": {
+                "id": "byName",
+                "options": "count(X)"
+              }
+            },
+            "name": {
+              "fixed": "Events"
+            }
+          }
+        ],
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "histogram",
+      "title": "Amplitude distribution",
+      "gridPos": {
+        "x": 9,
+        "y": 11,
+        "w": 8,
+        "h": 12
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "2",
+            "dimensions": [
+              {
+                "kind": "field",
+                "column": "A",
+                "buckets": {
+                  "width": 5
+                }
+              },
+              {
+                "kind": "tag",
+                "column": "CHAN"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "A",
+                "fn": "count"
+              }
+            ]
+          },
+          "view": {
+            "format": "histogram"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "Ch ${__field.labels.CHAN}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "combine": false,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Hits per channel",
+      "gridPos": {
+        "x": 17,
+        "y": 11,
+        "w": 7,
+        "h": 12
+      },
+      "datasource": {
+        "type": "vallen-datahub-datasource",
+        "uid": "${DS_DATAHUB}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "vallen-datahub-datasource",
+            "uid": "${DS_DATAHUB}"
+          },
+          "spec": {
+            "version": 1,
+            "database": "demo",
+            "table": "2",
+            "dimensions": [
+              {
+                "kind": "tag",
+                "column": "CHAN"
+              }
+            ],
+            "aggregations": [
+              {
+                "column": "A",
+                "fn": "count"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "displayName": "Ch ${__field.labels.CHAN}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "titleSize": 14,
+          "valueSize": 20
+        }
+      }
+    }
+  ]
+}

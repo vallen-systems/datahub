@@ -1,0 +1,173 @@
+{
+  "attributes": {
+    "AbsDateTime": {
+      "unit": null,
+      "descr": "Absolute time, ISO8601, UTC zulu zone",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "dateTime",
+      "format": "YYYY-MM-DDThh:mm:ss.ssssssZ"
+    },
+    "DSET": {
+      "unit": null,
+      "descr": "Data Set No.",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "uint32",
+      "format": "%d"
+    },
+    "X": {
+      "unit": "[mm]",
+      "descr": "X-Location",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "float32",
+      "format": "%.2f"
+    },
+    "Y": {
+      "unit": "[mm]",
+      "descr": "Y-Location",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "float32",
+      "format": "%.2f"
+    },
+    "LUCY": {
+      "unit": "[mm]",
+      "descr": "Location Uncertainty",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "float32",
+      "format": "%.2f"
+    },
+    "CHAN": {
+      "unit": null,
+      "descr": "Channel number",
+      "softLimits": [
+        1.0,
+        255.0
+      ],
+      "diagramScale": "lin",
+      "type": "uint32",
+      "format": "%d"
+    },
+    "A": {
+      "unit": "[dB]",
+      "descr": "Burst signal peak amplitude",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "float32",
+      "format": "%.2f"
+    },
+    "E": {
+      "unit": "[eu]",
+      "descr": "Burst signal energy",
+      "softLimits": [
+        0.0,
+        10000.0
+      ],
+      "diagramScale": "log",
+      "type": "float32",
+      "format": "%.7e"
+    },
+    "CNTS": {
+      "unit": null,
+      "descr": "Ring down count",
+      "softLimits": [
+        0.0,
+        1000.0
+      ],
+      "diagramScale": "lin",
+      "type": "uint32",
+      "format": "%d"
+    },
+    "RMSS": {
+      "unit": "[µV]",
+      "descr": "RMS of background noise at time of status data set",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "float32",
+      "format": "%.2f"
+    },
+    "ENYS": {
+      "unit": "[eu]",
+      "descr": "Energy between two status data sets",
+      "softLimits": [
+        null,
+        null
+      ],
+      "diagramScale": "lin",
+      "type": "float32",
+      "format": "%.2f"
+    }
+  },
+  "virtual_channels": {
+    "1": {
+      "name": "PlateLocatedEvents",
+      "descr": "PlateLocatedEvents",
+      "prop": [
+        "LOC",
+        "LOC"
+      ],
+      "attributes": [
+        "AbsDateTime",
+        "DSET",
+        "X",
+        "Y",
+        "LUCY"
+      ]
+    },
+    "2": {
+      "name": "PlateHits",
+      "descr": "PlateHits",
+      "prop": [
+        "STREAM",
+        "HIT"
+      ],
+      "attributes": [
+        "AbsDateTime",
+        "DSET",
+        "CHAN",
+        "A",
+        "E",
+        "CNTS"
+      ]
+    },
+    "3": {
+      "name": "PlateStatus",
+      "descr": "PlateStatus",
+      "prop": [
+        "STREAM",
+        "STATUS"
+      ],
+      "attributes": [
+        "AbsDateTime",
+        "DSET",
+        "CHAN",
+        "RMSS",
+        "ENYS"
+      ]
+    }
+  }
+}
