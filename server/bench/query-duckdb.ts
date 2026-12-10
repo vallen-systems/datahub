@@ -64,7 +64,7 @@ async function analyzeAll(conn: DuckDBConnection): Promise<void> {
   await conn.run(`ANALYZE;`);
 }
 
-// Query shapes matching the visualization types in docs/query-model.md:
+// Query shapes matching the visualization types in server/docs/query-model.md:
 //   dim=0 → statistic (single avg)
 //   dim=1 → histogram (100 bins × avg of paired series)
 //   dim=2 → 2D heatmap (100×100 bins × avg of a third paired series)

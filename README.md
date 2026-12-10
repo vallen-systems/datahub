@@ -23,44 +23,6 @@ Then open http://localhost:3000 (Grafana; `admin`/`admin`). For production, foll
 
 ![Architecture](docs/architecture.svg)
 
-## Data Model
-
-The data model is designed around two requirements: compatibility with the vJSON v1 upload API and natural mapping to [Grafana DataFrames](https://grafana.com/developers/plugin-tools/key-concepts/data-frames).
-
-### Entities
-
-- **Database** — an isolated scope owning its own tables, attributes, and data. Upload clients write into a database with a token naming it; several tokens may share one.
-- **Table** — a persistent, time-aligned collection of columns that continuously receives data.
-- **Column** — named by whoever declares it and unique within its table. Owns its kind (field or tag), type, optional unit and description, and the pre-aggregation the client applied. Declaration order fixes the column order of upload rows.
-- **Attribute** — the vJSON vocabulary a column is declared from: name, data type, physical unit, description, display properties. Shared across the tables of a database; type, unit and description are copied onto the column once, when it is declared.
-- **Tag** — a column whose string values identify a series (which sensor, which channel) rather than carry data.
-- **Tag set** — the key-value map of tag columns one series carries; `{}` is the tagless set.
-- **Series** — the values one field column of one table holds for one tag set, identified by database, table, column and tag set.
-- **Data** — time-value pairs stored per series in TimescaleDB narrow format.
-
-### Mapping
-
-| Vallen DataHub | Grafana | vJSON |
-|---------|---------|-------|
-| Database | Picked per query | Upload client |
-| Table | — | VirtualChannel |
-| Attribute | — | Attribute |
-| Column | Field (unit, description in its config) | `ID` or `fn(ID)` in a VirtualChannel |
-| Tag set | Labels | — |
-| Series | DataFrame (`table` format: one wide frame) | — |
-
-### Storage
-
-Data is stored in TimescaleDB in narrow format (one value per row per series). A series is the pair `(column, tag set)`; `data` is keyed and segmented by it (`segmentby = 'column_id, tag_set_id'`) for optimal compression ratios. A chunk covers a day and compresses a day after it closes. That window is deliberately narrow — rowstore is ~9x the columnstore footprint and deletes are charged per uncompressed row — at the price of backfill: a write into a compressed chunk decompresses it.
-
-**Requires TimescaleDB 2.29 or newer.** Resetting or deleting a database or a table (`/upload/vjson/v1/dev/*`, `DELETE /v1/databases/{database}`, `DELETE /v1/databases/{database}/tables/{table}`) deletes by `column_id`, a segment key, as a bind parameter, so whole compressed batches are dropped rather than decompressed. Older versions don't filter batches by bind parameters ([timescale/timescaledb#9916](https://github.com/timescale/timescaledb/issues/9916)) and decompress instead, failing at the 100k `max_tuples_decompressed_per_dml_transaction` ceiling.
-
-### Limitations
-
-- **Strings only as tags.** Field types are numeric (`int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`) or `bool`. Strings exist only as tag values; string-valued measurements are not supported.
-- **Numeric precision.** All field values are stored as PostgreSQL `FLOAT8` (IEEE 754 double-precision), `bool` as 0/1. Integer types up to `int32`/`uint32` are represented exactly. `int64`/`uint64` values above 2^53 will lose precision due to the 53-bit mantissa.
-- **Timestamp precision.** Timestamps are stored as PostgreSQL `timestamptz`, which resolves to microseconds. vJSON truncates finer [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339#section-5.6) strings to microseconds; line protocol floors nanoseconds to microseconds.
-
 ## Development
 
 Requires Node.js 26+, pnpm.
