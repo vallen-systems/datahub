@@ -28,7 +28,7 @@
     "@opentelemetry/sdk-node": "0.302.0",
     "@opentelemetry/sdk-trace": "3.1.2",
     "@scalar/hono-api-reference": "^0.12.30",
-    "hono": "^4.13.23",
+    "hono": "^4.13.24",
     "pino": "^10.4.0",
     "postgres": "^4.3.0",
     "zod": "^4.6.7"
