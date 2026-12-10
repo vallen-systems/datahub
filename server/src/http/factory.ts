@@ -82,11 +82,6 @@ type RequestConfig = NonNullable<RouteConfig["request"]>;
 /** The operation key of the MCP tool settings; OpenAPI allows only `x-` keys there. */
 export const MCP_TOOL = "x-mcp";
 
-/** The operation key of client snippets; Scalar renders them beside its generated ones. */
-export const CODE_SAMPLES = "x-codeSamples";
-
-type CodeSample = { lang: string; label: string; source: string };
-
 export type McpToolAnnotations = {
   readOnlyHint?: boolean;
   destructiveHint?: boolean;
@@ -122,7 +117,6 @@ type OperationConfig = Omit<RouteConfig, "middleware" | "security" | "tags" | "r
   request?: Omit<RequestConfig, "body"> & { body?: JsonBody | TextBody };
   /** Exposes the operation as an MCP tool. */
   [MCP_TOOL]?: McpToolAnnotations;
-  [CODE_SAMPLES]?: CodeSample[];
 };
 
 /** The request parts the library validates, and how the 400 description names them. */

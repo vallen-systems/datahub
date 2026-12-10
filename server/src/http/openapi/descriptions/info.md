@@ -1,6 +1,4 @@
-Vallen DataHub receives time series data from upload clients, stores it, and serves it to Grafana and other readers.
-
-To install and run the server, see the [deployment guide](https://github.com/vallen-systems/datahub/blob/main/docs/deploy.md).
+Vallen DataHub receives time series data from clients, stores it, and serves it to Grafana and other readers.
 
 The server serves plain HTTP on port 8000.
 Outside a trusted network, put a TLS proxy in front of the server.
@@ -8,46 +6,32 @@ Ignore unknown fields in responses. Newer server versions can add fields.
 
 ## Getting started
 
-You need a token with `admin` permission.
-At startup, the server creates one, `_admin`. Its secret is the value of the `DATAHUB_TOKEN` environment variable.
-
-1. Create the database: [`POST /v1/databases`](#tag/databases/POST/v1/databases).
-2. Create a token for that database with `database:write` permission: [`POST /v1/tokens`](#tag/tokens/POST/v1/tokens).
-3. With that token, declare the [attributes and virtual channels](#tag/vjson): [`POST /upload/vjson/v1/setup`](#tag/vjson/POST/upload/vjson/v1/setup). Do this once for each database.
-4. Send data: [`POST /upload/vjson/v1/data`](#tag/vjson/POST/upload/vjson/v1/data).
-5. Add attributes or virtual channels later: [`POST /upload/vjson/v1/commands`](#tag/vjson/POST/upload/vjson/v1/commands).
-
-For InfluxDB clients, do steps 1 and 2. Then send [line protocol](#tag/influx) to `/influx`.
-The first write creates the tables and columns.
-
-To read the data, use Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).
+1. With the admin token, create a [database](#tag/databases/POST/v1/databases).
+2. Create a [token](#tag/tokens/POST/v1/tokens) with `database:write` permission.
+3. Write with [vJSON](#tag/vjson) or [line protocol](#tag/influx).
+4. Read with Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).
 
 ## Concepts
 
-- **Database**: the isolated scope that an upload client writes into. It owns its tables and data. Its name is unique.
-- **Table**: time series data that a client samples at the same times. The client uploads one row for each timestamp. The vJSON API calls a table a _virtual channel_.
-- **Column**: one quantity of a table, e.g. a temperature. Each row has one value for it. Its name is unique in its table. In vJSON, the columns come from _attributes_.
-- **Tag** and **field**: the two kinds of columns. A tag identifies a series, e.g. a sensor channel. A field holds a measured value.
-- **Series**: the rows of a table with the same tag values.
+- **Database**: a named, isolated scope, e.g. `weather`, or one per plant or test campaign. It holds tables. Tokens grant access per database.
+- **Table**: rows with the same columns, e.g. `stations`. Each row has a time (UTC) and one value per column. In line protocol, a table is a _measurement_; in vJSON, a _virtual channel_.
+- **Column**: a tag or a field of a table. Its name is unique in the table. It can have a description, a field also a unit. In vJSON, columns come from _attributes_.
+- **Tag**: a column whose text values say where or by what a row was measured, e.g. `location`. One combination of tag values is a _tag set_, e.g. `location=Munich`; a table has one row per time and tag set.
+- **Field**: a column that holds measured values: numbers or booleans, e.g. `temp`.
+- **Series**: the values of one field for one tag set, e.g. `temp` of Munich.
 
 ## Authentication
 
 A **token** is the credential of a client. It has permissions and databases.
-Send its **secret** as `Authorization: Bearer <secret>`. The [InfluxDB endpoints](#tag/influx) also accept the formats of InfluxDB clients.
+Send its **secret** as `Authorization: Bearer <secret>`.
+At each start, the server creates the admin token `_admin` from the environment variable `DATAHUB_TOKEN` (at least 32 characters). Use it to create the other tokens. The [InfluxDB endpoints](#tag/influx) also accept `Authorization: Token <secret>`, and Basic auth with the secret as the password and any user name; not the `u` and `p` query parameters.
 `GET /health` and `GET /influx/ping` need no token.
-
-| Permission       | Grants                                                       |
-| ---------------- | ------------------------------------------------------------ |
-| `admin`          | Manage databases and tokens. Includes all other permissions. |
-| `database:read`  | Read databases, tables and data, e.g. from Grafana.          |
-| `database:write` | Write tables, columns and data.                              |
-| `database:reset` | Delete all tables and data of a database.                    |
 
 A token has a list of databases (`databases`), or `"*"` for all databases, including databases that you create later.
 Each permission applies to each database of the token.
-The other permissions do not include each other.
+Only `admin` implies the others.
 
-The upload endpoints take the database from a query parameter.
+The write operations take the database from a query parameter.
 A token with exactly one database can omit it. Other tokens get `403` if they omit it.
 
 - `401`: the token is missing or not valid. The response has the header `WWW-Authenticate`.
@@ -63,19 +47,18 @@ The InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for 
 
 - After a `4xx` response, correct the request. Do not send it again unchanged.
 - After a `5xx` response, retry the request. After `503`, first wait for the number of seconds in `Retry-After`.
-- Data uploads with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that column and timestamp. Other `POST` requests can fail with `409` when you send them again.
+- Writes with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that series and timestamp. Other `POST` requests can fail with `409` when you send them again.
 - After `413`, split the batch into two halves and send each half.
 - A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.
 
 ## Limits
 
 - **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).
-- **Names** of databases, tokens and tables: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive.
-- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC.
-- **Values**: JSON cannot represent NaN and infinite values. Send `null` for them.
+- **Names** of databases, tokens, tables and columns: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive. A leading `_` is reserved for names that the server owns. Exception: vJSON names a column of pre-aggregated values `fn(ID)`, for example `min(TEMP1)`.
+- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC; in line protocol, times are at most 2^53 µs (about 285 years) from 1970.
+- **Values**: numbers and booleans only; text exists only as tag values. The server stores every value as a 64-bit float (booleans as 0 and 1), so integers with an absolute value larger than 2^53 lose precision. JSON cannot represent NaN and infinite values: send `null` for them.
 
 ## MCP
 
-AI agents can call some endpoints with the [Model Context Protocol](https://modelcontextprotocol.io).
-Connect an MCP client to `/mcp` (Streamable HTTP) and send the secret as `Authorization: Bearer <secret>`.
-An MCP client lists the tools. Each tool calls one endpoint and needs its [permission](#description/authentication).
+AI agents can call these operations as tools at `/mcp` ([Model Context Protocol](https://modelcontextprotocol.io), Streamable HTTP), authenticated with `Authorization: Bearer <secret>` only.
+Each tool is named by its `operationId`; an agent sees only the tools its token permits, and no tool returns data rows.

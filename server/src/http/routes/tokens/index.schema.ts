@@ -1,9 +1,22 @@
 import { z } from "@hono/zod-openapi";
-import { PERMISSIONS } from "#auth.ts";
+import { type Permission, PERMISSIONS } from "#auth.ts";
 import { InstantSchema } from "#http/instant.schema.ts";
 import { DatabaseNameSchema, TokenNameSchema } from "#http/name.schema.ts";
 
-const PermissionsSchema = z.array(z.enum(PERMISSIONS)).describe("The permissions of the token.");
+/** Plain text: Scalar and the docs site show it verbatim. */
+const PERMISSION_DESCRIPTIONS = {
+  admin: "Manage databases and tokens. Includes all other permissions.",
+  "database:read": "Read databases, tables and data, e.g. from Grafana.",
+  "database:write": "Write tables, columns and data.",
+  "database:reset": 'Delete all tables and data of a database. Must name its databases, not "*".',
+} satisfies Record<Permission, string>;
+
+const PermissionSchema = z.enum(PERMISSIONS).openapi("Permission", {
+  description: "What a token may do, on each of its databases.",
+  "x-enumDescriptions": PERMISSION_DESCRIPTIONS,
+});
+
+const PermissionsSchema = z.array(PermissionSchema).describe("The permissions of the token.");
 
 export const TokenParamsSchema = z.object({
   name: z.string().min(1).brand<"TokenName">().describe("The name of the token."),

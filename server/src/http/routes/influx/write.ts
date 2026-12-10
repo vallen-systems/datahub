@@ -240,14 +240,14 @@ const PARTIAL_WRITE =
 const VERSIONS = {
   v1: {
     operationId: "writeInfluxV1",
-    summary: "Write line protocol (InfluxDB 1.x)",
+    summary: "Write data (v1)",
     query: WriteV1QuerySchema,
     error: InfluxV1ErrorSchema,
     refused: { error: PARTIAL_WRITE },
   },
   v2: {
     operationId: "writeInfluxV2",
-    summary: "Write line protocol (InfluxDB 2.x)",
+    summary: "Write data (v2)",
     query: WriteV2QuerySchema,
     error: InfluxV2ErrorSchema,
     refused: { code: "invalid", message: PARTIAL_WRITE },

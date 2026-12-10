@@ -1,2 +1,2 @@
-Create and delete databases and tables, and read data.
+Create, list and delete databases, list and delete tables, and read data.
 For the terms, see [Concepts](#description/concepts).

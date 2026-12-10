@@ -17,8 +17,8 @@ export function readDescription(name: string): string {
 export const TAGS = [
   { name: "databases", description: readDescription("databases"), [DISPLAY_NAME]: "Databases" },
   { name: "tokens", description: readDescription("tokens"), [DISPLAY_NAME]: "Tokens" },
-  { name: "vjson", description: readDescription("vjson"), [DISPLAY_NAME]: "Upload (vJSON)" },
-  { name: "influx", description: readDescription("influx"), [DISPLAY_NAME]: "Upload (InfluxDB)" },
+  { name: "vjson", description: readDescription("vjson"), [DISPLAY_NAME]: "Write (vJSON)" },
+  { name: "influx", description: readDescription("influx"), [DISPLAY_NAME]: "Write (InfluxDB)" },
 ] as const satisfies readonly TagObject[];
 
 export type Tag = (typeof TAGS)[number]["name"];
