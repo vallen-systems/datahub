@@ -1,23 +1,37 @@
-# Vallen DataHub
+<div align="center">
+  <img src="docs/images/mascot.svg" alt="Chubby Hubby, the DataHub mascot" width="200">
+  <h1>Vallen DataHub</h1>
+  <p>
+    <b>One place for all your measurement data.</b><br>
+    Collect acoustic emission and other sensor data. Live Grafana dashboards and alerts without SQL.
+  </p>
+  <a href="https://github.com/vallen-systems/datahub/actions/workflows/ci.yml"><img src="https://github.com/vallen-systems/datahub/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://grafana.com/oss/grafana/"><img src="https://img.shields.io/badge/Grafana-%E2%89%A513.3-F46800?logo=grafana&logoColor=white" alt="Grafana ≥13.3"></a>
+  <a href="https://github.com/orgs/vallen-systems/packages?repo_name=datahub"><img src="https://img.shields.io/badge/images-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Container images on ghcr.io"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="License: AGPL-3.0-only"></a>
+</div>
 
-<p align="center">
-  <img src="docs/images/mascot.svg" alt="Chubby Hubby mascot" width="400"><br>
-</p>
+## Features
 
-Vallen DataHub is a time series server with tight [Grafana](https://grafana.com/oss/grafana/) integration.
+![Architecture diagram](docs/images/architecture.svg)
 
-- **The server** receives data over HTTP via vJSON or [InfluxDB line protocol](https://docs.influxdata.com/influxdb/v2/reference/syntax/line-protocol/), stores it in TimescaleDB, and serves it via REST API and MCP.
-- **The Grafana plugin** adds a data source for dashboards and alerts, and admin pages for databases and tokens.
+- **Ingest:** InfluxDB line protocol (inferred schema) or vJSON (declared schema with metadata)
+- **Storage:** TimescaleDB hypertables, columnstore compression
+- **Query:** server-side aggregation, raw CSV/JSON export
+- **Grafana:** plugin with data source, panels and admin pages
+- **Auth:** scoped bearer tokens per client
+- **MCP:** API operations as tools, scoped by the agent's token
+- **Deployment:** Docker Compose, multi-arch images
+- **Observability:** OpenTelemetry tracing
+## Documentation
 
-<p align="center">
-  <img src="docs/images/architecture.svg" alt="Architecture">
-</p>
+To install the stack, send your first data and see it in Grafana, follow [Getting started](docs/getting-started.md). Guides for writing, querying and self-hosting are in [docs/](docs/).
 
-To install the stack, send your first data and see it in Grafana, follow [Getting started](docs/getting-started.md).
+A running server serves its API reference at `/docs` and `/openapi.json`.
 
 ## Development
 
-Requires Node.js 26+, pnpm.
+Requires Node.js 26+, pnpm, Go and Docker.
 
 ```bash
 # Install dependencies
@@ -50,21 +64,24 @@ docker compose -f compose.yaml -f compose.build.yaml up -d --build
 
 ### Bumping Grafana
 
-1. Read the [upgrade notes](https://grafana.com/docs/grafana/latest/upgrade-guide/) for every minor version up to the target and the [plugin migration guides](https://grafana.com/developers/plugin-tools/migration-guides/update-from-grafana-versions).
-2. Bump the `grafana/grafana` image in [compose.yaml](compose.yaml), `GRAFANA_VERSION` in [grafana/.env.example](grafana/.env.example) and your own `grafana/.env`, and `grafanaDependency` in each `plugin.json` under [grafana/src](grafana/src).
+1. Read the [upgrade notes](https://grafana.com/docs/grafana/latest/upgrade-guide/) and [plugin migration guides](https://grafana.com/developers/plugin-tools/migration-guides/update-from-grafana-versions) for every minor version up to the target.
+2. Bump the version in:
+   - `compose.yaml`: `grafana/grafana` image
+   - `grafana/.env.example` and your `grafana/.env`: `GRAFANA_VERSION`
+   - `grafana/src/**/plugin.json`: `grafanaDependency`
+   - `README.md`: Grafana badge
 3. Run the E2E tests, then `e2e:down` (older Grafana can't use the migrated volume).
 
 ### Bumping TimescaleDB or PostgreSQL
 
-Check the [support matrix](https://www.tigerdata.com/docs/deploy/self-hosted/upgrades/upgrade-pg) and bump `db.image` in [compose.yaml](compose.yaml). Never change the TimescaleDB version and the `-pgN` suffix in the same release: a PostgreSQL upgrade restores a dump, which requires matching TimescaleDB versions. If the current TimescaleDB version has no tag for the target PostgreSQL major, release a TimescaleDB bump first.
+1. Check the [support matrix](https://www.tigerdata.com/docs/deploy/self-hosted/upgrades/upgrade-pg).
+2. Bump `db.image` in `compose.yaml`.
 
-## Documentation
-
-Guides are in [docs/](docs/), which also holds the [VitePress](https://vitepress.dev/) website: run `pnpm run dev` or `pnpm run build` there. The server serves its API reference at `/docs` and `/openapi.json`; the same document is committed as [server/openapi.json](server/openapi.json).
+Never change the TimescaleDB version and the `-pgN` suffix in the same release: a PostgreSQL upgrade restores a dump, which needs matching TimescaleDB versions. If the current TimescaleDB version has no tag for the target PostgreSQL major, release a TimescaleDB bump first.
 
 ## License
 
-Vallen DataHub is licensed under [AGPL-3.0-only](LICENSE); the source is at <https://github.com/vallen-systems/datahub>. If you run a modified version for users over a network, you must offer them its source (AGPL §13).
+Vallen DataHub is licensed under [AGPL-3.0-only](LICENSE). If you run a modified version for users over a network, you must offer them its source (AGPL §13).
 
 The stack runs third-party software under its own licenses:
 
