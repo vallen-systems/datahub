@@ -1,7 +1,7 @@
 # Vallen DataHub
 
 <p align="center">
-  <img src="docs/images/mascot.png" alt="Chubby Hubby mascot" width="400"><br>
+  <img src="docs/images/mascot.svg" alt="Chubby Hubby mascot" width="400"><br>
 </p>
 
 Vallen DataHub is a time series server with tight [Grafana](https://grafana.com/oss/grafana/) integration.

@@ -5,15 +5,15 @@
   <style>
     @scope {
       :scope {
-        --text-1: #3c3c43; --text-2: #67676c; --text-3: #929295;
-        --bg-soft: #f6f6f7;
-        --brand-1: #3451b2; --brand-soft: rgba(100, 108, 255, 0.14);
+        --text-1: #24292e; --text-2: rgba(36, 41, 46, 0.75); --text-3: rgba(36, 41, 46, 0.65);
+        --bg-soft: #f4f5f5;
+        --tip-1: #2c5ab0; --brand-soft: #3871dc26;
       }
       @media (prefers-color-scheme: dark) {
         :scope {
-          --text-1: #dfdfd6; --text-2: #98989f; --text-3: #6a6a71;
-          --bg-soft: #202127;
-          --brand-1: #a8b1ff; --brand-soft: rgba(100, 108, 255, 0.16);
+          --text-1: #ccccdc; --text-2: rgba(204, 204, 220, 0.65); --text-3: rgba(204, 204, 220, 0.61);
+          --bg-soft: #22252b;
+          --tip-1: #6e9fff; --brand-soft: #3d71d926;
         }
       }
       text { font-family: var(--vp-font-family-base, Inter, ui-sans-serif, system-ui, sans-serif); fill: var(--vp-c-text-1, var(--text-1)); text-anchor: middle; dominant-baseline: central; }
@@ -21,12 +21,12 @@
       .title { font-size: 15px; font-weight: 600; }
       .hub-title { font-size: 17px; font-weight: 600; }
       .sub { font-size: 11px; fill: var(--vp-c-text-2, var(--text-2)); }
-      .brand { fill: var(--vp-c-brand-1, var(--brand-1)); }
       /* text-2 is 4.4:1 on the tint over a card; use text-1 on every tint */
       .on-hub { fill: var(--vp-c-text-1, var(--text-1)); }
       .card { fill: var(--vp-c-bg-soft, var(--bg-soft)); }
       .open { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-dasharray: 5 4; }
       .hub { fill: var(--vp-c-brand-soft, var(--brand-soft)); }
+      .accent { fill: var(--vp-c-tip-1, var(--tip-1)); }
       .arrow { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-width: 1.5; marker-end: url(#dh-arrowhead); }
       marker path { fill: var(--vp-c-text-3, var(--text-3)); }
       @media (forced-colors: active) {
@@ -54,14 +54,14 @@
   <text class="title" x="88" y="170">InfluxDB clients</text><text class="sub" x="88" y="190">Python, Go, JS, …</text>
 
   <rect class="hub" x="252" y="36" width="176" height="168" rx="12"/>
-  <text class="hub-title brand" x="340" y="110">DataHub server</text><text class="sub on-hub" x="340" y="130">HTTP API · MCP</text>
+  <text class="hub-title accent" x="340" y="110">DataHub server</text><text class="sub on-hub" x="340" y="130">HTTP API · MCP</text>
   <rect class="card" x="252" y="228" width="176" height="48" rx="12"/>
   <text class="title" x="340" y="252">TimescaleDB</text>
 
   <rect class="card" x="508" y="36" width="208" height="108" rx="12"/>
   <text class="title" x="612" y="50">Grafana</text><text class="sub" x="612" y="70">Dashboards · alerts</text>
   <rect class="hub" x="520" y="84" width="184" height="48" rx="8"/>
-  <text class="title brand" x="612" y="98">DataHub plugin</text><text class="sub on-hub" x="612" y="118">Data source · admin · panels</text>
+  <text class="title accent" x="612" y="98">DataHub plugin</text><text class="sub on-hub" x="612" y="118">Data source · admin · panels</text>
   <rect class="open" x="508" y="156" width="208" height="48" rx="12"/>
   <text class="title" x="612" y="170">HTTP clients</text><text class="sub" x="612" y="190">curl, pandas, DuckDB, …</text>
   <rect class="open" x="508" y="228" width="208" height="48" rx="12"/>

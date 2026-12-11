@@ -1,3 +1,119 @@
+/* Brand: Grafana 13.3 colors (@grafana/data createTheme) plus the mascot
+ * teal. The diagrams' fallbacks (docs/images/*.svg) and mascot.svg use the
+ * same values; change them together. */
+:root {
+  --brand-teal: #009999;
+
+  /* Light: links on the page use Grafana's text colors; text on tints (custom
+   * blocks, badges, code) their darker shades, as the text colors
+   * fall under 4.5:1 there */
+  --vp-c-brand-1: #1f62e0;
+  --vp-c-brand-2: #2c5ab0;
+  --vp-c-brand-3: #3871dc;
+  --vp-c-brand-soft: #3871dc26;
+  --vp-c-tip-1: var(--vp-c-brand-2);
+  --vp-c-tip-2: var(--vp-c-brand-2);
+  --vp-c-tip-3: var(--vp-c-brand-3);
+  --vp-c-tip-soft: var(--vp-c-brand-soft);
+  --vp-c-important-1: var(--vp-c-tip-1);
+  --vp-c-important-2: var(--vp-c-tip-2);
+  --vp-c-important-3: var(--vp-c-tip-3);
+  --vp-c-important-soft: var(--vp-c-tip-soft);
+  --vp-c-success-1: #085e3e;
+  --vp-c-success-2: #085e3e;
+  --vp-c-success-3: #1b855e;
+  --vp-c-success-soft: #1b855e26;
+  --vp-c-warning-1: #8c3e09;
+  --vp-c-warning-2: #8c3e09;
+  --vp-c-warning-3: #ff9900;
+  --vp-c-warning-soft: #ff990026;
+  --vp-c-danger-1: #a50b48;
+  --vp-c-danger-2: #a50b48;
+  --vp-c-danger-3: #e0226e;
+  --vp-c-danger-soft: #e0226e26;
+  --vp-c-caution-1: var(--vp-c-danger-1);
+  --vp-c-caution-2: var(--vp-c-danger-2);
+  --vp-c-caution-3: var(--vp-c-danger-3);
+  --vp-c-caution-soft: var(--vp-c-danger-soft);
+  --vp-code-color: var(--vp-c-tip-1);
+
+  /* default-3/2: Grafana secondary main/shade; default-1: the next palette gray */
+  --vp-c-default-1: #d6d7d9;
+  --vp-c-default-2: #e1e2e3;
+  --vp-c-default-3: #ececed;
+  --vp-c-default-soft: rgba(36, 41, 46, 0.08);
+
+  --vp-c-text-1: rgb(36, 41, 46);
+  --vp-c-text-2: rgba(36, 41, 46, 0.75);
+  --vp-c-text-3: rgba(36, 41, 46, 0.65);
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f4f5f5;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f4f5f5;
+  --vp-c-divider: rgba(36, 41, 46, 0.12);
+  --vp-c-border: rgba(36, 41, 46, 0.3);
+  --vp-c-gutter: rgba(36, 41, 46, 0.12);
+
+  --vp-home-hero-name-color: transparent;
+  /* Blue stop off-canvas: the name reads teal with a blue cast at the left */
+  --vp-home-hero-name-background: linear-gradient(120deg, var(--vp-c-brand-1) -80%, var(--brand-teal));
+  /* Glow faint, so the mascot keeps its outline */
+  --vp-home-hero-image-background-image: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--vp-c-brand-3) 55%, transparent) 40%,
+    color-mix(in srgb, var(--brand-teal) 55%, transparent) 60%
+  );
+  --vp-home-hero-image-filter: blur(80px);
+}
+
+.dark {
+  --brand-teal: #45bcbb;
+
+  --vp-c-brand-1: #6e9fff;
+  --vp-c-brand-2: #5a86de;
+  --vp-c-brand-3: #3d71d9;
+  --vp-c-brand-soft: #3d71d926;
+  --vp-c-tip-1: var(--vp-c-brand-1);
+  --vp-c-success-1: #6ccf8e;
+  --vp-c-success-2: #6ccf8e;
+  --vp-c-success-3: #1a7f4b;
+  --vp-c-success-soft: #1a7f4b26;
+  --vp-c-warning-1: #fbad37;
+  --vp-c-warning-2: #fbad37;
+  --vp-c-warning-3: #ff9900;
+  --vp-c-warning-soft: #ff990026;
+  --vp-c-danger-1: #ff5286;
+  --vp-c-danger-2: #ff5286;
+  --vp-c-danger-3: #d10e5c;
+  --vp-c-danger-soft: #d10e5c26;
+
+  --vp-c-default-1: #44474e;
+  --vp-c-default-2: #383b42;
+  --vp-c-default-3: #2c2f35;
+  --vp-c-default-soft: rgba(204, 204, 220, 0.08);
+
+  --vp-c-text-1: rgb(204, 204, 220);
+  --vp-c-text-2: rgba(204, 204, 220, 0.65);
+  --vp-c-text-3: rgba(204, 204, 220, 0.61);
+  --vp-c-bg: #181b1f;
+  --vp-c-bg-alt: #111217;
+  --vp-c-bg-elv: #22252b;
+  --vp-c-bg-soft: #22252b;
+  --vp-c-divider: rgba(204, 204, 220, 0.12);
+  --vp-c-border: rgba(204, 204, 220, 0.2);
+  --vp-c-gutter: #111217;
+
+  /* White text needs a darker blue than brand-1/2 */
+  --vp-button-brand-hover-bg: #2c5ab0;
+  --vp-button-brand-active-bg: #2c5ab0;
+}
+
+/* VitePress colors code in these blocks brand-1, under 4.5:1 on their tint */
+.custom-block.info code,
+.custom-block.note code {
+  color: var(--vp-code-color);
+}
+
 .VPFeature .icon {
   color: var(--vp-c-brand-1);
   background-color: var(--vp-c-brand-soft);
@@ -23,7 +139,7 @@
 .diagram svg {
   display: block;
   width: 100%;
-  min-width: 640px;
+  min-width: 600px;
   height: auto;
 }
 
@@ -41,24 +157,24 @@
   text-align: center;
 }
 
-/* Method colours from the VitePress palette, like its badges; #app beats the library's dark and hover rules */
+/* Method colors from the semantic palette; #app beats the library's dark and hover rules */
 #app .OAMethodBadge--get {
-  color: var(--vp-c-green-1);
-  background-color: var(--vp-c-green-soft);
+  color: var(--vp-c-success-1);
+  background-color: var(--vp-c-success-soft);
 }
 
 #app .OAMethodBadge--post {
-  color: var(--vp-c-indigo-1);
-  background-color: var(--vp-c-indigo-soft);
+  color: var(--vp-c-tip-1);
+  background-color: var(--vp-c-tip-soft);
 }
 
 #app .OAMethodBadge--delete {
-  color: var(--vp-c-red-1);
-  background-color: var(--vp-c-red-soft);
+  color: var(--vp-c-danger-1);
+  background-color: var(--vp-c-danger-soft);
 }
 
 #app .OAMethodBadge--put,
 #app .OAMethodBadge--patch {
-  color: var(--vp-c-yellow-1);
-  background-color: var(--vp-c-yellow-soft);
+  color: var(--vp-c-warning-1);
+  background-color: var(--vp-c-warning-soft);
 }
