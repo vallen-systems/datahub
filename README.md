@@ -13,7 +13,7 @@
 
 ## Features
 
-![Architecture diagram](docs/images/architecture.svg)
+<p align="center"><img src="docs/images/architecture.svg" alt="Architecture diagram"></p>
 
 - **Ingest:** InfluxDB line protocol (inferred schema) or vJSON (declared schema with metadata)
 - **Storage:** TimescaleDB hypertables, columnstore compression
