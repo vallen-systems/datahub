@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { QueryTooLargeError } from "#errors.ts";
 import type { EpochMicroseconds, Microseconds } from "#types.ts";
-import { TIME_ORIGIN } from "../time.ts";
+import { TIME_ORIGIN } from "../sql.ts";
 import { edgeDecimals, fieldGrid, gridEdge, lowered, timeGrid } from "./grid.ts";
 
 const at = (us: number) => (TIME_ORIGIN + us) as EpochMicroseconds;

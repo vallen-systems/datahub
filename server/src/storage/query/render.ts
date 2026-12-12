@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { AggregateFn } from "#aggregation.ts";
 import type { Microseconds } from "#types.ts";
-import { epochMicrosExpr, timeBucketExpr } from "../time.ts";
+import { aggregateExpr, epochMicrosExpr, timeBucketExpr } from "../sql.ts";
 import { lowered } from "./grid.ts";
 import type { AggExpr, DimExpr, SqlPlan } from "./plan.ts";
 import type { Grid } from "./types.ts";
@@ -20,9 +20,9 @@ const outputCols = (plan: SqlPlan): string[] => [
   POINTS_COL,
 ];
 
-// The only ways a runtime value is interpolated, with `timeBucketExpr`. A finite number cannot
-// inject; an Instant's ISO spelling admits no quotes. Arrays go as parameters instead; everything else in the text
-// derives from string literals, closed-union members, and array indices.
+// Besides `timeBucketExpr`, the only two ways a runtime value is interpolated. A finite number
+// cannot inject; an Instant's ISO spelling admits no quotes. Arrays go as parameters instead;
+// everything else in the text derives from literals, closed-union members, and array indices.
 function num(n: number): string {
   assert(Number.isFinite(n), `Non-finite number in SQL plan: ${n}`);
   return String(n);
@@ -54,30 +54,12 @@ function dimSelect(plan: SqlPlan, dim: DimExpr, i: number): string {
   }
 }
 
-function aggFnExpr(fn: AggregateFn, scan: number, shape: SqlPlan["shape"]): string {
-  const value = `d${scan}.value`;
-  switch (fn) {
-    case "count":
-      return `count(${value})::float8`;
-    case "var":
-      return `variance(${value})`;
-    case "first":
-    case "last": {
-      // A LEFT JOIN row can win the ordering with a null; `data.value` is NOT NULL otherwise.
-      const filter = shape === "rows" ? ` FILTER (WHERE ${value} IS NOT NULL)` : "";
-      return `${fn}(${value}, time)${filter}`;
-    }
-    case "min":
-    case "max":
-    case "sum":
-    case "avg":
-    case "stddev":
-      return `${fn}(${value})`;
-  }
-}
-
 function aggSelect({ fn, scan }: AggExpr, i: number, shape: SqlPlan["shape"]): string {
-  return `${aggFnExpr(fn, scan, shape)} AS ${aggCol(i)}`;
+  const value = `d${scan}.value`;
+  // A LEFT JOIN row can win the ordering with a null; `data.value` is NOT NULL otherwise.
+  const filter =
+    shape === "rows" && (fn === "first" || fn === "last") ? `${value} IS NOT NULL` : undefined;
+  return `${aggregateExpr(fn, value, filter)} AS ${aggCol(i)}`;
 }
 
 /** Raw rows join on `(tag_set_id, time)` before grouping: a field dimension correlates columns. */

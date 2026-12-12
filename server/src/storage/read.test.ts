@@ -84,14 +84,14 @@ test("aggregates per interval and tag set", async ({ sql, database }) => {
     name: SENSORS,
     columns: [tag("site"), field("a"), field("b")],
   });
-  const sites = ["x", "y", "x", "x", "x"].map((site) => ({ site }));
+  const sites = ["x", "y", "x", "x", "x", "x"].map((site) => ({ site }));
   await writeData(
     sql,
     database,
     batchOf(
       SENSORS,
-      [0, 7, 5, 12, 31],
-      { a: [1, 5, 2, 3, 4], b: [9, null, null, 30, null] },
+      [0, 7, 5, 12, 15, 31],
+      { a: [1, 5, 2, 3, 1, 4], b: [9, null, null, 30, null, null] },
       sites,
     ),
   );
@@ -102,6 +102,7 @@ test("aggregates per interval and tag set", async ({ sql, database }) => {
     { fn: "max", column: "a" },
     { fn: "avg", column: "b" },
     { fn: "count", column: "b" },
+    { fn: "last", column: "a" },
   ] as Aggregation[];
   const { columns, rows } = await read(sql, {
     database,
@@ -115,12 +116,13 @@ test("aggregates per interval and tag set", async ({ sql, database }) => {
     { kind: "field", name: "max(a)", type: "float64" },
     { kind: "field", name: "avg(b)", type: "float64" },
     { kind: "field", name: "count(b)", type: "int64" },
+    { kind: "field", name: "last(a)", type: "float64" },
   ]);
   expect(await Array.fromAsync(rows)).toEqual([
-    [0, "x", 2, null, 0],
-    [0, "y", 5, null, 0],
-    [10, "x", 3, 30, 1],
-    [30, "x", 4, null, 0],
+    [0, "x", 2, null, 0, 2],
+    [0, "y", 5, null, 0, 5],
+    [10, "x", 3, 30, 1, 1],
+    [30, "x", 4, null, 0, 4],
   ]);
 });
 
@@ -153,7 +155,7 @@ test("intervals align to 2000-01-03Z, a Monday; a point at `to` is excluded", as
   ]);
 });
 
-test("a pre-aggregate re-aggregates with its own function, count as a sum", async ({
+test("a pre-aggregate re-aggregates with its own function, count as a sum, 0 over no points", async ({
   sql,
   database,
 }) => {
@@ -164,7 +166,7 @@ test("a pre-aggregate re-aggregates with its own function, count as a sum", asyn
   await writeData(
     sql,
     database,
-    batchOf(SENSORS, [0, 1, 10], { "max(RMSS)": [3, 7, 2], "count(RMSS)": [4, 5, 6] }),
+    batchOf(SENSORS, [0, 1, 10], { "max(RMSS)": [3, 7, 2], "count(RMSS)": [4, 5, null] }),
   );
   const select = [
     { fn: "max", column: "max(RMSS)" },
@@ -180,7 +182,7 @@ test("a pre-aggregate re-aggregates with its own function, count as a sum", asyn
   expect(columns.map(({ name }) => name)).toEqual(["max(max(RMSS))", "count(count(RMSS))"]);
   expect(await Array.fromAsync(rows)).toEqual([
     [0, 7, 9],
-    [10, 2, 6],
+    [10, 2, 0],
   ]);
 });
 

@@ -1,6 +1,6 @@
 import { QueryTooLargeError } from "#errors.ts";
 import type { EpochMicroseconds, Microseconds } from "#types.ts";
-import { TIME_ORIGIN } from "../time.ts";
+import { TIME_ORIGIN } from "../sql.ts";
 import type { Grid } from "./types.ts";
 
 /** Grafana's heatmap default: an unset field width aims at about this many buckets. */
