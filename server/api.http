@@ -40,6 +40,13 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&select={{fields}}
 Authorization: Bearer {{adminToken}}
 
+### Export aggregates per interval
+# @prompt database
+# @prompt table
+# @prompt aggregates Comma-separated aggregates, e.g. max(A),avg(B)
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&interval=1h&select={{aggregates}}
+Authorization: Bearer {{adminToken}}
+
 ### Export a table's data as CSV
 # @prompt database
 # @prompt table

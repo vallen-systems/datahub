@@ -3,6 +3,7 @@ import { hasDatabase } from "#auth.ts";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
+  IncompatibleAggregateFnError,
   QueryAbortedError,
   UnknownColumnError,
   UnknownDatabaseError,
@@ -25,7 +26,7 @@ import {
   DatabaseSchema,
   DataCsvSchema,
   DataRowsSchema,
-  ReadDataQuerySchema,
+  ExportRequestSchema,
   TableListSchema,
   TableParamsSchema,
 } from "./index.schema.ts";
@@ -220,8 +221,15 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         \`time\` is UTC with 6 fractional digits.
         If the read fails after its first row, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.
         There is no row limit. For long ranges, read in parts.
+
+        With \`interval\`, there is one row per interval and tag set, and one column per \`select\` entry, named like it, e.g. \`max(A)\`.
+        \`time\` is the interval's start. Intervals count from 2000-01-03T00:00:00Z, so they line up across tables and requests; \`1d\` is a UTC day.
+        The first interval can start before \`from\`, and the first and last intervals can be partial.
+        Intervals without points are left out. An entry with no points in its interval is \`null\`, and \`count\` is 0.
+        A pre-aggregated field such as \`max(RMSS)\` takes only its own function: \`max(max(RMSS))\` works, \`avg(max(RMSS))\` is refused.
+        Re-aggregating is unweighted: \`avg(avg(X))\` averages the stored averages, whatever their point counts.
       `,
-      request: { params: TableParamsSchema, query: ReadDataQuerySchema },
+      request: { params: TableParamsSchema, query: ExportRequestSchema },
       responses: {
         200: {
           description: "The rows in the range.",
@@ -231,18 +239,25 @@ export function createDatabasesRoute(storage: DatabasesPort) {
           },
         },
         404: UNKNOWN_TABLE,
-        422: problemContent(422, "A `select` entry is unknown or not a field.", {
-          "not-a-field": { detail: "Not a field: hits/CHAN" },
-          "unknown-column": { detail: "Unknown column: hits/RMSS" },
-        }),
+        422: problemContent(
+          422,
+          "A `select` entry is unknown, not a field, or its function does not fit.",
+          {
+            "not-a-field": { detail: "Not a field: hits/CHAN" },
+            "unknown-column": { detail: "Unknown column: hits/RMSS" },
+            "incompatible-aggregate": {
+              detail: "Incompatible aggregate function: avg over a series pre-aggregated with max",
+            },
+          },
+        ),
       },
     }),
     async (c) => {
       const { database: requested, table } = c.req.valid("param");
-      const { from, to, select, format } = c.req.valid("query");
+      const { format, ...query } = c.req.valid("query");
       const database = requireDatabase(c, requested);
       try {
-        const result = await storage.read({ database, table, range: { from, to }, select });
+        const result = await storage.read({ database, table, ...query });
         const encoder = ENCODERS[format];
         const headers = { "Content-Type": encoder.contentType };
         // Hono routes HEAD here and drops the body. HTTP clients probe with one before a GET.
@@ -271,7 +286,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       } catch (err) {
         throw asHttpError(err, {
           404: [UnknownDatabaseError, UnknownTableError],
-          422: [UnknownColumnError, ColumnKindError],
+          422: [UnknownColumnError, ColumnKindError, IncompatibleAggregateFnError],
         });
       }
     },

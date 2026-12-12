@@ -2,6 +2,7 @@ import { describe, expect, test, vi, beforeEach } from "vitest";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
+  IncompatibleAggregateFnError,
   UnavailableError,
   UnknownColumnError,
   UnknownDatabaseError,
@@ -215,6 +216,12 @@ describe("GET /:database/tables/:table/data", () => {
     "from=2020-01-01T00:00:00+01:00&to=2020-01-02T00:00:00Z", // unencoded + reads as a space
     `${range}&select=`,
     `${range}&select=A,B&select=A`,
+    `${range}&interval=1h`,
+    `${range}&interval=1h&select=A`,
+    `${range}&interval=1h&select=foo(A)`,
+    `${range}&interval=1h&select=max()`,
+    `${range}&interval=1w&select=max(A)`,
+    `${range}&interval=100000s&select=max(A)`,
   ])("returns 400 for %s", async (query) => {
     const res = await app.request(`${path}?${query}`, { headers: AUTH_HEADER });
     expect(res.status).toBe(400);
@@ -226,6 +233,7 @@ describe("GET /:database/tables/:table/data", () => {
     [new UnknownTableError("sensors"), 404],
     [new UnknownColumnError("sensors", "x"), 422],
     [new ColumnKindError("sensors", "site", "field"), 422],
+    [new IncompatibleAggregateFnError("avg", "max"), 422],
   ])("returns %s as %i", async (err, status) => {
     vi.mocked(mockStorage.read).mockRejectedValue(err);
     const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
@@ -238,6 +246,22 @@ describe("GET /:database/tables/:table/data", () => {
     await app.request(`${path}?${range}&select=b,a&select=c`, { headers: AUTH_HEADER });
     expect(mockStorage.read).toHaveBeenCalledWith(
       expect.objectContaining({ select: ["b", "a", "c"] }),
+    );
+  });
+
+  test("passes `interval` as µs and each entry as its outermost call", async () => {
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: (async function* () {})() });
+    await app.request(`${path}?${range}&interval=2h&select=max(max(A)),count(B)`, {
+      headers: AUTH_HEADER,
+    });
+    expect(mockStorage.read).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interval: 7_200_000_000,
+        select: [
+          { fn: "max", column: "max(A)" },
+          { fn: "count", column: "B" },
+        ],
+      }),
     );
   });
 
