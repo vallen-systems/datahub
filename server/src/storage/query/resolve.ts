@@ -1,9 +1,9 @@
 import { resolveAggregateFn, type AggregateFn } from "#aggregation.ts";
-import { QueryTooLargeError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { QueryTooLargeError } from "#errors.ts";
 import type { Column, ColumnName, FieldColumn, TagColumn } from "#types.ts";
 import { toEpochMicroseconds } from "#utils.ts";
 import { abortable, single, type Sql } from "../client.ts";
-import { requireColumn, resolveTables } from "../tables.ts";
+import { requireColumn, requireTable } from "../tables.ts";
 import { matchTagSets, type TagSetRow } from "../tags.ts";
 import type { ColumnId, TagSetId } from "../types.ts";
 import { fieldGrid, timeGrid } from "./grid.ts";
@@ -71,11 +71,7 @@ export async function resolveQuery(
 ): Promise<ResolvedQuery> {
   const tagDimensions = query.dimensions.filter((dim) => dim.kind === "tag");
   const filtered = Object.keys(query.filters.tags).length > 0;
-  const table = (await resolveTables(sql, query.database, [query.table])).get(query.table);
-  if (!table) {
-    const [db] = await sql`SELECT FROM databases WHERE name = ${query.database}`;
-    throw db ? new UnknownTableError(query.table) : new UnknownDatabaseError(query.database);
-  }
+  const table = await requireTable(sql, query.database, query.table);
   const resolveColumn = <K extends Column["kind"]>(name: ColumnName, kind: K) =>
     requireColumn(table, query.table, name, kind);
 

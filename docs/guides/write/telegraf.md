@@ -21,7 +21,7 @@ This `telegraf.conf` sends the CPU, memory, disk, network and system metrics of 
 
 [[outputs.influxdb_v2]]
   urls = ["http://localhost:8000/influx"]  # DataHub address + /influx
-  token = "dh_..."  # the token's secret
+  token = "<secret>"
   bucket = "system"  # the database; must exist
 ```
 

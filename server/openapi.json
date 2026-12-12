@@ -2492,7 +2492,7 @@
           "databases"
         ],
         "summary": "Export a table's data",
-        "description": "Each row holds `time`, then the tags, then the fields. A missing value is `null`.\nRows are sorted by time, then by tag set.\nWith `select`, only those fields are returned, and only the rows that have one of them.\n`time` is UTC with 6 fractional digits.\nIf the read fails after its first row, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.\nThere is no row limit. For long ranges, read in parts.",
+        "description": "Each row holds `time`, then the tags, then the fields. A missing value is `null`.\nRows are sorted by time, then by tag set.\nWith `select`, only those fields are returned, and only the rows that have one of them.\n`time` is UTC with 6 fractional digits.\nIf the read fails after its first row, the body ends early. A cut CSV still parses, so trust it only when the client reports no error.\nThere is no row limit. For long ranges, read in parts.\n\nWith `interval`, there is one row per interval and tag set, and one column per `select` entry, named like it, e.g. `max(A)`.\n`time` is the interval's start. Intervals count from 2000-01-03T00:00:00Z, so they line up across tables and requests; `1d` is a UTC day.\nThe first interval can start before `from`, and the first and last intervals can be partial.\nIntervals without points are left out. An entry with no points in its interval is `null`, and `count` is 0.\nA pre-aggregated field such as `max(RMSS)` takes only its own function: `max(max(RMSS))` works, `avg(max(RMSS))` is refused.\nRe-aggregating is unweighted: `avg(avg(X))` averages the stored averages, whatever their point counts.",
         "security": [
           {
             "Bearer": [
@@ -2565,11 +2565,22 @@
                 "minLength": 1
               },
               "uniqueItems": true,
-              "description": "The fields to return, in this order. Separate them with commas, repeat the parameter, or both.\nWithout `select`, the server returns all fields. It always returns `time` and the tags."
+              "description": "The fields to return, in this order. Separate them with commas, repeat the parameter, or both.\nWithout `select`, the server returns all fields. It always returns `time` and the tags.\nWith `interval`, each entry is `fn(field)`, where `fn` is one of `count`, `min`, `max`, `sum`, `avg`, `var`, `stddev`, `first`, `last`."
             },
             "required": false,
-            "description": "The fields to return, in this order. Separate them with commas, repeat the parameter, or both.\nWithout `select`, the server returns all fields. It always returns `time` and the tags.",
+            "description": "The fields to return, in this order. Separate them with commas, repeat the parameter, or both.\nWithout `select`, the server returns all fields. It always returns `time` and the tags.\nWith `interval`, each entry is `fn(field)`, where `fn` is one of `count`, `min`, `max`, `sum`, `avg`, `var`, `stddev`, `first`, `last`.",
             "name": "select",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]\\d{0,4})(us|ms|s|m|h|d)$",
+              "description": "Aggregate per time interval of this width, e.g. `10s` or `1h`: one row per interval and tag set.\nA number from 1 to 99999, then a unit: `us`, `ms`, `s`, `m`, `h`, `d` (24 h, UTC). Requires `select`."
+            },
+            "required": false,
+            "description": "Aggregate per time interval of this width, e.g. `10s` or `1h`: one row per interval and tag set.\nA number from 1 to 99999, then a unit: `us`, `ms`, `s`, `m`, `h`, `d` (24 h, UTC). Requires `select`.",
+            "name": "interval",
             "in": "query"
           },
           {
@@ -2580,10 +2591,10 @@
                 "csv"
               ],
               "default": "json",
-              "description": "The body format. CSV always has a header row, also for an empty range, and LF line ends.\nA `null` is an empty cell. Whole floats end in `.0`.\nTags are text: to keep a tag such as `1` as text, read it as a string (pandas `dtype`, DuckDB `types`)."
+              "description": "The body format. CSV always has a header row, also for an empty range, and LF line ends.\nA `null` is an empty cell. Whole floats end in `.0`.\nTags are text: to keep a tag such as `1` as text, read it as a string."
             },
             "required": false,
-            "description": "The body format. CSV always has a header row, also for an empty range, and LF line ends.\nA `null` is an empty cell. Whole floats end in `.0`.\nTags are text: to keep a tag such as `1` as text, read it as a string (pandas `dtype`, DuckDB `types`).",
+            "description": "The body format. CSV always has a header row, also for an empty range, and LF line ends.\nA `null` is an empty cell. Whole floats end in `.0`.\nTags are text: to keep a tag such as `1` as text, read it as a string.",
             "name": "format",
             "in": "query"
           }
@@ -2739,7 +2750,7 @@
             }
           },
           "422": {
-            "description": "A `select` entry is unknown or not a field.",
+            "description": "A `select` entry is unknown, not a field, or its function does not fit.",
             "content": {
               "application/problem+json": {
                 "examples": {
@@ -2757,6 +2768,14 @@
                       "title": "Unprocessable Content",
                       "detail": "Unknown column: hits/RMSS",
                       "message": "Unknown column: hits/RMSS"
+                    }
+                  },
+                  "incompatible-aggregate": {
+                    "value": {
+                      "status": 422,
+                      "title": "Unprocessable Content",
+                      "detail": "Incompatible aggregate function: avg over a series pre-aggregated with max",
+                      "message": "Incompatible aggregate function: avg over a series pre-aggregated with max"
                     }
                   }
                 },

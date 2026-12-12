@@ -1,12 +1,7 @@
 import { QueryTooLargeError } from "#errors.ts";
 import type { EpochMicroseconds, Microseconds } from "#types.ts";
+import { TIME_ORIGIN } from "../sql.ts";
 import type { Grid } from "./types.ts";
-
-/** TimescaleDB's `time_bucket` origin, so a weekly bucket starts on a Monday: 2000-01-03T00:00:00Z. */
-export const TIME_ORIGIN = 946_857_600_000_000 as EpochMicroseconds;
-
-/** The same origin, spelled for SQL: `time_bucket` takes a timestamptz. */
-export const TIME_ORIGIN_ISO = "2000-01-03T00:00:00Z";
 
 /** Grafana's heatmap default: an unset field width aims at about this many buckets. */
 const DEFAULT_FIELD_BUCKETS = 20;

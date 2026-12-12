@@ -22,7 +22,7 @@ The delete tools have no undo: give an agent `admin` only if you review each cal
 
 ```bash
 claude mcp add --transport http datahub https://datahub.example.com/mcp \
-  --header "Authorization: Bearer dh_..."
+  --header "Authorization: Bearer <secret>"
 ```
 
 Add `--scope user` to use it in all projects. Don't use `--scope project`: it writes the secret to `.mcp.json`, which is usually committed.
@@ -42,7 +42,7 @@ Add DataHub as a [custom connector](https://support.claude.com/en/articles/11175
 
 - URL: the `/mcp` address
 - Authentication: **No sign-in**
-- Request headers: `Authorization`, value `Bearer dh_...`
+- Request headers: `Authorization`, value `Bearer <secret>`
 
 The authentication can't be edited later: to change it, remove the connector and add it again. Connectors belong to your Claude account and work on web, Desktop and mobile. On Team and Enterprise, only Owners add them.
 
