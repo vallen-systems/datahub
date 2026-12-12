@@ -111,7 +111,7 @@ const IntervalSchema = z
   .describe(
     dedent`
       Aggregate per time interval of this width, e.g. \`10s\` or \`1h\`: one row per interval and tag set.
-      A count from 1 to 99999, then a unit: \`us\`, \`ms\`, \`s\`, \`m\`, \`h\`, \`d\` (24 h, UTC). Requires \`select\`.
+      A number from 1 to 99999, then a unit: \`us\`, \`ms\`, \`s\`, \`m\`, \`h\`, \`d\` (24 h, UTC). Requires \`select\`.
     `,
   );
 

@@ -2576,10 +2576,10 @@
             "schema": {
               "type": "string",
               "pattern": "^([1-9]\\d{0,4})(us|ms|s|m|h|d)$",
-              "description": "Aggregate per time interval of this width, e.g. `10s` or `1h`: one row per interval and tag set.\nA count from 1 to 99999, then a unit: `us`, `ms`, `s`, `m`, `h`, `d` (24 h, UTC). Requires `select`."
+              "description": "Aggregate per time interval of this width, e.g. `10s` or `1h`: one row per interval and tag set.\nA number from 1 to 99999, then a unit: `us`, `ms`, `s`, `m`, `h`, `d` (24 h, UTC). Requires `select`."
             },
             "required": false,
-            "description": "Aggregate per time interval of this width, e.g. `10s` or `1h`: one row per interval and tag set.\nA count from 1 to 99999, then a unit: `us`, `ms`, `s`, `m`, `h`, `d` (24 h, UTC). Requires `select`.",
+            "description": "Aggregate per time interval of this width, e.g. `10s` or `1h`: one row per interval and tag set.\nA number from 1 to 99999, then a unit: `us`, `ms`, `s`, `m`, `h`, `d` (24 h, UTC). Requires `select`.",
             "name": "interval",
             "in": "query"
           },
