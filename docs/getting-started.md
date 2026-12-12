@@ -38,9 +38,8 @@ In Grafana, open **Explore** and pick the **Vallen DataHub** data source. Then c
 
 Use your data:
 
-- Get notified by email or chat: [Set up alerts](./guides/grafana/alerts.md).
+- Visualize it in dashboards and set up alerts: [Grafana](./guides/grafana/index.md).
 - Read it from scripts, Excel or Power BI: [Export data](./guides/export.md).
-- Let an AI agent manage databases, tables and tokens: [AI agents (MCP)](./guides/mcp.md).
 
 Run DataHub for others:
 

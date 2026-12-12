@@ -130,6 +130,17 @@
   z-index: calc(var(--vp-z-index-nav) + 1);
 }
 
+/* Guide illustrations, picked by file name */
+.vp-doc img[src*="/mascot-"] {
+  display: block;
+  /* Same height on every page; the images' aspect ratios differ */
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 220px;
+  margin: 24px auto;
+}
+
 .diagram {
   margin: 24px 0;
   overflow-x: auto;

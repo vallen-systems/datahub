@@ -1,6 +1,10 @@
 # Export data
 
-Get a table's rows for a time range as CSV or JSON with one HTTP request:
+Get a table's rows for a time range as CSV or JSON with one HTTP request.
+
+![](../images/mascot-export.webp)
+
+Send a GET request to:
 
 ```text
 https://<address>/v1/databases/<database>/tables/<table>/data?from=<start>&to=<end>&format=csv

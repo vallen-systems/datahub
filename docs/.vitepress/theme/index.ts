@@ -22,7 +22,7 @@ export default {
     onMounted(() => {
       const zoom = mediumZoom({ background: 'rgba(0, 0, 0, 0.7)', margin: 48 })
       // Page content is replaced on navigation; reattach to the new images.
-      const attach = () => zoom.detach().attach('.vp-doc img')
+      const attach = () => zoom.detach().attach('.vp-doc img:not([src*="/mascot-"])')
       attach()
       watch(() => route.path, () => nextTick(attach))
     })

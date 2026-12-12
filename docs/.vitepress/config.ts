@@ -128,6 +128,7 @@ export default defineConfig({
             },
             {
               text: 'Grafana',
+              link: '/guides/grafana/',
               items: [
                 { text: 'Query', link: '/guides/grafana/query' },
                 { text: 'Alerts', link: '/guides/grafana/alerts' },

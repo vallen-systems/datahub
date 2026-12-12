@@ -27,7 +27,7 @@ The server stores the data in TimescaleDB, a PostgreSQL extension for time serie
 
 ## Query {#query}
 
-Query from Grafana or over HTTP:
+Query from [Grafana](./guides/grafana/index.md) or over HTTP:
 
 - **[Grafana queries](./guides/grafana/query.md)**: one query editor for dashboards, alerts and Explore, with presets for time series, histograms and heatmaps. Panels can mix DataHub with Grafana's other data sources.
 - **[Export](./guides/export.md)**: a table's rows as CSV or JSON, for scripts, pandas or Excel.
