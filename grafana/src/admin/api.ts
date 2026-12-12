@@ -27,7 +27,7 @@ export const DATABASE_PERMISSIONS = [
 /** Colors by what a permission risks: reading, adding, losing data, or the whole hub. */
 export const PERMISSIONS: Record<Permission, { color: BadgeColor; description: string }> = {
   'database:write': { color: 'green', description: 'Upload setup, data and commands' },
-  'database:read': { color: 'blue', description: 'Query data, e.g. from the Grafana data source' },
+  'database:read': { color: 'blue', description: 'Read databases, tables and data' },
   'database:reset': { color: 'red', description: 'Delete all data and setup of the database' },
   admin: { color: 'purple', description: 'Manage databases and tokens; implies every permission on all databases' },
 };

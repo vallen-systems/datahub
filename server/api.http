@@ -27,20 +27,20 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/tags
 Authorization: Bearer {{adminToken}}
 
-### Read a table's data
+### Export a table's data
 # @prompt database
 # @prompt table
 GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z
 Authorization: Bearer {{adminToken}}
 
-### Read selected fields
+### Export selected fields
 # @prompt database
 # @prompt table
 # @prompt fields Comma-separated field names, e.g. A,B
 GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&select={{fields}}
 Authorization: Bearer {{adminToken}}
 
-### Read a table's data as CSV
+### Export a table's data as CSV
 # @prompt database
 # @prompt table
 GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/data?from=2020-01-01T00:00:00Z&to=2030-01-01T00:00:00Z&format=csv

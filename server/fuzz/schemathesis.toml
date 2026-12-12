@@ -25,7 +25,7 @@ checks.negative_data_rejection.enabled = false
 
 # `from < to` and `select`'s comma-split entries aren't expressible as JSON Schema.
 [[operations]]
-include-operation-id = "readData"
+include-operation-id = "exportData"
 checks.positive_data_acceptance.enabled = false
 
 # A column must name an attribute declared in the same request; not expressible as JSON Schema.

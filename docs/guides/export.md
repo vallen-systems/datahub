@@ -1,83 +1,94 @@
 # Export data
 
-Get a table's rows for a time range as CSV or JSON with one HTTP request.
+Export table data as CSV or JSON, or feed it straight into your scripts and tools.
 
 ![](../images/mascot-export.webp)
 
-Send a GET request to:
+## Endpoint
 
-```text
-https://<address>/v1/databases/<database>/tables/<table>/data?from=<start>&to=<end>&format=csv
+The endpoint [`/v1/databases/{database}/tables/{table}/data`](/api/exportData) returns a table's rows:
+
+- `from`, `to`: time range as a half-open interval
+- `format`: `csv` or `json`
+- `select`: fields to include (optional)
+
+Use the secret of a [token](../concepts/tokens.md) with `database:read` on the database.
+
+Each row has `time` (UTC), then the tags, then the fields. Rows are sorted by time:
+
+```csv
+time,location,temp,humidity
+2026-01-01T00:00:00.000000Z,Berlin,1.2,88.0
+2026-01-01T00:00:00.000000Z,Munich,3.5,81.0
+2026-01-01T01:00:00.000000Z,Berlin,0.9,89.0
+2026-01-01T01:00:00.000000Z,Munich,3.1,83.0
+…
 ```
 
-- `from`, `to`: ISO 8601 with `Z` or an offset, e.g. `2026-01-01T00:00:00Z`. Responses are always in UTC. `to` is excluded: `from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z` is one day.
-- `select=A,E`: only these fields. Optional.
-- `format`: `csv` or `json` (default).
+## Use in your tools
 
-All options: [`readData`](/api/readData).
+### Excel and Power BI
 
-## Code examples
+Load the data into a sheet or report:
 
-Use the secret of a [token](../concepts/tokens.md) with `database:read`, not the stack's admin `DATAHUB_TOKEN`. curl and pandas read it from `DATAHUB_READ_TOKEN`.
+1. Excel: **Data** → **From Web**. Power BI: **Get data** → **Web**. Then **Advanced**.
+2. **URL parts**: enter each line as a part, using **Add part** for the next:
+   ```text
+   https://datahub.example.com/v1/databases/weather/tables/stations/data
+   ?from=2026-01-01T00:00:00Z
+   &to=2026-01-02T00:00:00Z
+   &format=csv
+   ```
+3. **HTTP request header parameters**: `Authorization`, value `Bearer <secret>`.
+4. **OK**, then **Load**.
 
-::: code-group
+To read another time range, edit the URL in the query's **Source** step.
+An Excel sheet holds about 1 million rows.
 
-```bash [curl]
-curl "https://datahub.example.com/v1/databases/plant-a/tables/hits/data?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&format=csv" \
-  -H "Authorization: Bearer $DATAHUB_READ_TOKEN"
-```
+### Python (pandas)
 
-```python [pandas]
-import os
+Read the data straight into a pandas DataFrame for analysis:
+
+```python
+from urllib.parse import urlencode
+
 import pandas as pd
 
+params = urlencode({"from": "2026-01-01T00:00:00Z", "to": "2026-01-02T00:00:00Z", "format": "csv"})
 df = pd.read_csv(
-    "https://datahub.example.com/v1/databases/plant-a/tables/hits/data"
-    "?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&format=csv",
-    storage_options={"Authorization": f"Bearer {os.environ['DATAHUB_READ_TOKEN']}"},
+    f"https://datahub.example.com/v1/databases/weather/tables/stations/data?{params}",
+    storage_options={"Authorization": "Bearer <secret>"},
     parse_dates=["time"],
-    dtype={"CHAN": str},
 )
 ```
 
-```sql [DuckDB]
-CREATE SECRET (TYPE http, BEARER_TOKEN '<read-token>', SCOPE 'https://datahub.example.com');
-SELECT * FROM read_csv(
-    'https://datahub.example.com/v1/databases/plant-a/tables/hits/data?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&format=csv',
-    types = {'CHAN': 'VARCHAR'}
+### PowerShell
+
+Save a CSV file, e.g. from a scheduled task:
+
+```powershell
+$request = @{
+    Uri     = "https://datahub.example.com/v1/databases/weather/tables/stations/data"
+    Body    = @{ from = "2026-01-01T00:00:00Z"; to = "2026-01-02T00:00:00Z"; format = "csv" }
+    Headers = @{ Authorization = "Bearer <secret>" }
+    OutFile = "stations.csv"
+}
+Invoke-WebRequest @request -UseBasicParsing
+```
+
+### DuckDB
+
+Load the data into DuckDB and query it with SQL:
+
+```sql
+CREATE SECRET (TYPE http, BEARER_TOKEN '<secret>', SCOPE 'https://datahub.example.com');
+CREATE TABLE stations AS SELECT * FROM read_csv(
+    'https://datahub.example.com/v1/databases/weather/tables/stations/data?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&format=csv'
 );
+
+SELECT location, avg(temp) FROM stations GROUP BY location;
 ```
 
-:::
+## Long ranges
 
-```csv
-time,CHAN,A,E
-2026-01-01T00:00:00.123456Z,01,52.3,1.8
-```
-
-Each row has the time, the tags (labels such as the channel `CHAN`) and the fields (measured values). Read tags as text, so `01` stays `01`.
-
-## Excel and Power BI
-
-1. Excel: **Data** → **From Web**. Power BI: **Get data** → **Web**. Then **Advanced**.
-2. **URL parts**: the URL.
-3. **HTTP request header parameters**: `Authorization`, value `Bearer <read-token>`.
-4. **OK**, then **Transform Data**. Set tag columns such as `CHAN` to **Text**, then **Close & Load** (Excel) or **Close & Apply** (Power BI).
-
-To read another time range, edit the URL in the query's **Source** step. An Excel sheet holds about 1 million rows.
-
-## Large ranges
-
-There's no row limit, but long reads can fail midway: split long ranges. A failed read keeps status 200 but cuts the body short: curl exits with code 18, pandas raises an error. A saved partial file still parses, so check the exit status, not the file.
-
-## Troubleshooting
-
-| Status | Cause |
-|---|---|
-| `400` | `from` or `to` missing, invalid or without a zone; `to` not after `from`; a field twice in `select`; or an unknown parameter. |
-| `401` | Token missing or wrong. |
-| `403` | Token lacks `database:read` or this database. |
-| `404` | Unknown database or table. |
-| `422` | `select` names an unknown column or a tag. |
-
-No rows: no data in the range, or no row has the selected fields.
+Fetch long ranges in parts, e.g. day by day. A cut-off response still has status 200, so check for errors, not the file.

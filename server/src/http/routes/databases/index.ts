@@ -210,9 +210,9 @@ export function createDatabasesRoute(storage: DatabasesPort) {
     createOperation(readDatabases, {
       method: "get",
       path: "/{database}/tables/{table}/data",
-      operationId: "readData",
+      operationId: "exportData",
       tags: ["databases"],
-      summary: "Read a table's data",
+      summary: "Export a table's data",
       description: dedent`
         Each row holds \`time\`, then the tags, then the fields. A missing value is \`null\`.
         Rows are sorted by time, then by tag set.

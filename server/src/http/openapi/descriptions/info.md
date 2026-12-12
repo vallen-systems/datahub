@@ -9,7 +9,7 @@ Ignore unknown fields in responses. Newer server versions can add fields.
 1. With the admin token, create a [database](#tag/databases/POST/v1/databases).
 2. Create a [token](#tag/tokens/POST/v1/tokens) with `database:write` permission.
 3. Write with [vJSON](#tag/vjson) or [line protocol](#tag/influx).
-4. Read with Grafana or [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).
+4. Query with Grafana or export with [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).
 
 ## Concepts
 
