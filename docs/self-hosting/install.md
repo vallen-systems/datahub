@@ -71,7 +71,7 @@ Next: [create a database and token](../getting-started.md#database-and-token).
 
 ## Existing Grafana {#existing-grafana}
 
-The stack bundles Grafana with the plugin and a data source **Vallen DataHub** that has the admin token. To use an existing Grafana (>= 13.3.0) instead:
+The stack bundles Grafana with the plugin and a **Vallen DataHub** data source that has the admin token. To use an existing Grafana instance instead:
 
 1. Exclude the bundled Grafana in `compose.override.yaml` (every later `docker compose up -d` then skips it too), then `docker compose up -d --wait`:
    ```yaml
@@ -96,7 +96,7 @@ The stack bundles Grafana with the plugin and a data source **Vallen DataHub** t
    vallen-datahub-app = cfg
    ```
 4. Under Connections → Data sources, add **Vallen DataHub** and set:
-   - **URL**: the DataHub server. A Grafana on another host, or in a container on this one, can't reach `127.0.0.1:8000`: use the proxy URL, e.g. `https://datahub.example.com`.
+   - **URL**: the DataHub server's [proxy URL](./expose.md), e.g. `https://datahub.example.com`. `127.0.0.1:8000` works only if Grafana runs on this host, outside a container.
    - **Token**: a token with `database:read` on the databases to show. The admin pages need one with `admin`.
 
    **Test** shows **Connected**.
