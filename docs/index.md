@@ -7,6 +7,9 @@ hero:
   tagline: Collect acoustic emission and other sensor data. Live Grafana dashboards and alerts without SQL.
   actions:
     - theme: brand
+      text: What is DataHub?
+      link: /introduction
+    - theme: alt
       text: Get started
       link: /getting-started
     - theme: alt
