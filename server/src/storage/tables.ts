@@ -1,6 +1,6 @@
 import type { PendingQuery } from "postgres";
 import { parsePreAggregateFn } from "#aggregation.ts";
-import { ColumnKindError, UnknownColumnError, UnknownDatabaseError } from "#errors.ts";
+import { ColumnKindError, UnknownColumnError, UnknownTableError } from "#errors.ts";
 import type {
   Attribute,
   AttributeName,
@@ -13,7 +13,7 @@ import type {
   TableName,
 } from "#types.ts";
 import type { Sql } from "./client.ts";
-import { databaseId } from "./databases.ts";
+import { databaseId, requireDatabase } from "./databases.ts";
 import type { ColumnId, Schema, TableId } from "./types.ts";
 
 export type ResolvedColumn = { column: Column; columnId: ColumnId };
@@ -159,13 +159,20 @@ export async function readSchema(sql: Sql, database: DatabaseName): Promise<Sche
 /** The database's tables in name order. */
 export async function listTables(sql: Sql, database: DatabaseName): Promise<Table[]> {
   const rows = await selectTables(sql, database);
-  if (
-    rows.length === 0 &&
-    (await sql`SELECT FROM databases WHERE name = ${database}`).length === 0
-  ) {
-    throw new UnknownDatabaseError(database);
-  }
+  if (rows.length === 0) await requireDatabase(sql, database);
   return rows.map(toTable);
+}
+
+/** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
+export async function requireTable(
+  sql: Sql,
+  database: DatabaseName,
+  table: TableName,
+): Promise<ResolvedTable> {
+  const resolved = (await resolveTables(sql, database, [table])).get(table);
+  if (resolved) return resolved;
+  await requireDatabase(sql, database);
+  throw new UnknownTableError(table);
 }
 
 /** Those of `tables` that exist, by name. */

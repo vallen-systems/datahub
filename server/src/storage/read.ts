@@ -1,4 +1,4 @@
-import { UnavailableError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { UnavailableError } from "#errors.ts";
 import type {
   Column,
   ColumnName,
@@ -9,7 +9,8 @@ import type {
 } from "#types.ts";
 import { isTransientError, type SqlClient } from "./client.ts";
 import type { TimeRange } from "./query/types.ts";
-import { requireColumn, resolveTables } from "./tables.ts";
+import { requireColumn, requireTable } from "./tables.ts";
+import { epochMicrosExpr } from "./time.ts";
 import type { ColumnId, TagSetId } from "./types.ts";
 
 /** Points per cursor batch. */
@@ -72,11 +73,7 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
   };
   try {
     await conn`BEGIN ISOLATION LEVEL REPEATABLE READ`;
-    const table = (await resolveTables(conn, query.database, [query.table])).get(query.table);
-    if (!table) {
-      const [db] = await conn`SELECT FROM databases WHERE name = ${query.database}`;
-      throw db ? new UnknownTableError(query.table) : new UnknownDatabaseError(query.database);
-    }
+    const table = await requireTable(conn, query.database, query.table);
     const all = [...table.columns.values()];
     const tags = all.filter(({ column }) => column.kind === "tag");
     const fields =
@@ -91,9 +88,8 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
     );
     const noFields = fields.map(() => null);
     const slots = new Map(fields.map((f, i) => [f.columnId, tags.length + 1 + i]));
-    // Cast via int8: a direct numeric-to-float8 cast is slower.
     const points = conn`
-      SELECT (EXTRACT(EPOCH FROM time) * 1000000)::int8::float8, tag_set_id, column_id, value
+      SELECT ${conn.unsafe(epochMicrosExpr("time"))}, tag_set_id, column_id, value
       FROM data
       WHERE column_id = ANY(${fields.map((f) => f.columnId)}::int8[])
         AND time >= ${query.range.from} AND time < ${query.range.to}

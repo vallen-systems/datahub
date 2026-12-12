@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import type { AggregateFn } from "#aggregation.ts";
-import { TIME_ORIGIN_ISO, lowered } from "./grid.ts";
+import type { Microseconds } from "#types.ts";
+import { epochMicrosExpr, timeBucketExpr } from "../time.ts";
+import { lowered } from "./grid.ts";
 import type { AggExpr, DimExpr, SqlPlan } from "./plan.ts";
 import type { Grid } from "./types.ts";
 
@@ -32,7 +34,7 @@ function instant(i: Temporal.Instant): string {
 
 /** The bare bucket: TimescaleDB vectorizes a grouping on it, not on an expression over it. */
 function timeExpr(grid: Grid): string {
-  return `time_bucket('${num(grid.width)} microseconds'::interval, time, '${TIME_ORIGIN_ISO}'::timestamptz)`;
+  return timeBucketExpr(grid.width as Microseconds);
 }
 
 /** The scan's predicate takes the same bounds, so every row it passes gets an index in 1..count. */
@@ -161,12 +163,12 @@ function groupedBody(plan: SqlPlan, tagJoin: string, groupBy: string, dimCols: s
   return `SELECT ${selects.join(", ")}\nFROM ${from}`;
 }
 
-/** Epoch µs straight from SQL, once per group: exact below 2^53. */
+/** Epoch µs straight from SQL, once per group. */
 function epochTimes(plan: SqlPlan, body: string): string {
   const times = plan.dims.flatMap((dim, i) => (dim.kind === "time" ? [dimCol(i)] : []));
   if (!times.length) return body;
   const selects = outputCols(plan).map((col) =>
-    times.includes(col) ? `(EXTRACT(EPOCH FROM ${col}) * 1000000)::int8::float8 AS ${col}` : col,
+    times.includes(col) ? `${epochMicrosExpr(col)} AS ${col}` : col,
   );
   return `SELECT ${selects.join(", ")}\nFROM (${body}) b`;
 }

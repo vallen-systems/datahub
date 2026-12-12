@@ -14,6 +14,11 @@ export function databaseId(sql: Sql, name: DatabaseName) {
   return sql`(SELECT id FROM databases WHERE name = ${name})`;
 }
 
+export async function requireDatabase(sql: Sql, name: DatabaseName): Promise<void> {
+  const [db] = await sql`SELECT FROM databases WHERE name = ${name}`;
+  if (!db) throw new UnknownDatabaseError(name);
+}
+
 export async function listDatabases(sql: Sql): Promise<Database[]> {
   return sql<Database[]>`
     SELECT name, created_at AS "createdAt"
