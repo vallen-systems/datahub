@@ -1,7 +1,8 @@
 # Write data
 
-DataHub takes data over HTTP, in one of two formats:
+DataHub takes data over HTTP, as vJSON or InfluxDB line protocol.
 
+![](../../images/mascot-write.webp)
 
 |                       | vJSON                                               | InfluxDB line protocol                               |
 | --------------------- | --------------------------------------------------- | ---------------------------------------------------- |
@@ -13,7 +14,6 @@ DataHub takes data over HTTP, in one of two formats:
 | Database parameter    | `database`                                          | `db` (1.x), `bucket` (2.x)                           |
 | Units, descriptions   | Declared in the setup                               | None                                                 |
 | Reference and example | [vJSON API](/api/tags/vjson)                        | [InfluxDB API](/api/tags/influx)                     |
-
 
 ## Target database
 
