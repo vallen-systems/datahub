@@ -6,7 +6,7 @@ import { DatabaseNameSchema, TokenNameSchema } from "#http/name.schema.ts";
 /** Plain text: Scalar and the docs site show it verbatim. */
 const PERMISSION_DESCRIPTIONS = {
   admin: "Manage databases and tokens. Includes all other permissions.",
-  "database:read": "Read databases, tables and data, e.g. from Grafana.",
+  "database:read": "Read databases, tables and data.",
   "database:write": "Write tables, columns and data.",
   "database:reset": 'Delete all tables and data of a database. Must name its databases, not "*".',
 } satisfies Record<Permission, string>;
