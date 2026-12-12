@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { aggregateUnit, resolveAggregateFn } from "#aggregation.ts";
+import { aggregateType, aggregateUnit, resolveAggregateFn } from "#aggregation.ts";
 import { UnavailableError } from "#errors.ts";
 import type {
   Column,
@@ -142,7 +142,7 @@ async function aggregatedScan(
     const output: Column = {
       kind: "field",
       name: `${fn}(${name})` as ColumnName,
-      type: fn === "count" ? "int64" : "float64",
+      type: aggregateType(fn, column.type),
       unit: aggregateUnit(fn, column.unit),
     };
     // A pre-aggregated count sums, which is null over no points.

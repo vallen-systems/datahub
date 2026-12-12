@@ -82,7 +82,7 @@ test("rows are ordered by time, then tag set id", async ({ sql, database }) => {
 test("aggregates per interval and tag set", async ({ sql, database }) => {
   await createTable(sql, database, {
     name: SENSORS,
-    columns: [tag("site"), field("a"), field("b")],
+    columns: [tag("site"), field("a", "int32"), field("b")],
   });
   const sites = ["x", "y", "x", "x", "x", "x"].map((site) => ({ site }));
   await writeData(
@@ -113,10 +113,10 @@ test("aggregates per interval and tag set", async ({ sql, database }) => {
   });
   expect(columns).toEqual([
     tag("site"),
-    { kind: "field", name: "max(a)", type: "float64" },
+    { kind: "field", name: "max(a)", type: "int32" },
     { kind: "field", name: "avg(b)", type: "float64" },
     { kind: "field", name: "count(b)", type: "int64" },
-    { kind: "field", name: "last(a)", type: "float64" },
+    { kind: "field", name: "last(a)", type: "int32" },
   ]);
   expect(await Array.fromAsync(rows)).toEqual([
     [0, "x", 2, null, 0, 2],
