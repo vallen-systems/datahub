@@ -9,7 +9,8 @@ const TIME_ORIGIN_ISO = "2000-01-03T00:00:00Z";
 
 /** The bucket of `time`, `width` µs from `TIME_ORIGIN`. A literal width: TimescaleDB plans on it. */
 export function timeBucketExpr(width: Microseconds): string {
-  assert(Number.isSafeInteger(width) && width > 0, `Invalid bucket width: ${width}`);
+  // Finite, so it cannot inject.
+  assert(Number.isFinite(width) && width > 0, `Invalid bucket width: ${width}`);
   return `time_bucket('${width} microseconds'::interval, time, '${TIME_ORIGIN_ISO}'::timestamptz)`;
 }
 

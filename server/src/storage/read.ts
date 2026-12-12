@@ -29,7 +29,7 @@ type RawRead = ReadTarget & {
 type AggregatedRead = ReadTarget & {
   /** In output order. */
   select: Aggregation[];
-  /** Bucket width, from `TIME_ORIGIN`. */
+  /** Interval width, from `TIME_ORIGIN`. */
   interval: Microseconds;
 };
 
@@ -183,7 +183,7 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
         const sorted = () => [...rows.keys()].sort((a, b) => a - b).map((id) => rows.get(id)!);
         for await (const batch of prefetched(scan.points.cursor(BATCH_POINTS))) {
           for (const point of batch as Point[]) {
-            const [time, tagSetId, columnId, ...values] = point;
+            const [time, tagSetId, columnId] = point;
             if (time !== rowsTime) {
               yield* sorted();
               rows.clear();
@@ -194,7 +194,7 @@ export async function read(sql: SqlClient, query: ReadQuery): Promise<ReadResult
               rows.set(tagSetId, (row = [time, ...tagValues.get(tagSetId)!, ...scan.empty]));
             }
             for (const [valueIndex, slot] of scan.slots.get(columnId)!) {
-              row[slot] = values[valueIndex]!;
+              row[slot] = point[3 + valueIndex]!;
             }
           }
         }

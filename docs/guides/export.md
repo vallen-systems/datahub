@@ -121,7 +121,7 @@ CREATE TABLE stations AS SELECT * FROM read_csv(
 );
 
 SELECT location, avg(temp) FROM stations GROUP BY location;
--- Aggregated columns need quotes: "max(temp)"
+-- With interval, quote the aggregated columns: max("max(temp)")
 ```
 
 ## Long ranges

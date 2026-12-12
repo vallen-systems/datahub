@@ -153,10 +153,23 @@ test("intervals align to 2000-01-03Z, a Monday; a point at `to` is excluded", as
   ]);
 });
 
-test("a pre-aggregate re-aggregates with its own function", async ({ sql, database }) => {
-  await createTable(sql, database, { name: SENSORS, columns: [columnFrom("RMSS", "max")] });
-  await writeData(sql, database, batchOf(SENSORS, [0, 1, 10], { "max(RMSS)": [3, 7, 2] }));
-  const select = [{ fn: "max", column: "max(RMSS)" }] as Aggregation[];
+test("a pre-aggregate re-aggregates with its own function, count as a sum", async ({
+  sql,
+  database,
+}) => {
+  await createTable(sql, database, {
+    name: SENSORS,
+    columns: [columnFrom("RMSS", "max"), columnFrom("RMSS", "count")],
+  });
+  await writeData(
+    sql,
+    database,
+    batchOf(SENSORS, [0, 1, 10], { "max(RMSS)": [3, 7, 2], "count(RMSS)": [4, 5, 6] }),
+  );
+  const select = [
+    { fn: "max", column: "max(RMSS)" },
+    { fn: "count", column: "count(RMSS)" },
+  ] as Aggregation[];
   const { columns, rows } = await read(sql, {
     database,
     table: SENSORS,
@@ -164,10 +177,10 @@ test("a pre-aggregate re-aggregates with its own function", async ({ sql, databa
     interval: TEN_US,
     select,
   });
-  expect(columns.map(({ name }) => name)).toEqual(["max(max(RMSS))"]);
+  expect(columns.map(({ name }) => name)).toEqual(["max(max(RMSS))", "count(count(RMSS))"]);
   expect(await Array.fromAsync(rows)).toEqual([
-    [0, 7],
-    [10, 2],
+    [0, 7, 9],
+    [10, 2, 6],
   ]);
 });
 

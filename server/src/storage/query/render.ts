@@ -20,8 +20,8 @@ const outputCols = (plan: SqlPlan): string[] => [
   POINTS_COL,
 ];
 
-// The only two ways a runtime value is interpolated. A finite number cannot inject; an Instant's
-// ISO spelling admits no quotes. Arrays go as parameters instead; everything else in the text
+// The only ways a runtime value is interpolated, with `timeBucketExpr`. A finite number cannot
+// inject; an Instant's ISO spelling admits no quotes. Arrays go as parameters instead; everything else in the text
 // derives from string literals, closed-union members, and array indices.
 function num(n: number): string {
   assert(Number.isFinite(n), `Non-finite number in SQL plan: ${n}`);
