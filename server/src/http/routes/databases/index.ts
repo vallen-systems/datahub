@@ -226,6 +226,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         \`time\` is the interval's start. Intervals count from 2000-01-03T00:00:00Z, so they line up across tables and requests; \`1d\` is a UTC day.
         The first interval can start before \`from\`, and the first and last intervals can be partial.
         Intervals without points are left out. An entry with no points in its interval is \`null\`, and \`count\` is 0.
+        \`min\`, \`max\`, \`first\` and \`last\` keep the field's type. \`count\` is an integer, and so is \`sum\` over integers or bools. \`avg\`, \`var\` and \`stddev\` are floats.
         A pre-aggregated field such as \`max(RMSS)\` takes only its own function: \`max(max(RMSS))\` works, \`avg(max(RMSS))\` is refused.
         Re-aggregating is unweighted: \`avg(avg(X))\` averages the stored averages, whatever their point counts.
       `,

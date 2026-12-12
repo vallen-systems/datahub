@@ -1,4 +1,5 @@
 import { IncompatibleAggregateFnError, UnknownAggregateFnError } from "./errors.ts";
+import type { FieldType } from "./types.ts";
 
 export const AGGREGATE_FNS = [
   "count",
@@ -61,4 +62,24 @@ export function aggregateUnit(fn: AggregateFn | undefined, unit?: string): strin
   if (fn === "count") return undefined;
   if (fn !== "var" || unit === undefined) return unit;
   return SINGLE_SYMBOL_UNIT.test(unit) ? `${unit}^2` : `(${unit})^2`;
+}
+
+/** The type of `fn` over values of `type`: picks keep it, counts and integer sums widen to 64 bits. */
+export function aggregateType(fn: AggregateFn, type: FieldType): FieldType {
+  switch (fn) {
+    case "min":
+    case "max":
+    case "first":
+    case "last":
+      return type;
+    case "count":
+      return "int64";
+    case "sum":
+      if (type === "float32" || type === "float64") return "float64";
+      return type.startsWith("uint") ? "uint64" : "int64";
+    case "avg":
+    case "var":
+    case "stddev":
+      return "float64";
+  }
 }
