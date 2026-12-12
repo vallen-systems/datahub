@@ -9,15 +9,14 @@ DataHub takes data over HTTP, as vJSON or InfluxDB line protocol.
 | Used by               | [Vallen AE Suite](./vallen.md) (Dashboard Uploader) | [Telegraf](./telegraf.md), InfluxDB client libraries |
 | Tables                | Declared first in a setup                           | Created by the first write                           |
 | Tags                  | `CHAN` attribute (hits and status)                  | Any tag key                                          |
-| Column types          | Declared in the setup                               | Inferred from the first value                        |
 | Timestamp             | ISO 8601 text                                       | Integer, unit set by `precision`                     |
-| Database parameter    | `database`                                          | `db` (1.x), `bucket` (2.x)                           |
+| Column types          | Declared in the setup                               | Inferred from the first value                        |
 | Units, descriptions   | Declared in the setup                               | None                                                 |
 | Reference and example | [vJSON API](/api/tags/vjson)                        | [InfluxDB API](/api/tags/influx)                     |
 
 ## Target database
 
-A write goes to the database named by the database parameter above. A token with exactly one database can omit it.
+A write names its target database in the URL, as described in its API reference. A token with exactly one database can omit it.
 
 - `403`: the token lacks `database:write` or the named database, or the URL names none and the token has none (its database was deleted), several or `*`.
 - `404`: the database doesn't exist. Writes never create one.
