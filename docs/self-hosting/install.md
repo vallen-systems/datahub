@@ -16,7 +16,7 @@ By installing, you accept the licenses of the software DataHub runs, notably the
 
 Download [`compose.yaml`](/compose.yaml){download} and [`env.example`](/env.example){download} into a new folder, e.g. `datahub`, and rename `env.example` to `.env`. Or, on a server without a browser:
 
-```sh
+```bash
 mkdir datahub
 cd datahub
 curl -fsSL https://raw.githubusercontent.com/vallen-systems/datahub/main/compose.yaml -O
