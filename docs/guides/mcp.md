@@ -4,7 +4,7 @@ Let an AI agent such as Claude browse and manage your databases, tables and toke
 
 ![](../images/mascot-mcp.webp)
 
-With a [token](../concepts/tokens.md) with `database:read`, the agent can browse databases and tables. With `admin`, it can also create and delete databases, delete tables, and list and delete tokens. It can't create tokens or read measured data, as no tool returns rows. To analyze data, use Grafana or [read it over HTTP](./export.md).
+With a [token](../concepts/tokens.md) with `database:read`, the agent can browse databases and tables. With `admin`, it can also create and delete databases, delete tables, and list and delete tokens. It can't create tokens or read measured data, as no tool returns rows. To analyze data, use Grafana or [export it over HTTP](./export.md).
 
 ## Endpoint
 
@@ -32,8 +32,8 @@ Check the connection with `claude mcp list` or `/mcp` inside Claude Code.
 Example prompts:
 
 - "Which DataHub databases can you see?"
-- "List the tables in plant-a with their tags and fields."
-- "Which columns of plant-a/hits have a unit, and which?"
+- "List the tables in weather with their tags and fields."
+- "Which columns of weather/stations have a unit, and which?"
 - "What permissions does your DataHub token have?"
 
 ## Claude (web, Desktop)
@@ -60,6 +60,6 @@ Claude connects from Anthropic's cloud, not from your computer, so DataHub must 
 |---|---|
 | `claude mcp list` shows `Failed to connect` or `Needs authentication` | Wrong URL (it ends in `/mcp`), DataHub not reachable from your computer, or the header is missing or wrong. DataHub answers `Missing token` or `Invalid token`. Remove and add the server again with the right `--header`. |
 | A tool you expect is missing | The token lacks its permission. Ask the agent to call `getCurrentToken`, then use a token with the [permission](#tools) the tool needs. |
-| A tool fails with `Token lacks database "plant-a"` | The token doesn't include that database. Use a token for that database, or for all (`"*"`). |
-| A tool fails with `Unknown database: plant-a` or `Unknown table: hits` | The name is wrong; names are case-sensitive. Ask the agent to list databases or tables first. |
+| A tool fails with `Token lacks database "weather"` | The token doesn't include that database. Use a token for that database, or for all (`"*"`). |
+| A tool fails with `Unknown database: weather` or `Unknown table: stations` | The name is wrong; names are case-sensitive. Ask the agent to list databases or tables first. |
 | Claude can't add the connector | DataHub isn't reachable from the internet over HTTPS on port 443. |

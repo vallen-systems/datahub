@@ -39,7 +39,7 @@ In Grafana, open **Explore** and pick the **Vallen DataHub** data source. Then c
 Use your data:
 
 - Visualize it in dashboards and set up alerts: [Grafana](./guides/grafana/index.md).
-- Read it from scripts, Excel or Power BI: [Export data](./guides/export.md).
+- Get it into scripts, Excel or Power BI: [Export data](./guides/export.md).
 
 Run DataHub for others:
 
