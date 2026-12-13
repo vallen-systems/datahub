@@ -23,9 +23,10 @@
 - **MCP:** API operations as tools, scoped by the agent's token
 - **Deployment:** Docker Compose, multi-arch images
 - **Observability:** OpenTelemetry tracing
+
 ## Documentation
 
-To install the stack, send your first data and see it in Grafana, follow [Getting started](docs/getting-started.md). Guides for writing, querying and self-hosting are in [docs/](docs/).
+To install DataHub, write your first data and see it in Grafana, follow [Getting started](docs/getting-started.md). Guides for writing, querying and self-hosting are in [docs/](docs/).
 
 A running server serves its API reference at `/docs` and `/openapi.json`.
 
