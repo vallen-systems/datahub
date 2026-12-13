@@ -2,7 +2,7 @@
 
 Let an AI agent such as Claude browse and manage your databases, tables and tokens through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP).
 
-![](../images/mascot-mcp.webp)
+<p align="center"><img src="../images/mascot-mcp.webp" alt="" height="220"></p>
 
 With a [token](../concepts/tokens.md) with `database:read`, the agent can browse databases and tables. With `admin`, it can also create and delete databases, delete tables, and list and delete tokens. It can't create tokens or read measured data, as no tool returns rows. To analyze data, use Grafana or [export it over HTTP](./export.md).
 

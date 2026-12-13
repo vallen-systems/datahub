@@ -2,7 +2,7 @@
 
 DataHub takes data over HTTP, as vJSON or InfluxDB line protocol.
 
-![](../../images/mascot-write.webp)
+<p align="center"><img src="../../images/mascot-write.webp" alt="" height="220"></p>
 
 |                       | vJSON                                               | InfluxDB line protocol                               |
 | --------------------- | --------------------------------------------------- | ---------------------------------------------------- |

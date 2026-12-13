@@ -2,7 +2,7 @@
 
 Export table data as CSV or JSON, or feed it straight into your scripts and tools.
 
-![](../images/mascot-export.webp)
+<p align="center"><img src="../images/mascot-export.webp" alt="" height="220"></p>
 
 ## Endpoint
 

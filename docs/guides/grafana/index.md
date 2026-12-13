@@ -2,7 +2,7 @@
 
 The Vallen DataHub plugin adds a data source, alerts and admin pages to Grafana. The bundled stack comes with the plugin and the **Vallen DataHub** data source. To use DataHub in an existing Grafana instance, [install the plugin](../../self-hosting/install.md#existing-grafana).
 
-![](../../images/mascot-grafana.webp)
+<p align="center"><img src="../../images/mascot-grafana.webp" alt="" height="220"></p>
 
 ## What the plugin adds
 
