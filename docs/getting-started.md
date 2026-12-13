@@ -1,6 +1,11 @@
 # Getting started
 
-Someone already runs DataHub for you? Ask them for its address and a token with `database:write`, and start at [step 3](#write-data).
+Install DataHub, write your first data and see it in Grafana.
+
+![](./images/mascot-jetpack.webp)
+
+> [!TIP]
+> DataHub already running? Ask your administrator for the address and a token with `database:write`, then skip to [step 3](#write-data).
 
 ## 1. Install {#install}
 

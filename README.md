@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/images/mascot.svg" alt="Chubby Hubby, the DataHub mascot" width="200">
+  <img src="docs/images/mascot.svg" alt="Chubby Hubby, the DataHub mascot" height="220">
   <h1>Vallen DataHub</h1>
   <p>
     <b>One place for all your measurement data.</b><br>
@@ -23,9 +23,10 @@
 - **MCP:** API operations as tools, scoped by the agent's token
 - **Deployment:** Docker Compose, multi-arch images
 - **Observability:** OpenTelemetry tracing
+
 ## Documentation
 
-To install the stack, send your first data and see it in Grafana, follow [Getting started](docs/getting-started.md). Guides for writing, querying and self-hosting are in [docs/](docs/).
+To install DataHub, write your first data and see it in Grafana, follow [Getting started](docs/getting-started.md). Guides for writing, querying and self-hosting are in [docs/](docs/).
 
 A running server serves its API reference at `/docs` and `/openapi.json`.
 
