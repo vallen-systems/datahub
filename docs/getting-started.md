@@ -2,7 +2,7 @@
 
 Install DataHub, write your first data and see it in Grafana.
 
-![](./images/mascot-jetpack.webp)
+<p align="center"><img src="./images/mascot-jetpack.webp" alt="" height="220"></p>
 
 > [!TIP]
 > DataHub already running? Ask your administrator for the address and a token with `database:write`, then skip to [step 3](#write-data).
