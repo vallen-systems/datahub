@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/images/mascot.svg" alt="Chubby Hubby, the DataHub mascot" width="200">
+  <img src="docs/images/mascot.svg" alt="Chubby Hubby, the DataHub mascot" height="220">
   <h1>Vallen DataHub</h1>
   <p>
     <b>One place for all your measurement data.</b><br>
