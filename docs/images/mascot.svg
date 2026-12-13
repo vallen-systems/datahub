@@ -15,9 +15,7 @@
     .cube-pale { fill: #a6bae7 }
     .cube-dark { fill: #2c5ab0 }
     .white { fill: #fefefe }
-    .floor { fill: #808080; fill-opacity: 0.14 } /* mid gray: reads on light and dark */
   </style>
-  <ellipse class="floor" cx="512" cy="885" rx="360" ry="120"/>
   <mask id="mascot-gaps">
     <rect width="1024" height="1024" fill="white"/>
     <path fill="black" d="M632.7 805.2C633.5 806.6 634.3 808.1 635.1 809.5C642.2 823.4 645.1 842.4 633.5 854.8C633.2 855.1 633 855.4 632.7 855.7C632.4 855.2 632.4 854.7 632.4 854.1C632.4 854.1 632.4 852.7 632.4 852.7C632.4 837.6 632.4 822.5 632.5 807.4C632.5 806.6 632.6 806 632.7 805.2Z"/>
