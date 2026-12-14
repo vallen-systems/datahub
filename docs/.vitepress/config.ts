@@ -31,6 +31,20 @@ const specModule: Plugin = {
     id === RESOLVED_SPEC_MODULE ? `export default ${JSON.stringify(spec)}` : undefined,
 };
 
+const LLMS_TEXT_TEMPLATE = `# {title}
+
+{description}
+
+{details}
+
+## API
+
+- [OpenAPI spec](/openapi.json): all endpoints and schemas, with authentication, errors and limits
+
+## Table of Contents
+
+{toc}`;
+
 export default defineConfig({
   title: "Vallen DataHub",
   description:
@@ -72,19 +86,7 @@ export default defineConfig({
       llmstxt({
         // Agents get the spec itself; the API pages only render it.
         ignoreFiles: ["api/**", "legal-notice.md", "privacy-policy.md"],
-        customLLMsTxtTemplate: `# {title}
-
-{description}
-
-{details}
-
-## API
-
-- [OpenAPI spec](/openapi.json): all endpoints and schemas, with authentication, errors and limits
-
-## Table of Contents
-
-{toc}`,
+        customLLMsTxtTemplate: LLMS_TEXT_TEMPLATE,
       }),
       pagefindPlugin({
         indexingCommand:
