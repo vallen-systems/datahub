@@ -24,12 +24,12 @@ You can manage both with the [API](/api/) or in the [Grafana admin pages](./guid
 
 Pick where your data comes from:
 
-| Source | Guide |
-|---|---|
-| Vallen AE Suite | [Vallen AE Suite](./guides/write/vallen.md): VisualAE exports hits, events and status; the Dashboard Uploader sends them. No code. |
-| Sensors, PLCs, MQTT, OPC UA | [Telegraf](./guides/write/telegraf.md): 300+ inputs, configured in one file. |
-| Your own scripts | [Write data](./guides/write/index.md): HTTP with vJSON or InfluxDB line protocol. |
-| No data yet | [Demo data](../demo/README.md): an acoustic emission plate test with a VisualAE setup. Or write this PC's own metrics with [Telegraf](./guides/write/telegraf.md#example). |
+| Source                      | Guide                                                                                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vallen AE Suite             | [Vallen AE Suite](./guides/write/vallen.md): VisualAE exports hits, events and status; the Dashboard Uploader sends them. No code.                                         |
+| Sensors, PLCs, MQTT, OPC UA | [Telegraf](./guides/write/telegraf.md): 300+ inputs, configured in one file.                                                                                               |
+| Your own scripts            | [Write data](./guides/write/index.md): HTTP with vJSON or InfluxDB line protocol.                                                                                          |
+| No data yet                 | [Demo data](../demo/README.md): an acoustic emission plate test with a VisualAE setup. Or write this PC's own metrics with [Telegraf](./guides/write/telegraf.md#example). |
 
 **Check:** The [database page](./guides/grafana/databases-and-tokens.md#browse-tables) lists the new tables.
 

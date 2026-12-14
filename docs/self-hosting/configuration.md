@@ -7,13 +7,13 @@ Two files next to `compose.yaml` configure the stack. Run `docker compose up -d`
 
 ## `.env` {#env}
 
-| Variable | In `.env.example` | Meaning |
-|---|---|---|
-| `POSTGRES_USER` | `postgres` | Postgres user. [First start only](#first-start-only). |
-| `POSTGRES_PASSWORD` | `postgres` | Postgres password. [First start only](#first-start-only). No URL special characters: it goes into the connection URL. |
-| `POSTGRES_DB` | `datahub` | Postgres database name. [First start only](#first-start-only). |
-| `DATAHUB_TOKEN` | empty, required | Secret of the [admin token](../concepts/tokens.md#admin-token) `_admin`, at least 32 characters. |
-| `DATAHUB_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. `debug` also logs request bodies: [Stored data and logs](./security.md#stored-data-and-logs). |
+| Variable            | In `.env.example` | Meaning                                                                                                                                                       |
+| ------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER`     | `postgres`        | Postgres user. [First start only](#first-start-only).                                                                                                         |
+| `POSTGRES_PASSWORD` | `postgres`        | Postgres password. [First start only](#first-start-only). No URL special characters: it goes into the connection URL.                                         |
+| `POSTGRES_DB`       | `datahub`         | Postgres database name. [First start only](#first-start-only).                                                                                                |
+| `DATAHUB_TOKEN`     | empty, required   | Secret of the [admin token](../concepts/tokens.md#admin-token) `_admin`, at least 32 characters.                                                              |
+| `DATAHUB_LOG_LEVEL` | `info`            | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. `debug` also logs request bodies: [Stored data and logs](./security.md#stored-data-and-logs). |
 
 ## `compose.override.yaml` {#override}
 

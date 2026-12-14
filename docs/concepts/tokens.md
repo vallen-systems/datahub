@@ -38,12 +38,12 @@ Deleting a database removes it from every token; the tokens stay.
 
 Give each client its own token, with only the permissions and databases it needs, and an expiry where possible. A leaked token then reaches only what that client needs, and you can stop one client without touching the others. For example:
 
-| Client | `permissions` | `databases` | `expiresAt` |
-|---|---|---|---|
-| [Vallen](../guides/write/vallen.md) | `database:write`, `database:reset` | `ae` | |
-| Telegraf | `database:write` | `weather` | |
-| AI agent | `database:read` | `weather`, `ae` | `2027-06-30T00:00:00Z` |
-| Operator | `admin` | `"*"` | |
+| Client                              | `permissions`                      | `databases`     | `expiresAt`            |
+| ----------------------------------- | ---------------------------------- | --------------- | ---------------------- |
+| [Vallen](../guides/write/vallen.md) | `database:write`, `database:reset` | `ae`            |                        |
+| Telegraf                            | `database:write`                   | `weather`       |                        |
+| AI agent                            | `database:read`                    | `weather`, `ae` | `2027-06-30T00:00:00Z` |
+| Operator                            | `admin`                            | `"*"`           |                        |
 
 ## Change or delete a token {#lifecycle}
 

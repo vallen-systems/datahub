@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import DefaultTheme from 'vitepress/theme'
-import mascot from '../../images/mascot.svg'
+import DefaultTheme from "vitepress/theme";
+import mascot from "../../images/mascot.svg";
 </script>
 
 <template>

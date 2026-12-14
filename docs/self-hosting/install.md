@@ -105,11 +105,11 @@ The stack bundles Grafana with the plugin and a **Vallen DataHub** data source t
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| `required variable DATAHUB_TOKEN is missing a value` | Set it in `.env`, in the folder you run `docker compose` in. On Windows, check the file isn't named `.env.txt` (`dir` shows the real name). |
-| `yaml: …` or `validating …compose.override.yaml: …` | `compose.override.yaml` is malformed: indent with spaces, not tabs, and keep a single `services:` key. See [Override](./configuration.md#override). |
-| `port is already allocated` or `address already in use` | Another program uses port 3000 (`grafana`), 8000 (`server`) or 5432 (`db`). Stop it, or [change the host port](./configuration.md#ports). |
-| Pulling an image fails | No access to `ghcr.io` or Docker Hub: check the proxy or firewall. |
-| `--wait` fails, or `server` keeps restarting | `docker compose logs server migrate`. Often `DATAHUB_TOKEN` is shorter than 32 characters. |
-| `server` or `migrate` logs `password authentication failed for user "…"` | `POSTGRES_PASSWORD` changed after the first start: [set it in Postgres too](./configuration.md#first-start-only). |
+| Symptom                                                                  | Cause and fix                                                                                                                                       |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `required variable DATAHUB_TOKEN is missing a value`                     | Set it in `.env`, in the folder you run `docker compose` in. On Windows, check the file isn't named `.env.txt` (`dir` shows the real name).         |
+| `yaml: …` or `validating …compose.override.yaml: …`                      | `compose.override.yaml` is malformed: indent with spaces, not tabs, and keep a single `services:` key. See [Override](./configuration.md#override). |
+| `port is already allocated` or `address already in use`                  | Another program uses port 3000 (`grafana`), 8000 (`server`) or 5432 (`db`). Stop it, or [change the host port](./configuration.md#ports).           |
+| Pulling an image fails                                                   | No access to `ghcr.io` or Docker Hub: check the proxy or firewall.                                                                                  |
+| `--wait` fails, or `server` keeps restarting                             | `docker compose logs server migrate`. Often `DATAHUB_TOKEN` is shorter than 32 characters.                                                          |
+| `server` or `migrate` logs `password authentication failed for user "…"` | `POSTGRES_PASSWORD` changed after the first start: [set it in Postgres too](./configuration.md#first-start-only).                                   |

@@ -56,10 +56,10 @@ Claude connects from Anthropic's cloud, not from your computer, so DataHub must 
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| `claude mcp list` shows `Failed to connect` or `Needs authentication` | Wrong URL (it ends in `/mcp`), DataHub not reachable from your computer, or the header is missing or wrong. DataHub answers `Missing token` or `Invalid token`. Remove and add the server again with the right `--header`. |
-| A tool you expect is missing | The token lacks its permission. Ask the agent to call `getCurrentToken`, then use a token with the [permission](#tools) the tool needs. |
-| A tool fails with `Token lacks database "weather"` | The token doesn't include that database. Use a token for that database, or for all (`"*"`). |
-| A tool fails with `Unknown database: weather` or `Unknown table: stations` | The name is wrong; names are case-sensitive. Ask the agent to list databases or tables first. |
-| Claude can't add the connector | DataHub isn't reachable from the internet over HTTPS on port 443. |
+| Symptom                                                                    | Cause and fix                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude mcp list` shows `Failed to connect` or `Needs authentication`      | Wrong URL (it ends in `/mcp`), DataHub not reachable from your computer, or the header is missing or wrong. DataHub answers `Missing token` or `Invalid token`. Remove and add the server again with the right `--header`. |
+| A tool you expect is missing                                               | The token lacks its permission. Ask the agent to call `getCurrentToken`, then use a token with the [permission](#tools) the tool needs.                                                                                    |
+| A tool fails with `Token lacks database "weather"`                         | The token doesn't include that database. Use a token for that database, or for all (`"*"`).                                                                                                                                |
+| A tool fails with `Unknown database: weather` or `Unknown table: stations` | The name is wrong; names are case-sensitive. Ask the agent to list databases or tables first.                                                                                                                              |
+| Claude can't add the connector                                             | DataHub isn't reachable from the internet over HTTPS on port 443.                                                                                                                                                          |

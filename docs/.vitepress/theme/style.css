@@ -56,7 +56,11 @@
 
   --vp-home-hero-name-color: transparent;
   /* Blue stop off-canvas: the name reads teal with a blue cast at the left */
-  --vp-home-hero-name-background: linear-gradient(120deg, var(--vp-c-brand-1) -80%, var(--brand-teal));
+  --vp-home-hero-name-background: linear-gradient(
+    120deg,
+    var(--vp-c-brand-1) -80%,
+    var(--brand-teal)
+  );
   /* Glow faint, so the mascot keeps its outline */
   --vp-home-hero-image-background-image: linear-gradient(
     0deg,

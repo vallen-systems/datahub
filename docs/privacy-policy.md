@@ -123,6 +123,7 @@ If you have restricted the processing of your personal data, these data – with
 ## Recording of data on this website
 
 ### Cookies
+
 In some instances, our website and its pages use so-called cookies. Cookies do not cause any damage to your computer and do not contain viruses. The purpose of cookies is to make our website more user friendly, effective and more secure. Cookies are small text files that are placed on your computer and stored by your browser.
 
 Most of the cookies we use are so-called "session cookies." They are automatically deleted after your leave our site. Other cookies will remain archived on your device until you delete them. These cookies enable us to recognise your browser the next time you visit our website.
