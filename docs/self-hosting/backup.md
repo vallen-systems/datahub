@@ -5,11 +5,11 @@ Run the commands on the DataHub host, in the folder with [`compose.yaml`](./inst
 - Backups go to `../datahub-backups`, outside the folder, so deleting the folder keeps them. Create it once: `mkdir ../datahub-backups`.
 - Also keep `.env`, `compose.yaml` and `compose.override.yaml`: the Grafana data is unreadable without its secret key, and restores need the image versions of `compose.yaml`. The backups hold the token hashes and Grafana's encrypted secrets, so store them like `.env`.
 
-| Method | Covers | Downtime | Use when |
-|---|---|---|---|
-| [Volume copy](#volume-copy) | Postgres and Grafana | Stack, while copying | Default, works on any host |
-| [Snapshot](#snapshot) | Whole disk | Stack, unless the snapshot is atomic (ZFS, Btrfs, LVM) | The host or provider takes disk snapshots (ZFS, LVM, VM, cloud) |
-| [Postgres dump](#postgres-dump) | Postgres only | None | No downtime allowed; Grafana still needs a volume copy |
+| Method                          | Covers               | Downtime                                               | Use when                                                        |
+| ------------------------------- | -------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
+| [Volume copy](#volume-copy)     | Postgres and Grafana | Stack, while copying                                   | Default, works on any host                                      |
+| [Snapshot](#snapshot)           | Whole disk           | Stack, unless the snapshot is atomic (ZFS, Btrfs, LVM) | The host or provider takes disk snapshots (ZFS, LVM, VM, cloud) |
+| [Postgres dump](#postgres-dump) | Postgres only        | None                                                   | No downtime allowed; Grafana still needs a volume copy          |
 
 ## Volume copy
 

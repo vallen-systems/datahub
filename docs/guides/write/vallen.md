@@ -51,13 +51,13 @@ Synchronize only adds new tables and attributes. To change or remove one, click 
 
 VisualAE's terms map to DataHub's [data model](../../concepts/data-model.md):
 
-| VisualAE | DataHub |
-|---|---|
-| Export table, e.g. 2 PlateHits | Table `2`, titled `PlateHits` |
-| Attribute (type, unit, description) | Field with the same type, unit and description |
-| `CHAN` in a hit or status table of individual rows | Tag (text): one series per channel |
-| `AbsDateTime` (UTC) | Time |
-| Aggregated interval export | Pre-aggregated columns, e.g. `max(A)` |
+| VisualAE                                           | DataHub                                        |
+| -------------------------------------------------- | ---------------------------------------------- |
+| Export table, e.g. 2 PlateHits                     | Table `2`, titled `PlateHits`                  |
+| Attribute (type, unit, description)                | Field with the same type, unit and description |
+| `CHAN` in a hit or status table of individual rows | Tag (text): one series per channel             |
+| `AbsDateTime` (UTC)                                | Time                                           |
+| Aggregated interval export                         | Pre-aggregated columns, e.g. `max(A)`          |
 
 VisualAE adds the data set number `DSET` to each table. The result in Grafana, under Administration → Vallen DataHub → Databases:
 
@@ -69,10 +69,10 @@ In a dashboard, e.g. the [demo](../../../demo/README.md) AE plate:
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
+| Symptom                               | Cause and fix                                                                                                                                                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Server Status does not show `200: OK` | Check the server address: pick `http://` or `https://`, then enter the host. Open it in a browser. Behind a proxy, use the public address, e.g. `https://datahub.example.com`. On another PC, the server must be [exposed](../../self-hosting/expose.md#without-proxy). |
-| Server Status shows `401` | The API key is wrong or the token expired. Paste the secret again. |
-| Server Status shows `403` | The token has no `database:write`, or names no, several or all databases (e.g. the admin token). Use a token for exactly one database. |
-| Dashboard Uploader logs no uploads | Click **Synchronize setups now…** first, then check that the export database has new rows. |
-| Uploaded, but Grafana shows nothing | Set the time range to the measurement time. Pick table `2`, not PlateHits, in the database the token writes to. |
+| Server Status shows `401`             | The API key is wrong or the token expired. Paste the secret again.                                                                                                                                                                                                      |
+| Server Status shows `403`             | The token has no `database:write`, or names no, several or all databases (e.g. the admin token). Use a token for exactly one database.                                                                                                                                  |
+| Dashboard Uploader logs no uploads    | Click **Synchronize setups now…** first, then check that the export database has new rows.                                                                                                                                                                              |
+| Uploaded, but Grafana shows nothing   | Set the time range to the measurement time. Pick table `2`, not PlateHits, in the database the token writes to.                                                                                                                                                         |

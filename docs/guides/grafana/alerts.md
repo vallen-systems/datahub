@@ -21,13 +21,13 @@ Saving needs a folder and an evaluation group. For email or chat, add a contact 
 
 An alert query takes one aggregation, ignores **Format** and doesn't resolve dashboard variables: use literal names. Alert rules can't use transformations; combine queries with a **Math** expression.
 
-| Dimensions | Alert sees | Condition |
-|---|---|---|
-| none | One number | Threshold |
-| tags | One number per tag value | Threshold |
-| Time (and tags) | One series per tag value | Reduce, then Threshold |
-| Time and a field | One series per bucket; a bucket that appears later is a new alert instance (the editor still shows **Not alertable**) | Reduce, then Threshold |
-| fields without Time | Not alertable | |
+| Dimensions          | Alert sees                                                                                                            | Condition              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| none                | One number                                                                                                            | Threshold              |
+| tags                | One number per tag value                                                                                              | Threshold              |
+| Time (and tags)     | One series per tag value                                                                                              | Reduce, then Threshold |
+| Time and a field    | One series per bucket; a bucket that appears later is a new alert instance (the editor still shows **Not alertable**) | Reduce, then Threshold |
+| fields without Time | Not alertable                                                                                                         |                        |
 
 With **Time**, add a **Reduce** expression (e.g. **Max** of `A`) and use it as the Threshold's input.
 

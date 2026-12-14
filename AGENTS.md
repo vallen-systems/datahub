@@ -12,7 +12,7 @@ Clients write time series over HTTP → server (Hono, postgres.js) → Timescale
 ## Done when
 - Lint, typecheck and tests pass for every area touched: server and plugin frontend `pnpm run lint:fix`, then `pnpm run check`; plugin backend the Go commands below.
 - Server ↔ plugin contract or UI flow changed: plugin E2E (Playwright) passes too.
-- Docs or server API changed: site build passes.
+- Docs changed: `pnpm run lint:fix`; docs or server API changed: site build passes.
 - Report skipped or failing checks; don't claim done.
 
 ## Commands
@@ -38,6 +38,7 @@ Plugin backend (`grafana/`):
 Website (`docs/`):
 - Dev server: `pnpm run dev`
 - Build: `pnpm run build`; fails on dead links
+- Check format: `pnpm run lint`; fix: `pnpm run lint:fix`
 
 Plugin E2E (`grafana/`):
 - First time: `pnpm exec playwright install chromium`

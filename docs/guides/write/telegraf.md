@@ -58,12 +58,12 @@ String fields are refused. Map status texts to numbers with [`processors.enum`](
 
 Check Telegraf's log: a `400` names the first 10 refused lines and why.
 
-| Symptom | Cause and fix |
-|---|---|
-| `401` | The token is missing or wrong. Check the secret. |
-| `403` | The token lacks `database:write` or this database. See [Target database](./index.md#target-database). |
-| `404 unknown database "system"` | The database does not exist. Create it first. |
-| `400` for some lines, others stored | Those lines break a rule, e.g. a string field or a [different type](../../concepts/data-model.md#databases-tables-and-columns) than before. Correct the data. |
-| Telegraf logs a failed `CREATE DATABASE` | With the 1.x output, set `skip_database_creation = true`. |
-| Data seems missing | Telegraf stamps data with its computer's clock. Check that clock and the Grafana time range. |
-| `413` | The body exceeds 1 MiB after decompression. Lower Telegraf's `metric_batch_size`. |
+| Symptom                                  | Cause and fix                                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`                                    | The token is missing or wrong. Check the secret.                                                                                                              |
+| `403`                                    | The token lacks `database:write` or this database. See [Target database](./index.md#target-database).                                                         |
+| `404 unknown database "system"`          | The database does not exist. Create it first.                                                                                                                 |
+| `400` for some lines, others stored      | Those lines break a rule, e.g. a string field or a [different type](../../concepts/data-model.md#databases-tables-and-columns) than before. Correct the data. |
+| Telegraf logs a failed `CREATE DATABASE` | With the 1.x output, set `skip_database_creation = true`.                                                                                                     |
+| Data seems missing                       | Telegraf stamps data with its computer's clock. Check that clock and the Grafana time range.                                                                  |
+| `413`                                    | The body exceeds 1 MiB after decompression. Lower Telegraf's `metric_batch_size`.                                                                             |
