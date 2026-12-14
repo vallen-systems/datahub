@@ -49,6 +49,10 @@ export default defineConfig({
   title: "Vallen DataHub",
   description:
     "Collect acoustic emission and other sensor data in one place. Live Grafana dashboards and alerts without SQL.",
+  head: [
+    ["link", { rel: "icon", href: "/favicon.ico", sizes: "48x48" }],
+    ["link", { rel: "icon", href: "/icon.svg", type: "image/svg+xml" }],
+  ],
   cleanUrls: true,
   lastUpdated: true,
   // Install links Grafana and the server at http://localhost.

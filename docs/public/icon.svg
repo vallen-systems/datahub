@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-78 -78 156 156" width="32" height="32">
+  <title>Vallen DataHub</title>
+  <!-- Octagon network -->
+  <polygon points="0,-64 45.25,-45.25 64,0 45.25,45.25 0,64 -45.25,45.25 -64,0 -45.25,-45.25" fill="none" stroke="#009999" stroke-width="10" stroke-linejoin="round"/>
+  <g fill="#009999">
+    <circle cx="0" cy="-64" r="14"/>
+    <circle cx="64" cy="0" r="14"/>
+    <circle cx="45.25" cy="45.25" r="14"/>
+    <circle cx="-45.25" cy="45.25" r="14"/>
+    <circle cx="-64" cy="0" r="14"/>
+  </g>
+  <!-- V -->
+  <path d="M-45.25,-45.25 L0,64 L45.25,-45.25" fill="none" stroke="#D1233F" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#D1233F">
+    <circle cx="-45.25" cy="-45.25" r="14"/>
+    <circle cx="45.25" cy="-45.25" r="14"/>
+    <circle cx="0" cy="64" r="14"/>
+  </g>
+</svg>
