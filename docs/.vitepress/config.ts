@@ -78,6 +78,10 @@ export default defineConfig({
   // Operation pages have no heading to take the title from.
   transformPageData(page) {
     if (page.params?.pageTitle) page.title = page.params.pageTitle;
+    // API pages render the OpenAPI spec, not their source file.
+    if (page.relativePath.startsWith("api/")) {
+      page.frontmatter.editLink = false;
+    }
   },
   vite: {
     // The plugin's default `npx pagefind` is slow (registry lookups); same flags, local binary.
@@ -156,6 +160,10 @@ export default defineConfig({
       ],
     },
     outline: [2, 3],
+    editLink: {
+      pattern: `${REPO}/edit/main/docs/:path`,
+      text: "Edit this page on GitHub",
+    },
     socialLinks: [{ icon: "github", link: REPO }],
     footer: {
       message:
