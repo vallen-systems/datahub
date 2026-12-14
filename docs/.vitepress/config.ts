@@ -50,6 +50,7 @@ export default defineConfig({
   description:
     "Collect acoustic emission and other sensor data in one place. Live Grafana dashboards and alerts without SQL.",
   cleanUrls: true,
+  lastUpdated: true,
   // Install links Grafana and the server at http://localhost.
   ignoreDeadLinks: "localhostLinks",
   // Install links compose.yaml and env.example for download; openapi.json serves API clients and agents.
@@ -81,6 +82,7 @@ export default defineConfig({
     // API pages render the OpenAPI spec, not their source file.
     if (page.relativePath.startsWith("api/")) {
       page.frontmatter.editLink = false;
+      page.lastUpdated = undefined;
     }
   },
   vite: {
