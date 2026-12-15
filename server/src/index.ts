@@ -14,8 +14,6 @@ const logger = createLogger(env.DATAHUB_LOG_LEVEL);
 const sdk = startTracing({ exporter: env.OTEL_TRACES_EXPORTER, logger });
 
 const pools = createPools(env.DATABASE_URL, {
-  connect_timeout: 5,
-  queue_timeout: 5,
   onnotice: (notice) => logger.warn({ notice }, "postgres notice"),
   // Never in production, and only when something would read it: `params` holds the bound values of
   // every query, which for an upload is the whole measurement batch.

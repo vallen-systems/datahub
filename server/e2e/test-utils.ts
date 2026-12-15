@@ -38,7 +38,7 @@ export function createClient(app: App, secret: string): Client {
 export const test = storageTest
   // The server's own pools, so journeys run its connection split.
   .extend("pools", { scope: "worker" }, async ({ postgresUrl }, { onCleanup }) => {
-    const pools = createPools(postgresUrl, { queue_timeout: 5 });
+    const pools = createPools(postgresUrl);
     onCleanup(async () => {
       await pools.end();
     });
