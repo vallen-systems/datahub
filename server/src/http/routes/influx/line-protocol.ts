@@ -56,45 +56,48 @@ type Fail = (message: string) => never;
 
 const q = (s: string) => JSON.stringify(s);
 
-export function parseLineProtocol(
-  s: string,
-  options: { precision: Precision; defaultTime: number },
-): { rows: LpRow[]; errors: LpError[]; complete: boolean } {
-  const unitNs = UNIT_NS[options.precision];
-  // Truncated to the precision, as if sent as a timestamp.
-  const unitUs = Math.max(1, Number(unitNs) / 1000);
-  const defaultTime = options.defaultTime - (options.defaultTime % unitUs);
-
-  const rows: LpRow[] = [];
-  const errors: LpError[] = [];
-  let line = 1;
-  let i = 0;
-  while (i < s.length && errors.length < MAX_ERRORS) {
-    const start = i;
-    while (s[i] === " ") i++;
-    // A comment runs to the end of its line.
-    if (s[i] !== "#" && !isEol(s, i)) {
-      try {
-        const { row, end } = parseLine(s, i, line, unitNs, defaultTime);
-        rows.push(row);
-        i = end;
-      } catch (e) {
-        if (!(e instanceof LineError)) throw e;
-        errors.push({ line, message: e.message });
-        i = e.pos;
-      }
-    }
-    const lf = s.indexOf("\n", i);
-    i = lf < 0 ? s.length : lf + 1;
-    line += s.slice(start, i).split("\n").length - 1;
-  }
-  return { rows, errors, complete: errors.length < MAX_ERRORS || i >= s.length };
-}
-
 /** LF, CR LF, CR at end of input, or end of input. */
 function isEol(s: string, i: number): boolean {
   if (i >= s.length || s[i] === "\n") return true;
   return s[i] === "\r" && (i + 1 >= s.length || s[i + 1] === "\n");
+}
+
+function bareValue(raw: string, key: string, fail: Fail): LpValue {
+  const bool = BOOLS.get(raw);
+  if (bool !== undefined) return { kind: "bool", value: bool };
+  const suffix = raw.slice(-1);
+  if (suffix === "i" || suffix === "u") {
+    const int = INTEGERS[suffix];
+    const digits = raw.slice(0, -1);
+    if (!int.digits.test(digits)) fail(`invalid ${int.name} value ${q(raw)} for field ${q(key)}`);
+    const v = BigInt(digits);
+    if (v < int.min || v > int.max) fail(`value ${q(raw)} for field ${q(key)} out of range`);
+    return { kind: int.kind, value: Number(v) };
+  }
+  if (FLOAT.test(raw)) {
+    const v = Number(raw);
+    if (!Number.isFinite(v)) fail(`value ${q(raw)} for field ${q(key)} out of range`);
+    return { kind: "float", value: v };
+  }
+  if (/^-?[\d.]/.test(raw)) fail(`invalid float value ${q(raw)} for field ${q(key)}`);
+  return fail(`value for field ${q(key)} has unrecognized type`);
+}
+
+function stringValue(quoted: string | undefined, key: string, fail: Fail): LpValue {
+  if (quoted === undefined) fail(`expected closing quote for string field ${q(key)}`);
+  return { kind: "string", value: quoted.slice(1, -1).replace(/\\(["\\])/g, "$1") };
+}
+
+function floorDiv(a: bigint, b: bigint): bigint {
+  const d = a / b;
+  return a % b < 0n ? d - 1n : d;
+}
+
+/** Timestamp text → epoch µs, sub-µs digits floored. Refuses what a number can't hold exactly. */
+function toMicroseconds(ts: string, unitNs: bigint, fail: Fail): number {
+  const us = floorDiv(BigInt(ts) * unitNs, 1000n);
+  if (us > MAX_US || us < -MAX_US) fail(`timestamp ${ts} out of range`);
+  return Number(us);
 }
 
 /** The point at `i` and the index of the EOL after it. */
@@ -168,40 +171,37 @@ function parseLine(
   return { row: { line, measurement, tags, fields, time }, end: i };
 }
 
-function stringValue(quoted: string | undefined, key: string, fail: Fail): LpValue {
-  if (quoted === undefined) fail(`expected closing quote for string field ${q(key)}`);
-  return { kind: "string", value: quoted.slice(1, -1).replace(/\\(["\\])/g, "$1") };
-}
+export function parseLineProtocol(
+  s: string,
+  options: { precision: Precision; defaultTime: number },
+): { rows: LpRow[]; errors: LpError[]; complete: boolean } {
+  const unitNs = UNIT_NS[options.precision];
+  // Truncated to the precision, as if sent as a timestamp.
+  const unitUs = Math.max(1, Number(unitNs) / 1000);
+  const defaultTime = options.defaultTime - (options.defaultTime % unitUs);
 
-function bareValue(raw: string, key: string, fail: Fail): LpValue {
-  const bool = BOOLS.get(raw);
-  if (bool !== undefined) return { kind: "bool", value: bool };
-  const suffix = raw.slice(-1);
-  if (suffix === "i" || suffix === "u") {
-    const int = INTEGERS[suffix];
-    const digits = raw.slice(0, -1);
-    if (!int.digits.test(digits)) fail(`invalid ${int.name} value ${q(raw)} for field ${q(key)}`);
-    const v = BigInt(digits);
-    if (v < int.min || v > int.max) fail(`value ${q(raw)} for field ${q(key)} out of range`);
-    return { kind: int.kind, value: Number(v) };
+  const rows: LpRow[] = [];
+  const errors: LpError[] = [];
+  let line = 1;
+  let i = 0;
+  while (i < s.length && errors.length < MAX_ERRORS) {
+    const start = i;
+    while (s[i] === " ") i++;
+    // A comment runs to the end of its line.
+    if (s[i] !== "#" && !isEol(s, i)) {
+      try {
+        const { row, end } = parseLine(s, i, line, unitNs, defaultTime);
+        rows.push(row);
+        i = end;
+      } catch (e) {
+        if (!(e instanceof LineError)) throw e;
+        errors.push({ line, message: e.message });
+        i = e.pos;
+      }
+    }
+    const lf = s.indexOf("\n", i);
+    i = lf < 0 ? s.length : lf + 1;
+    line += s.slice(start, i).split("\n").length - 1;
   }
-  if (FLOAT.test(raw)) {
-    const v = Number(raw);
-    if (!Number.isFinite(v)) fail(`value ${q(raw)} for field ${q(key)} out of range`);
-    return { kind: "float", value: v };
-  }
-  if (/^-?[\d.]/.test(raw)) fail(`invalid float value ${q(raw)} for field ${q(key)}`);
-  return fail(`value for field ${q(key)} has unrecognized type`);
-}
-
-/** Timestamp text → epoch µs, sub-µs digits floored. Refuses what a number can't hold exactly. */
-function toMicroseconds(ts: string, unitNs: bigint, fail: Fail): number {
-  const us = floorDiv(BigInt(ts) * unitNs, 1000n);
-  if (us > MAX_US || us < -MAX_US) fail(`timestamp ${ts} out of range`);
-  return Number(us);
-}
-
-function floorDiv(a: bigint, b: bigint): bigint {
-  const d = a / b;
-  return a % b < 0n ? d - 1n : d;
+  return { rows, errors, complete: errors.length < MAX_ERRORS || i >= s.length };
 }

@@ -14,6 +14,14 @@ type Props = {
   onChange: (filters: TagFilter | undefined) => void;
 };
 
+const getStyles = (theme: GrafanaTheme2) => ({
+  grid: css({
+    display: 'grid',
+    gridTemplateColumns: 'max-content max-content',
+    rowGap: theme.spacing(1),
+  }),
+});
+
 /** One picker per tag column, ANDed; its values are ORed, and none picked means every value. */
 export function Filters({ columns, filters, tagValues, loading, onChange }: Props) {
   const styles = useStyles2(getStyles);
@@ -56,11 +64,3 @@ export function Filters({ columns, filters, tagValues, loading, onChange }: Prop
     </div>
   );
 }
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  grid: css({
-    display: 'grid',
-    gridTemplateColumns: 'max-content max-content',
-    rowGap: theme.spacing(1),
-  }),
-});

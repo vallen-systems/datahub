@@ -63,6 +63,40 @@ export function answersEmpty(resolved: ResolvedQuery): boolean {
   return resolved.dimensions.some((dim) => dim.kind === "field" && dim.grid === null);
 }
 
+type Extent = { min: number; max: number };
+
+/**
+ * Each column's extent over the range and the sets; absent where no row is in it. One statement
+ * per column, not one `GROUP BY column_id`: on compressed chunks a lone `min`/`max` reads the
+ * batch metadata (measured 0.15 ms against 25 ms for the grouped form).
+ */
+async function dataExtents(
+  sql: Sql,
+  columns: ColumnId[],
+  range: TimeRange,
+  tagSetIds: TagSetId[] | null,
+  signal?: AbortSignal,
+): Promise<Map<ColumnId, Extent>> {
+  const extents = new Map<ColumnId, Extent>();
+  // One after the other: two statements in flight would race one cancel on the transaction.
+  for (const column of columns) {
+    const row = single(
+      await abortable(
+        sql<({ min: number; max: number } | { min: null; max: null })[]>`
+          SELECT min(value) AS min, max(value) AS max
+          FROM data
+          WHERE column_id = ${column}
+            ${tagSetIds === null ? sql`` : sql`AND tag_set_id = ANY(${tagSetIds}::int8[])`}
+            AND time >= ${range.from} AND time < ${range.to}
+        `,
+        signal,
+      ),
+    );
+    if (row.min !== null) extents.set(column, { min: row.min, max: row.max });
+  }
+  return extents;
+}
+
 /** The catalog read, the tag-set match, the extent scans, the grids and every refusal. */
 export async function resolveQuery(
   sql: Sql,
@@ -180,38 +214,4 @@ export async function resolveQuery(
   }
 
   return { range: query.range, tagSets, everyTagSet, dimensions, aggregations };
-}
-
-type Extent = { min: number; max: number };
-
-/**
- * Each column's extent over the range and the sets; absent where no row is in it. One statement
- * per column, not one `GROUP BY column_id`: on compressed chunks a lone `min`/`max` reads the
- * batch metadata (measured 0.15 ms against 25 ms for the grouped form).
- */
-async function dataExtents(
-  sql: Sql,
-  columns: ColumnId[],
-  range: TimeRange,
-  tagSetIds: TagSetId[] | null,
-  signal?: AbortSignal,
-): Promise<Map<ColumnId, Extent>> {
-  const extents = new Map<ColumnId, Extent>();
-  // One after the other: two statements in flight would race one cancel on the transaction.
-  for (const column of columns) {
-    const row = single(
-      await abortable(
-        sql<({ min: number; max: number } | { min: null; max: null })[]>`
-          SELECT min(value) AS min, max(value) AS max
-          FROM data
-          WHERE column_id = ${column}
-            ${tagSetIds === null ? sql`` : sql`AND tag_set_id = ANY(${tagSetIds}::int8[])`}
-            AND time >= ${range.from} AND time < ${range.to}
-        `,
-        signal,
-      ),
-    );
-    if (row.min !== null) extents.set(column, { min: row.min, max: row.max });
-  }
-  return extents;
 }

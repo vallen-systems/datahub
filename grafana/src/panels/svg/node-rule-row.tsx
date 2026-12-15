@@ -11,6 +11,79 @@ type Props = {
   onChange: (rule: NodeRule) => void;
 };
 
+function isTransparent(color: string): boolean {
+  const normalized = color.replace(/\s+/g, '').toLowerCase();
+  return (
+    normalized === 'transparent' ||
+    /^rgba?\(0,0,0,0(?:\.0+)?\)$/.test(normalized) ||
+    /^#[0-9a-f]{6}00$/.test(normalized) || // #rrggbbaa with zero alpha
+    /^#[0-9a-f]{3}0$/.test(normalized) // #rgba with zero alpha
+  );
+}
+
+type ColorSwatchProps = {
+  color: string | undefined;
+  onChange: (color: string | undefined) => void;
+};
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  colorPickerPrefix: css({
+    padding: theme.spacing(0, 1),
+  }),
+});
+
+function ColorSwatch({ color, onChange }: ColorSwatchProps) {
+  const styles = useStyles2(getStyles);
+  return (
+    <div className={styles.colorPickerPrefix}>
+      <ColorPicker color={color ?? 'transparent'} onChange={(c) => onChange(isTransparent(c) ? undefined : c)} />
+    </div>
+  );
+}
+
+type ThresholdProps = {
+  rule: ThresholdRule;
+  onChange: (rule: ThresholdRule) => void;
+  onRemove: () => void;
+};
+
+function ThresholdRuleRow({ rule, onChange, onRemove }: ThresholdProps) {
+  return (
+    <Input
+      type="number"
+      value={rule.value}
+      onChange={(e) => {
+        const raw = e.currentTarget.value;
+        if (raw === '') {
+          return;
+        }
+        const n = Number(raw);
+        if (Number.isFinite(n)) {
+          onChange({ ...rule, value: n });
+        }
+      }}
+      prefix={<ColorSwatch color={rule.fillColor} onChange={(c) => onChange({ ...rule, fillColor: c })} />}
+      suffix={<IconButton name="trash-alt" tooltip="Remove threshold" onClick={onRemove} />}
+    />
+  );
+}
+
+type BaseProps = {
+  rule: BaseRule;
+  onChange: (rule: BaseRule) => void;
+};
+
+function BaseRuleRow({ rule, onChange }: BaseProps) {
+  return (
+    <Input
+      type="text"
+      value="Base"
+      disabled
+      prefix={<ColorSwatch color={rule.fillColor} onChange={(c) => onChange({ ...rule, fillColor: c })} />}
+    />
+  );
+}
+
 export function NodeRuleBody({ rule, data, onChange }: Props) {
   const updateThresholds = (next: ThresholdRule[]) => {
     onChange({ ...rule, thresholds: next });
@@ -88,76 +161,3 @@ export function NodeRuleBody({ rule, data, onChange }: Props) {
     </Stack>
   );
 }
-
-type ThresholdProps = {
-  rule: ThresholdRule;
-  onChange: (rule: ThresholdRule) => void;
-  onRemove: () => void;
-};
-
-function ThresholdRuleRow({ rule, onChange, onRemove }: ThresholdProps) {
-  return (
-    <Input
-      type="number"
-      value={rule.value}
-      onChange={(e) => {
-        const raw = e.currentTarget.value;
-        if (raw === '') {
-          return;
-        }
-        const n = Number(raw);
-        if (Number.isFinite(n)) {
-          onChange({ ...rule, value: n });
-        }
-      }}
-      prefix={<ColorSwatch color={rule.fillColor} onChange={(c) => onChange({ ...rule, fillColor: c })} />}
-      suffix={<IconButton name="trash-alt" tooltip="Remove threshold" onClick={onRemove} />}
-    />
-  );
-}
-
-type BaseProps = {
-  rule: BaseRule;
-  onChange: (rule: BaseRule) => void;
-};
-
-function BaseRuleRow({ rule, onChange }: BaseProps) {
-  return (
-    <Input
-      type="text"
-      value="Base"
-      disabled
-      prefix={<ColorSwatch color={rule.fillColor} onChange={(c) => onChange({ ...rule, fillColor: c })} />}
-    />
-  );
-}
-
-type ColorSwatchProps = {
-  color: string | undefined;
-  onChange: (color: string | undefined) => void;
-};
-
-function ColorSwatch({ color, onChange }: ColorSwatchProps) {
-  const styles = useStyles2(getStyles);
-  return (
-    <div className={styles.colorPickerPrefix}>
-      <ColorPicker color={color ?? 'transparent'} onChange={(c) => onChange(isTransparent(c) ? undefined : c)} />
-    </div>
-  );
-}
-
-function isTransparent(color: string): boolean {
-  const normalized = color.replace(/\s+/g, '').toLowerCase();
-  return (
-    normalized === 'transparent' ||
-    /^rgba?\(0,0,0,0(?:\.0+)?\)$/.test(normalized) ||
-    /^#[0-9a-f]{6}00$/.test(normalized) || // #rrggbbaa with zero alpha
-    /^#[0-9a-f]{3}0$/.test(normalized) // #rgba with zero alpha
-  );
-}
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  colorPickerPrefix: css({
-    padding: theme.spacing(0, 1),
-  }),
-});

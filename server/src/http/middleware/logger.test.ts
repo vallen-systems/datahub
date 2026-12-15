@@ -22,6 +22,24 @@ const logger = pino(
   { write: (line) => void lines.push(JSON.parse(line)) },
 );
 
+// Each sends a chunk, then ends this way a little later, once its headers are out.
+const ENDINGS: Record<string, (ctrl: ReadableStreamDefaultController<Uint8Array>) => void> = {
+  drain: (ctrl) => ctrl.close(),
+  idle: (ctrl) => ctrl.error(new ClientIdleError("Client idle")),
+  hang: () => {},
+};
+
+function bodyEnding(end: string) {
+  return new ReadableStream<Uint8Array>({
+    start(ctrl) {
+      ctrl.enqueue(new TextEncoder().encode("a"));
+      setTimeout(() => ENDINGS[end]!(ctrl), 50);
+    },
+  });
+}
+
+let entered = Promise.withResolvers<void>();
+
 const app = createBaseApp(logger)
   .get("/health", (c) => c.json({ status: "ok" }))
   .get("/ok", (c) => c.json({ ok: true }))
@@ -59,24 +77,6 @@ const app = createBaseApp(logger)
     await new Promise((resolve) => c.req.raw.signal.addEventListener("abort", resolve));
     return c.text("late");
   });
-
-// Each sends a chunk, then ends this way a little later, once its headers are out.
-const ENDINGS: Record<string, (ctrl: ReadableStreamDefaultController<Uint8Array>) => void> = {
-  drain: (ctrl) => ctrl.close(),
-  idle: (ctrl) => ctrl.error(new ClientIdleError("Client idle")),
-  hang: () => {},
-};
-
-function bodyEnding(end: string) {
-  return new ReadableStream<Uint8Array>({
-    start(ctrl) {
-      ctrl.enqueue(new TextEncoder().encode("a"));
-      setTimeout(() => ENDINGS[end]!(ctrl), 50);
-    },
-  });
-}
-
-let entered = Promise.withResolvers<void>();
 
 beforeEach(() => {
   lines.length = 0;

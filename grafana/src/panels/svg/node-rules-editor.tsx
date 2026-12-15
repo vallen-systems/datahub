@@ -8,6 +8,101 @@ import { NodeRuleBody } from './node-rule-row';
 
 type Props = StandardEditorProps<NodeRule[], unknown, SvgPanelOptions>;
 
+type ThresholdDotsProps = {
+  base: BaseRule;
+  thresholds: ThresholdRule[];
+};
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  empty: css({
+    color: theme.colors.text.secondary,
+    fontStyle: 'italic',
+    fontSize: theme.typography.sm.fontSize,
+  }),
+  header: css({
+    display: 'flex',
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    minWidth: 0,
+    gap: theme.spacing(1),
+  }),
+  title: css({
+    fontSize: theme.typography.sm.fontSize,
+    fontWeight: theme.typography.fontWeightRegular,
+    color: theme.colors.text.primary,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    flex: 1,
+    minWidth: 0,
+  }),
+  summary: css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    flexShrink: 0,
+  }),
+  metric: css({
+    fontSize: theme.typography.sm.fontSize,
+    color: theme.colors.text.secondary,
+    fontFamily: theme.typography.fontFamilyMonospace,
+  }),
+  dots: css({
+    display: 'inline-flex',
+    gap: 2,
+  }),
+  dot: css({
+    width: 8,
+    height: 8,
+    borderRadius: '50%',
+    border: `1px solid ${theme.colors.border.weak}`,
+  }),
+  linkIcon: css({
+    color: theme.colors.text.secondary,
+  }),
+});
+
+function ThresholdDots({ base, thresholds }: ThresholdDotsProps) {
+  const styles = useStyles2(getStyles);
+  const sorted = [...thresholds].sort((a, b) => a.value - b.value);
+  const ordered = [base, ...sorted].filter((r) => r.fillColor !== undefined);
+  if (ordered.length === 0) {
+    return null;
+  }
+  return (
+    <span className={styles.dots}>
+      {ordered.slice(0, 5).map((t, i) => (
+        // eslint-disable-next-line react/no-array-index-key -- static, never reordered
+        <span key={i} className={styles.dot} style={{ background: t.fillColor }} />
+      ))}
+    </span>
+  );
+}
+
+type HeaderSummaryProps = {
+  rule: NodeRule;
+  svgName: string | undefined;
+};
+
+function HeaderSummary({ rule, svgName }: HeaderSummaryProps) {
+  const styles = useStyles2(getStyles);
+  return (
+    <div className={styles.header}>
+      <span className={styles.title}>
+        {svgName && `${svgName} `}
+        <span className={styles.metric}>#{rule.nodeId}</span>
+      </span>
+      <span className={styles.summary}>
+        {rule.fieldName && <span className={styles.metric}>{rule.fieldName}</span>}
+        <ThresholdDots base={rule.base} thresholds={rule.thresholds} />
+        {rule.link && <Icon name="link" size="sm" className={styles.linkIcon} />}
+      </span>
+    </div>
+  );
+}
+
 export function NodeRulesEditor({ value, onChange, context }: Props) {
   const styles = useStyles2(getStyles);
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
@@ -76,98 +171,3 @@ export function NodeRulesEditor({ value, onChange, context }: Props) {
     </Stack>
   );
 }
-
-type HeaderSummaryProps = {
-  rule: NodeRule;
-  svgName: string | undefined;
-};
-
-function HeaderSummary({ rule, svgName }: HeaderSummaryProps) {
-  const styles = useStyles2(getStyles);
-  return (
-    <div className={styles.header}>
-      <span className={styles.title}>
-        {svgName && `${svgName} `}
-        <span className={styles.metric}>#{rule.nodeId}</span>
-      </span>
-      <span className={styles.summary}>
-        {rule.fieldName && <span className={styles.metric}>{rule.fieldName}</span>}
-        <ThresholdDots base={rule.base} thresholds={rule.thresholds} />
-        {rule.link && <Icon name="link" size="sm" className={styles.linkIcon} />}
-      </span>
-    </div>
-  );
-}
-
-type ThresholdDotsProps = {
-  base: BaseRule;
-  thresholds: ThresholdRule[];
-};
-
-function ThresholdDots({ base, thresholds }: ThresholdDotsProps) {
-  const styles = useStyles2(getStyles);
-  const sorted = [...thresholds].sort((a, b) => a.value - b.value);
-  const ordered = [base, ...sorted].filter((r) => r.fillColor !== undefined);
-  if (ordered.length === 0) {
-    return null;
-  }
-  return (
-    <span className={styles.dots}>
-      {ordered.slice(0, 5).map((t, i) => (
-        // eslint-disable-next-line react/no-array-index-key -- static, never reordered
-        <span key={i} className={styles.dot} style={{ background: t.fillColor }} />
-      ))}
-    </span>
-  );
-}
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  empty: css({
-    color: theme.colors.text.secondary,
-    fontStyle: 'italic',
-    fontSize: theme.typography.sm.fontSize,
-  }),
-  header: css({
-    display: 'flex',
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    minWidth: 0,
-    gap: theme.spacing(1),
-  }),
-  title: css({
-    fontSize: theme.typography.sm.fontSize,
-    fontWeight: theme.typography.fontWeightRegular,
-    color: theme.colors.text.primary,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    flex: 1,
-    minWidth: 0,
-  }),
-  summary: css({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-    flexShrink: 0,
-  }),
-  metric: css({
-    fontSize: theme.typography.sm.fontSize,
-    color: theme.colors.text.secondary,
-    fontFamily: theme.typography.fontFamilyMonospace,
-  }),
-  dots: css({
-    display: 'inline-flex',
-    gap: 2,
-  }),
-  dot: css({
-    width: 8,
-    height: 8,
-    borderRadius: '50%',
-    border: `1px solid ${theme.colors.border.weak}`,
-  }),
-  linkIcon: css({
-    color: theme.colors.text.secondary,
-  }),
-});

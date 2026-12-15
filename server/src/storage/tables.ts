@@ -163,18 +163,6 @@ export async function listTables(sql: Sql, database: DatabaseName): Promise<Tabl
   return rows.map(toTable);
 }
 
-/** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
-export async function requireTable(
-  sql: Sql,
-  database: DatabaseName,
-  table: TableName,
-): Promise<ResolvedTable> {
-  const resolved = (await resolveTables(sql, database, [table])).get(table);
-  if (resolved) return resolved;
-  await requireDatabase(sql, database);
-  throw new UnknownTableError(table);
-}
-
 /** Those of `tables` that exist, by name. */
 export async function resolveTables(
   sql: Sql,
@@ -192,4 +180,16 @@ export async function resolveTables(
       },
     ]),
   );
+}
+
+/** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
+export async function requireTable(
+  sql: Sql,
+  database: DatabaseName,
+  table: TableName,
+): Promise<ResolvedTable> {
+  const resolved = (await resolveTables(sql, database, [table])).get(table);
+  if (resolved) return resolved;
+  await requireDatabase(sql, database);
+  throw new UnknownTableError(table);
 }

@@ -32,6 +32,12 @@ export type WriteFn = Storage["write"];
  * Fields are read per call, so tests may reassign them; a set `error` rejects instead.
  */
 export function fakeWrite(schemas: Schema[]) {
+  const fake = {
+    schemas,
+    error: undefined as Error | undefined,
+    addedRows: new Map<TableName, number>(),
+    calls: [] as { database: DatabaseName; plan: WritePlan }[],
+  };
   const write: WriteFn = async (database, prepare) => {
     if (fake.error !== undefined) throw fake.error;
     const pure: typeof prepare = (schema) => {
@@ -53,11 +59,7 @@ export function fakeWrite(schemas: Schema[]) {
       addedRows: fake.addedRows,
     };
   };
-  const fake = {
-    schemas,
-    error: undefined as Error | undefined,
-    addedRows: new Map<TableName, number>(),
-    calls: [] as { database: DatabaseName; plan: WritePlan }[],
+  return Object.assign(fake, {
     write,
     /** The first call's batches, fields as a plain object. */
     batches: () =>
@@ -65,6 +67,5 @@ export function fakeWrite(schemas: Schema[]) {
         ...b,
         fields: Object.fromEntries(b.fields),
       })),
-  };
-  return fake;
+  });
 }

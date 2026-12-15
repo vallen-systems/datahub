@@ -131,56 +131,6 @@ export async function planWrite<P extends WritePlan>(
   return plan;
 }
 
-/** Run `prepare` on the whole schema and store its plan, in one transaction. See `planWrite`. */
-export async function write<P extends WritePlan>(
-  sql: SqlClient,
-  database: DatabaseName,
-  prepare: (schema: Schema) => P,
-): Promise<WriteResult<P>> {
-  return sql.begin(async (tx) => {
-    // Pipelined: the reads queue behind the lock.
-    const read = async (mode: LockMode) =>
-      (await Promise.all([lockDatabase(tx, database, mode), readSchema(tx, database)]))[1];
-
-    // A stale first read is safe: the schema only grows, as deletes wait on the write lock.
-    // Nothing is inserted before the schema lock, so waiting on it can't deadlock.
-    const plan = await planWrite(await read("write"), () => read("schema"), prepare);
-
-    await insertSchema(tx, database, plan);
-    const batches = plan.addRows ?? [];
-    const tables = await resolveTables(
-      tx,
-      database,
-      batches.map((b) => b.table),
-    );
-    return { plan, addedRows: await insertRows(tx, batches, tables) };
-  });
-}
-
-/** One round trip. */
-async function insertSchema(
-  tx: TransactionSql,
-  database: DatabaseName,
-  plan: WritePlan,
-): Promise<void> {
-  const attributes = plan.addAttributes ?? [];
-  const added = plan.addTables ?? [];
-  const columns = [
-    ...added.flatMap((t) => t.columns.map((column) => ({ table: t.name, column }))),
-    ...[...(plan.addTableColumns ?? [])].flatMap(([table, cs]) =>
-      cs.map((column) => ({ table, column })),
-    ),
-  ];
-
-  // By name, so the columns can join tables inserted earlier in the same pipeline.
-  const [, , inserted] = await Promise.all([
-    attributes.length > 0 ? insertAttributes(tx, database, attributes) : undefined,
-    added.length > 0 ? insertTables(tx, database, added) : undefined,
-    columns.length > 0 ? insertColumns(tx, database, columns) : 0,
-  ]);
-  assert(inserted === columns.length, `Inserted ${inserted} of ${columns.length} columns`);
-}
-
 /** One data INSERT for every batch, its tag sets minted first; new rows per batch table. */
 async function insertRows(
   tx: TransactionSql,
@@ -273,21 +223,6 @@ async function insertAttributes(
   `;
 }
 
-/** The table rows alone, no columns. Callers hold the schema lock. */
-async function insertTables(
-  tx: TransactionSql,
-  database: DatabaseName,
-  tables: Table[],
-): Promise<void> {
-  await tx`
-    INSERT INTO tables (database_id, name, title, description, properties)
-    SELECT ${databaseId(tx, database)}, u.name, u.title, u.description, u.properties
-    FROM jsonb_to_recordset(${tx.json(tables)}) AS u(
-      name text, title text, description text, properties text[]
-    )
-  `;
-}
-
 /**
  * Append each column to its table, by name, in input order; the count inserted. Callers hold the
  * schema lock and check the count: an unknown table or attribute drops its row.
@@ -317,4 +252,69 @@ export async function insertColumns(
     ORDER BY u.ord
   `;
   return count;
+}
+
+/** The table rows alone, no columns. Callers hold the schema lock. */
+async function insertTables(
+  tx: TransactionSql,
+  database: DatabaseName,
+  tables: Table[],
+): Promise<void> {
+  await tx`
+    INSERT INTO tables (database_id, name, title, description, properties)
+    SELECT ${databaseId(tx, database)}, u.name, u.title, u.description, u.properties
+    FROM jsonb_to_recordset(${tx.json(tables)}) AS u(
+      name text, title text, description text, properties text[]
+    )
+  `;
+}
+
+/** One round trip. */
+async function insertSchema(
+  tx: TransactionSql,
+  database: DatabaseName,
+  plan: WritePlan,
+): Promise<void> {
+  const attributes = plan.addAttributes ?? [];
+  const added = plan.addTables ?? [];
+  const columns = [
+    ...added.flatMap((t) => t.columns.map((column) => ({ table: t.name, column }))),
+    ...[...(plan.addTableColumns ?? [])].flatMap(([table, cs]) =>
+      cs.map((column) => ({ table, column })),
+    ),
+  ];
+
+  // By name, so the columns can join tables inserted earlier in the same pipeline.
+  const [, , inserted] = await Promise.all([
+    attributes.length > 0 ? insertAttributes(tx, database, attributes) : undefined,
+    added.length > 0 ? insertTables(tx, database, added) : undefined,
+    columns.length > 0 ? insertColumns(tx, database, columns) : 0,
+  ]);
+  assert(inserted === columns.length, `Inserted ${inserted} of ${columns.length} columns`);
+}
+
+/** Run `prepare` on the whole schema and store its plan, in one transaction. See `planWrite`. */
+export async function write<P extends WritePlan>(
+  sql: SqlClient,
+  database: DatabaseName,
+  prepare: (schema: Schema) => P,
+): Promise<WriteResult<P>> {
+  return sql.begin(async (tx) => {
+    // Pipelined: the reads queue behind the lock.
+    const read = async (mode: LockMode) =>
+      (await Promise.all([lockDatabase(tx, database, mode), readSchema(tx, database)]))[1];
+
+    // A stale first read is safe: the schema only grows, as deletes wait on the write lock.
+    // Nothing is inserted before the schema lock, so waiting on it can't deadlock.
+    const plan = await planWrite(await read("write"), () => read("schema"), prepare);
+
+    await insertSchema(tx, database, plan);
+    const batches = plan.addRows ?? [];
+    const tables = await resolveTables(
+      tx,
+      database,
+      batches.map((b) => b.table),
+    );
+    return { plan, addedRows: await insertRows(tx, batches, tables) };
+  });
 }

@@ -10,6 +10,15 @@ export type Encoder = {
 /** Characters per enqueued chunk. */
 const CHUNK_CHARS = 64 * 1024;
 
+function toObject(columns: Column[], time: string, values: (string | number | null)[]) {
+  const row: Record<string, string | number | boolean | null> = { time };
+  columns.forEach((column, i) => {
+    const value = values[i]!;
+    row[column.name] = column.type === "bool" && value !== null ? value !== 0 : value;
+  });
+  return row;
+}
+
 /** A JSON array, row by row. */
 export const json: Encoder = {
   contentType: "application/json",
@@ -28,6 +37,20 @@ export const json: Encoder = {
     yield `${chunk}]`;
   },
 };
+
+/** RFC 4180: quote a value holding a comma, a quote or a line break. */
+const quote = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
+
+/** `null` is the empty cell. Floats keep a decimal point so a sampling parser never types them int. */
+function toCell(column: Column, value: string | number | null): string {
+  if (value === null) return "";
+  if (typeof value === "string") return quote(value);
+  if (column.type === "bool") return String(value !== 0);
+  if (column.type === "float32" || column.type === "float64") {
+    return Number.isInteger(value) ? value.toFixed(1) : String(value);
+  }
+  return String(value);
+}
 
 /**
  * Header first, also for no rows. Chunks end on whole lines. LF, no BOM. Time has fixed width:
@@ -49,26 +72,3 @@ export const csv: Encoder = {
     if (chunk) yield chunk;
   },
 };
-
-function toObject(columns: Column[], time: string, values: (string | number | null)[]) {
-  const row: Record<string, string | number | boolean | null> = { time };
-  columns.forEach((column, i) => {
-    const value = values[i]!;
-    row[column.name] = column.type === "bool" && value !== null ? value !== 0 : value;
-  });
-  return row;
-}
-
-/** RFC 4180: quote a value holding a comma, a quote or a line break. */
-const quote = (s: string) => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-
-/** `null` is the empty cell. Floats keep a decimal point so a sampling parser never types them int. */
-function toCell(column: Column, value: string | number | null): string {
-  if (value === null) return "";
-  if (typeof value === "string") return quote(value);
-  if (column.type === "bool") return String(value !== 0);
-  if (column.type === "float32" || column.type === "float64") {
-    return Number.isInteger(value) ? value.toFixed(1) : String(value);
-  }
-  return String(value);
-}
