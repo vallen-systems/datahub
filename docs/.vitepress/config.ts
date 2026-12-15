@@ -7,6 +7,8 @@ import type { Plugin } from "vite";
 import { repoLinks } from "./repo-links";
 import { REPO, rewriteHref, spec, TAGS } from "./spec";
 
+const SITE_URL = "https://datahub.vallen.de";
+
 // vitepress-openapi ignores x-displayName and labels groups by tag name; "Default" holds untagged ops.
 const TAG_NAMES = new Map([
   ["Default", "Health"],
@@ -39,7 +41,7 @@ const LLMS_TEXT_TEMPLATE = `# {title}
 
 ## API
 
-- [OpenAPI spec](/openapi.json): all endpoints and schemas, with authentication, errors and limits
+- [OpenAPI spec](${SITE_URL}/openapi.json): all endpoints and schemas, with authentication, errors and limits
 
 ## Table of Contents
 
@@ -55,6 +57,7 @@ export default defineConfig({
   ],
   cleanUrls: true,
   lastUpdated: true,
+  sitemap: { hostname: SITE_URL },
   // Install links Grafana and the server at http://localhost.
   ignoreDeadLinks: "localhostLinks",
   // Install links compose.yaml and env.example for download; openapi.json serves API clients and agents.
@@ -94,6 +97,7 @@ export default defineConfig({
     plugins: [
       specModule,
       llmstxt({
+        domain: SITE_URL,
         // Agents get the spec itself; the API pages only render it.
         ignoreFiles: ["api/**", "legal-notice.md", "privacy-policy.md"],
         customLLMsTxtTemplate: LLMS_TEXT_TEMPLATE,

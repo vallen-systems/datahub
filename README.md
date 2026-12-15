@@ -26,9 +26,12 @@
 
 ## Documentation
 
-To install DataHub, write your first data and see it in Grafana, follow [Getting started](docs/getting-started.md). Guides for writing, querying and self-hosting are in [docs/](docs/).
+Full docs at **[datahub.vallen.de](https://datahub.vallen.de)**:
 
-A running server serves its API reference at `/docs` and `/openapi.json`.
+- [Getting started](https://datahub.vallen.de/getting-started): install, write your first data, see it in Grafana
+- [Guides](https://datahub.vallen.de/guides/write/): writing, querying in Grafana, alerts, export, MCP
+- [Self-hosting](https://datahub.vallen.de/self-hosting/install): install, configuration, security, backup, upgrades
+- [API reference](https://datahub.vallen.de/api/): also served by a running server at `/docs` and `/openapi.json`
 
 ## Development
 
@@ -61,6 +64,9 @@ pnpm --dir ./grafana run e2e:down   # remove the stack, its volumes and built im
 
 # Full stack with server and plugin built from source
 docker compose -f compose.yaml -f compose.build.yaml up -d --build
+
+# Run docs site dev server
+pnpm --dir ./docs run dev
 ```
 
 ### Bumping Grafana
