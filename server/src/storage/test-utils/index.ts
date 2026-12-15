@@ -70,7 +70,7 @@ export const test = base
     return url.href;
   })
   .extend("pool", { scope: "worker" }, async ({ postgresUrl }, { onCleanup }) => {
-    const pool = createSqlClient(postgresUrl, {});
+    const pool = createSqlClient(postgresUrl);
     onCleanup(async () => {
       await pool.end();
     });

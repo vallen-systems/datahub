@@ -32,7 +32,7 @@ function parseInt8(raw: string): number {
 }
 
 /** One type configuration for the server and the tests. */
-export function createSqlClient(url: string, options: SqlClientOptions): SqlClient {
+export function createSqlClient(url: string, options: SqlClientOptions = {}): SqlClient {
   return postgres(url, {
     ...options,
     connection: {
