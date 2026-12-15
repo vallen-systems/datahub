@@ -99,7 +99,7 @@ describe("POST /query", () => {
         dimensions: [{ kind: "time", buckets: { width: 60_000_000 } }],
         aggregations: [{ column: "temp", fn: "avg" }],
       },
-      expect.any(AbortSignal),
+      { timeout: 25_000, signal: expect.any(AbortSignal) },
     );
     // The frame the result builds, field by field, is frames.test.ts'.
     const frame = ((await res.json()) as JsonFrame[])[0]!;

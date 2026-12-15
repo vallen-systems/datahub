@@ -61,7 +61,7 @@ test("a busy shared pool queues plain queries instead of pipelining them", async
 });
 
 test("an ended pool surfaces as UnavailableError", async () => {
-  const sql = createSqlClient("postgres://user:pass@localhost:1/db", {});
+  const sql = createSqlClient("postgres://user:pass@localhost:1/db");
   await sql.end();
   await expect(new Storage({ shared: sql, leased: sql }).listDatabases()).rejects.toMatchObject({
     name: "UnavailableError",

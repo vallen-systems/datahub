@@ -23,7 +23,7 @@ execFileSync("docker", ["build", "--quiet", "--tag", IMAGE, import.meta.dirname]
 
 const postgres = await startPostgres();
 migrate(postgres.url);
-const pools = createPools(postgres.url, {});
+const pools = createPools(postgres.url);
 const storage = new Storage(pools);
 const secret = randomBytes(32).toString("hex");
 await storage.upsertToken(createProvisionedToken(secret));

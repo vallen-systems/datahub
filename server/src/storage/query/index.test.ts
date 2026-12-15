@@ -8,13 +8,15 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { columnFrom, tag } from "#test-utils.ts";
-import type { ColumnName, Microseconds, DatabaseName, TableName } from "#types.ts";
+import type { ColumnName, Microseconds, Milliseconds, DatabaseName, TableName } from "#types.ts";
 import { toEpochMicroseconds as us } from "#utils.ts";
 import type { SqlClient } from "../client.ts";
 import { deleteData } from "../databases.ts";
 import { batchOf, createTable, test, writeData } from "../test-utils/index.ts";
 import { runQuery } from "./index.ts";
 import type { Query, TagFilter } from "./types.ts";
+
+const TIMEOUT = 10_000 as Milliseconds;
 
 const FREQUENCY = "frequency" as ColumnName;
 const AMPLITUDE = "amplitude" as ColumnName;
@@ -112,6 +114,7 @@ test("every aggregate function over one column", async ({ sql, database }) => {
     query(database, {
       aggregations: AGGREGATE_FNS.map((fn) => ({ column: AMPLITUDE, fn })),
     }),
+    { timeout: TIMEOUT },
   );
   const values = Object.fromEntries(result.aggregations.map((agg) => [agg.fn, agg.values[0]]));
   expect(values).toMatchObject({
@@ -139,6 +142,7 @@ test("a column with no row in range leaves the other column alone", async ({ sql
         { column: ENERGY, fn: "count" },
       ],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.aggregations.map((agg) => agg.values)).toEqual([[1], [0]]);
   expect(result.stats.points).toBe(1);
@@ -152,11 +156,13 @@ test("a table answers empty before its first write and after a delete", async ({
   const counting = query(database, { aggregations: [{ column: AMPLITUDE, fn: "count" }] });
 
   // No row is no group, not a count of 0.
-  expect((await runQuery(sql, counting)).aggregations[0]!.values).toEqual([]);
+  expect((await runQuery(sql, counting, { timeout: TIMEOUT })).aggregations[0]!.values).toEqual([]);
   await writeData(sql, database, batchOf(S, [T0], { [AMPLITUDE]: [10] }));
-  expect((await runQuery(sql, counting)).aggregations[0]!.values).toEqual([1]);
+  expect((await runQuery(sql, counting, { timeout: TIMEOUT })).aggregations[0]!.values).toEqual([
+    1,
+  ]);
   await deleteData(sql, database);
-  expect((await runQuery(sql, counting)).aggregations[0]!.values).toEqual([]);
+  expect((await runQuery(sql, counting, { timeout: TIMEOUT })).aggregations[0]!.values).toEqual([]);
 });
 
 test("time buckets carry their grid and only the buckets with data", async ({ sql, database }) => {
@@ -170,6 +176,7 @@ test("time buckets carry their grid and only the buckets with data", async ({ sq
         { column: AMPLITUDE, fn: "last" },
       ],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]).toEqual({
     kind: "time",
@@ -193,6 +200,7 @@ test("a sub-millisecond time bucket comes back as exact epoch microseconds", asy
       dimensions: [{ kind: "time", buckets: { width: 200 as Microseconds } }],
       aggregations: [{ column: AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]!.values).toEqual([us(T0) + 200]);
 });
@@ -208,6 +216,7 @@ test("time buckets sit on the absolute grid, not on the range", async ({ sql, da
       dimensions: [{ kind: "time", buckets: { width: seconds(7) } }],
       aggregations: [{ column: AMPLITUDE, fn: "avg" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]).toEqual({
     kind: "time",
@@ -226,6 +235,7 @@ test("a range with no data keeps its grid and answers empty", async ({ sql, data
       dimensions: [{ kind: "time", buckets: { width: seconds(2) } }],
       aggregations: [{ column: AMPLITUDE, fn: "avg" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]).toMatchObject({ grid: { count: 2 }, values: [] });
   expect(result.aggregations[0]!.values).toEqual([]);
@@ -247,6 +257,7 @@ test("every value of a 0.1 grid lands in its own bucket under its own label", as
       dimensions: [{ kind: "field", column: AMPLITUDE, buckets: { width: 0.1 } }],
       aggregations: [{ column: AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]).toEqual({
     kind: "field",
@@ -271,6 +282,7 @@ test("a field grid spans the data; another column's missing row aggregates to nu
         { column: ENERGY, fn: "avg" },
       ],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]).toMatchObject({
     grid: { start: 10, count: 4 },
@@ -290,6 +302,7 @@ test("first skips the null a missing row joins into its bucket", async ({ sql, d
       dimensions: [{ kind: "field", column: AMPLITUDE, buckets: { width: 40 } }],
       aggregations: [{ column: ENERGY, fn: "first" }],
     }),
+    { timeout: TIMEOUT },
   );
   // The first bucket holds amplitudes 10, 20, 30; energy has no point at 10.
   expect(result.aggregations[0]!.values).toEqual([2, 4]);
@@ -306,6 +319,7 @@ test("time against a field buckets both, sparsely", async ({ sql, database }) =>
       ],
       aggregations: [{ column: AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]!.values).toEqual([us(T0), us(T0), us(T2), us(T2)]);
   expect(result.dimensions[1]!.values).toEqual([0, 20, 20, 40]);
@@ -323,6 +337,7 @@ test("two field dimensions correlate their columns row by row", async ({ sql, da
       ],
       aggregations: [{ column: AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   // Per row (amplitude, frequency): (20,200) and (30,300) share the middle cell.
   expect(result.dimensions[0]!.values).toEqual([0, 20, 40]);
@@ -340,6 +355,7 @@ test("a tag filter picks sets; without one they all collapse into one group", as
     const result = await runQuery(
       sql,
       query(database, { filters: { tags }, aggregations: [{ column: AMPLITUDE, fn: "avg" }] }),
+      { timeout: TIMEOUT },
     );
     return result.aggregations[0]!.values;
   };
@@ -364,6 +380,7 @@ test("a tag breakout groups by value, weighing each set by its points", async ({
         dimensions: [{ kind: "tag", column: CH }],
         aggregations: fns.map((fn) => ({ column: AMPLITUDE, fn })),
       }),
+      { timeout: TIMEOUT },
     );
     expect(result.dimensions[0]).toEqual({
       kind: "tag",
@@ -399,6 +416,7 @@ test("a field dimension beside a tag breakout: rows join, then group by bucket a
       ],
       aggregations: [{ column: AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.dimensions[0]!.values).toEqual([0, 40, 40]);
   expect(result.dimensions[1]!.values).toEqual(["1", "1", "2"]);
@@ -432,6 +450,7 @@ test("time after a tag breakout keeps groups only one column has", async ({ sql,
         { column: AMPLITUDE, fn: "avg" },
       ],
     }),
+    { timeout: TIMEOUT },
   );
   // Each column owns a group the other has no point in; neither may go missing, whether its
   // scan merges per set (avg) or groups raw rows (last).
@@ -457,6 +476,7 @@ test("a filter matching no set answers empty without running the query", async (
       filters: { tags: { ch: "9" } },
       aggregations: [{ column: AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.aggregations[0]!.values).toEqual([]);
   expect(result.stats.points).toBe(0);
@@ -471,6 +491,7 @@ test("a stored count re-aggregates by summing over a coarser bucket", async ({ s
       dimensions: [{ kind: "time", buckets: { width: seconds(2) } }],
       aggregations: [{ column: COUNT_AMPLITUDE, fn: "count" }],
     }),
+    { timeout: TIMEOUT },
   );
   expect(result.aggregations[0]!.values).toEqual([12, 24]); // 5+7, 11+13
   expect(result.aggregations[0]!.fn).toBe("count"); // the label names what is stored
@@ -492,6 +513,7 @@ test("stored min keeps the minimum, stored var and stddev average their windows"
         { column: "stddev(amplitude)" as ColumnName, fn: "stddev" },
       ],
     }),
+    { timeout: TIMEOUT },
   );
   // A plain var over (4, 2) would answer 2.
   expect(result.aggregations.map((agg) => agg.values)).toEqual([
@@ -504,14 +526,20 @@ test("stored min keeps the minimum, stored var and stddev average their windows"
 test("another function over a stored pre-aggregate is refused", async ({ sql, database }) => {
   await setupStored(sql, database);
   await expect(
-    runQuery(sql, query(database, { aggregations: [{ column: COUNT_AMPLITUDE, fn: "avg" }] })),
+    runQuery(sql, query(database, { aggregations: [{ column: COUNT_AMPLITUDE, fn: "avg" }] }), {
+      timeout: TIMEOUT,
+    }),
   ).rejects.toThrow(new IncompatibleAggregateFnError("avg", "count"));
 });
 
 test("a missing table and a missing database are told apart", async ({ sql, database }) => {
-  await expect(runQuery(sql, query(database))).rejects.toThrow(new UnknownTableError(S));
+  await expect(runQuery(sql, query(database), { timeout: TIMEOUT })).rejects.toThrow(
+    new UnknownTableError(S),
+  );
   const missing = "no-such-database" as DatabaseName;
-  await expect(runQuery(sql, query(missing))).rejects.toThrow(new UnknownDatabaseError(missing));
+  await expect(runQuery(sql, query(missing), { timeout: TIMEOUT })).rejects.toThrow(
+    new UnknownDatabaseError(missing),
+  );
 });
 
 test("an abort is reported before the first statement and while one is in flight", async ({
@@ -521,10 +549,12 @@ test("an abort is reported before the first statement and while one is in flight
   await setupFields(sql, database);
   const spec = query(database, { aggregations: [{ column: AMPLITUDE, fn: "avg" }] });
 
-  await expect(runQuery(sql, spec, AbortSignal.abort())).rejects.toThrow(QueryAbortedError);
+  await expect(
+    runQuery(sql, spec, { timeout: TIMEOUT, signal: AbortSignal.abort() }),
+  ).rejects.toThrow(QueryAbortedError);
 
   const controller = new AbortController();
-  const running = runQuery(sql, spec, controller.signal);
+  const running = runQuery(sql, spec, { timeout: TIMEOUT, signal: controller.signal });
   controller.abort(); // past the up-front check: the transaction is already opening
   await expect(running).rejects.toThrow(QueryAbortedError);
 });
@@ -538,7 +568,7 @@ test("a cancel landing on COMMIT after the caller aborted is that abort", async 
       return Promise.reject(new postgres.PostgresError({ code: "57014" }));
     },
   } as unknown as SqlClient;
-  await expect(runQuery(sql, query("db" as DatabaseName), controller.signal)).rejects.toMatchObject(
-    { name: "QueryAbortedError", reason: "gone" },
-  );
+  await expect(
+    runQuery(sql, query("db" as DatabaseName), { timeout: TIMEOUT, signal: controller.signal }),
+  ).rejects.toMatchObject({ name: "QueryAbortedError", reason: "gone" });
 });

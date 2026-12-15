@@ -32,7 +32,7 @@ function parseInt8(raw: string): number {
 }
 
 /** One type configuration for the server and the tests. */
-export function createSqlClient(url: string, options: SqlClientOptions): SqlClient {
+export function createSqlClient(url: string, options: SqlClientOptions = {}): SqlClient {
   return postgres(url, {
     ...options,
     connection: {
@@ -72,9 +72,15 @@ export function createSqlClient(url: string, options: SqlClientOptions): SqlClie
  * - `shared`: plain queries, which never wait behind a lease.
  * - `leased`: every `begin` and `reserve`.
  */
-export function createPools(url: string, options: Omit<SqlClientOptions, "max" | "max_pipeline">) {
+export function createPools(
+  url: string,
+  options: Omit<SqlClientOptions, "max" | "max_pipeline"> = {},
+) {
   const pool = (name: string, extra: SqlClientOptions) =>
     createSqlClient(url, {
+      connect_timeout: 5,
+      // postgres.js would otherwise queue forever; a full pool should fail fast.
+      queue_timeout: 5,
       ...options,
       ...extra,
       connection: { ...options.connection, application_name: `datahub-${name}` },

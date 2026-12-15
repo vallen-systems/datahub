@@ -14,29 +14,25 @@ import { answersEmpty, resolveQuery } from "./resolve.ts";
 import type { Query, QueryResult } from "./types.ts";
 
 /**
- * The whole query, resolution included; a 504 at the route. Under the Grafana plugin's 30 s client
- * timeout, so Grafana shows our 504. Also each statement's cap: the deadline starts first, so that
- * only fires when the process is wedged, with the same answer.
- */
-const QUERY_TIMEOUT = 25_000 as Milliseconds;
-
-/**
  * Resolve, plan, render, run, decode — one transaction. Under READ COMMITTED each statement has
  * its own snapshot; the grid predicate on the aggregation scan keeps a row that arrived after the
  * extent scan on the grid.
+ *
+ * `timeout` caps the whole query, resolution included, and each statement. The deadline starts
+ * first, so the statement cap only fires when the process is wedged, with the same answer.
  */
 export async function runQuery(
   sql: SqlClient,
   query: Query,
-  signal?: AbortSignal,
+  { timeout, signal }: { timeout: Milliseconds; signal?: AbortSignal },
 ): Promise<QueryResult> {
   // Bail before opening a transaction if the caller already cancelled.
   if (signal?.aborted) throw new QueryAbortedError(signal.reason);
 
-  const deadline = AbortSignal.timeout(QUERY_TIMEOUT);
+  const deadline = AbortSignal.timeout(timeout);
   const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
   try {
-    return await withStatementTimeout(sql, QUERY_TIMEOUT, async (tx) => {
+    return await withStatementTimeout(sql, timeout, async (tx) => {
       const resolved = await resolveQuery(tx, query, abort);
       if (answersEmpty(resolved)) return decodeResult(resolved, []);
       const { text, params } = renderSql(planQuery(resolved));
@@ -48,7 +44,7 @@ export async function runQuery(
   } catch (err) {
     // Our own deadline, not the caller hanging up: report it as the timeout it is.
     if (err instanceof QueryAbortedError && deadline.aborted) {
-      throw new QueryTimeoutError(QUERY_TIMEOUT);
+      throw new QueryTimeoutError(timeout);
     }
     // A cancel landing on COMMIT, past `abortable`: the caller's abort all the same.
     if (isStatementTimeout(err) && signal?.aborted) {
