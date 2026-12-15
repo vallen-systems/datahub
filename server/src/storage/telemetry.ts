@@ -44,8 +44,8 @@ export function subscribeQuerySpans(): void {
       span.recordException(err);
       // Only the server's errors carry a SQLSTATE; the driver's own (`CONNECTION_CLOSED`) don't.
       if (err.severity) span.setAttribute("db.response.status_code", err.code);
-      // A Grafana refresh, our 25 s deadline and `statement_timeout` all end in 57014; `runQuery`
-      // turns the timeouts into a 504, which marks the request span.
+      // A caller's abort, `runQuery`'s deadline and `statement_timeout` all end in 57014: no fault
+      // here. `runQuery` reports the timeouts as `QueryTimeoutError`, for the caller to mark.
       if (err.code !== "57014") {
         span.setAttribute("error.type", err.code ?? err.name);
         span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });

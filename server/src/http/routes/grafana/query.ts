@@ -20,6 +20,9 @@ import { effectiveFormat } from "./format.ts";
 import { buildFrames, type JsonFrame } from "./frames.ts";
 import { QueryRequestSchema, type QuerySpec } from "./query.schema.ts";
 
+/** Under the Grafana plugin's 30 s client timeout, so Grafana shows our 504, not its own. */
+const QUERY_TIMEOUT = 25_000 as Milliseconds;
+
 /** The spec plus the range, Grafana's Interval the time buckets' width. Milliseconds end here. */
 export function toQuery(
   spec: QuerySpec,
@@ -74,7 +77,10 @@ export function createQueryRoute(storage: QueryPort) {
       const query = toQuery(spec, database, range, interval);
       try {
         const t0 = performance.now();
-        const result = await storage.query(query, c.req.raw.signal);
+        const result = await storage.query(query, {
+          timeout: QUERY_TIMEOUT,
+          signal: c.req.raw.signal,
+        });
         const t1 = performance.now();
         const frames = buildFrames(result, query, effectiveFormat(spec, view?.format));
         // On the first frame only: the inspector lists every frame's stats.

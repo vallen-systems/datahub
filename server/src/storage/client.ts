@@ -71,8 +71,13 @@ export function createSqlClient(url: string, options: SqlClientOptions): SqlClie
  * The server's two pools, splitting one connection budget:
  * - `shared`: plain queries, which never wait behind a lease.
  * - `leased`: every `begin` and `reserve`.
+ *
+ * `queue_timeout` is required: postgres.js would otherwise queue forever.
  */
-export function createPools(url: string, options: Omit<SqlClientOptions, "max" | "max_pipeline">) {
+export function createPools(
+  url: string,
+  options: Omit<SqlClientOptions, "max" | "max_pipeline"> & { queue_timeout: number },
+) {
   const pool = (name: string, extra: SqlClientOptions) =>
     createSqlClient(url, {
       ...options,

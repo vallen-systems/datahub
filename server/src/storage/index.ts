@@ -1,6 +1,6 @@
 import type { HashedToken, Token, TokenName } from "#auth.ts";
 import { UnavailableError } from "#errors.ts";
-import type { ColumnName, Database, DatabaseName, Table, TableName } from "#types.ts";
+import type { ColumnName, Database, DatabaseName, Milliseconds, Table, TableName } from "#types.ts";
 import { isTransientError, type Sql, type SqlClient } from "./client.ts";
 import * as databases from "./databases.ts";
 import { runQuery } from "./query/index.ts";
@@ -116,8 +116,11 @@ export class Storage {
     return this.shared((sql) => tags.listTags(sql, database, table));
   }
 
-  query(query: Query, signal?: AbortSignal): Promise<QueryResult> {
-    return this.leased((sql) => runQuery(sql, query, signal));
+  query(
+    query: Query,
+    options: { timeout: Milliseconds; signal?: AbortSignal },
+  ): Promise<QueryResult> {
+    return this.leased((sql) => runQuery(sql, query, options));
   }
 
   read(query: ReadQuery): Promise<ReadResult> {
