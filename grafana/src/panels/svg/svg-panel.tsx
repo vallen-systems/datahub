@@ -45,6 +45,33 @@ function tooltipFor(rule: ResolvedRule): { name?: string; metric?: string } | nu
   return { name: rule.name, metric };
 }
 
+const getStyles = (theme: GrafanaTheme2) => ({
+  wrapper: css({
+    overflow: 'hidden',
+    // Clips the SVG's `:host` rules, which override the host's own styles.
+    contain: 'paint',
+    background: theme.colors.background.primary,
+  }),
+  svgHost: css({
+    width: '100%',
+    height: '100%',
+  }),
+  placeholder: css({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: theme.colors.text.secondary,
+    fontStyle: 'italic',
+  }),
+  tooltipName: css({
+    fontWeight: theme.typography.fontWeightMedium,
+    color: theme.colors.text.primary,
+  }),
+  tooltipMetric: css({
+    color: theme.colors.text.secondary,
+  }),
+});
+
 export function SvgPanel({ options, data, width, height, replaceVariables }: Props) {
   const styles = useStyles2(getStyles);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -161,30 +188,3 @@ export function SvgPanel({ options, data, width, height, replaceVariables }: Pro
     </div>
   );
 }
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  wrapper: css({
-    overflow: 'hidden',
-    // Clips the SVG's `:host` rules, which override the host's own styles.
-    contain: 'paint',
-    background: theme.colors.background.primary,
-  }),
-  svgHost: css({
-    width: '100%',
-    height: '100%',
-  }),
-  placeholder: css({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: theme.colors.text.secondary,
-    fontStyle: 'italic',
-  }),
-  tooltipName: css({
-    fontWeight: theme.typography.fontWeightMedium,
-    color: theme.colors.text.primary,
-  }),
-  tooltipMetric: css({
-    color: theme.colors.text.secondary,
-  }),
-});

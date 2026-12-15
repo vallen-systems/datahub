@@ -15,6 +15,33 @@ const LP_CHUNK = 50_000;
 // intervals after seeding so the phase below queries Parquet, not the write buffer.
 const SETTLE_MS = 1000;
 
+console.log("Starting InfluxDB 3 Core container…");
+const container = await new GenericContainer("influxdb:3-core")
+  .withCommand([
+    "influxdb3",
+    "serve",
+    "--node-id",
+    "bench-node",
+    // Caveat when reading the numbers: Parquet lives in RAM here, while query-duckdb.ts
+    // writes a real file and query.ts uses a disk-backed container. Fine for comparing
+    // query shapes, not a like-for-like storage comparison.
+    "--object-store",
+    "memory",
+    "--without-auth",
+    // Force a Parquet snapshot after every WAL flush so the "persisted" phase below
+    // hits Parquet, not the in-memory WAL buffer. Defaults are 1s / 600 files — way
+    // too slow for a benchmark that finishes in seconds.
+    "--wal-flush-interval",
+    "100ms",
+    "--wal-snapshot-size",
+    "1",
+  ])
+  .withExposedPorts(8181)
+  .withWaitStrategy(Wait.forHttp("/health", 8181))
+  .start();
+
+const baseUrl = `http://${container.getHost()}:${container.getMappedPort(8181)}`;
+
 // Tried @influxdata/influxdb3-client (FlightSQL/gRPC + Arrow): slower than this HTTP path
 // at dim=2 because the JS client decodes Arrow row-by-row into JS objects. Until a client
 // exposes raw RecordBatch, HTTP+JSON is faster from Node.
@@ -158,33 +185,6 @@ function buildNarrowQuery(dim: number): string {
     ORDER BY b0, b1
   `;
 }
-
-console.log("Starting InfluxDB 3 Core container…");
-const container = await new GenericContainer("influxdb:3-core")
-  .withCommand([
-    "influxdb3",
-    "serve",
-    "--node-id",
-    "bench-node",
-    // Caveat when reading the numbers: Parquet lives in RAM here, while query-duckdb.ts
-    // writes a real file and query.ts uses a disk-backed container. Fine for comparing
-    // query shapes, not a like-for-like storage comparison.
-    "--object-store",
-    "memory",
-    "--without-auth",
-    // Force a Parquet snapshot after every WAL flush so the "persisted" phase below
-    // hits Parquet, not the in-memory WAL buffer. Defaults are 1s / 600 files — way
-    // too slow for a benchmark that finishes in seconds.
-    "--wal-flush-interval",
-    "100ms",
-    "--wal-snapshot-size",
-    "1",
-  ])
-  .withExposedPorts(8181)
-  .withWaitStrategy(Wait.forHttp("/health", 8181))
-  .start();
-
-const baseUrl = `http://${container.getHost()}:${container.getMappedPort(8181)}`;
 
 async function runBench(label: string): Promise<void> {
   const bench = new Bench({ time: 1000, warmupTime: 100, iterations: 3 });

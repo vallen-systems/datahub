@@ -17,6 +17,32 @@ import { write, type WriteBatch } from "../write.ts";
 import { migrate } from "./postgres.ts";
 
 /**
+ * Empty every table. A backend the test left busy (an open transaction, an undrained read, a racer
+ * still running) is ended first and fails this test, so the leak can't block later wipes. The pool
+ * drops the dead connection and opens a fresh one. A racer the test never awaited then rejects
+ * unhandled, which vitest reports against the run.
+ */
+async function wipe(sql: SqlClient): Promise<void> {
+  const leaked = await sql<{ state: string; query: string }[]>`
+    SELECT pg_terminate_backend(pid, 5000), state, query FROM pg_stat_activity
+    WHERE backend_type = 'client backend' AND datname = current_database()
+      AND pid <> pg_backend_pid() AND state <> 'idle'
+  `;
+  await sql.begin(async (tx) => {
+    await tx`SET LOCAL lock_timeout = '5s'`;
+    await tx`TRUNCATE data`; // no FKs; drops compressed chunks without decompressing
+    // Cascades cover the rest. Tables first: columns.attribute_id is RESTRICT.
+    await tx`DELETE FROM tables`;
+    await tx`DELETE FROM databases`;
+    await tx`DELETE FROM tokens`;
+  });
+  if (leaked.length > 0) {
+    const busy = leaked.map((b) => `${b.state}: ${b.query}`).join("\n");
+    throw new Error(`Test left ${leaked.length} backend(s) busy:\n${busy}`);
+  }
+}
+
+/**
  * `test` extended with the worker's own migrated database. `sql` is the handle, and every test
  * that asks for it or for `database` leaves every table empty.
  *
@@ -55,32 +81,6 @@ export const test = base
     return pool;
   })
   .extend("database", async ({ sql }) => (await createDatabase(sql, "test" as DatabaseName)).name);
-
-/**
- * Empty every table. A backend the test left busy (an open transaction, an undrained read, a racer
- * still running) is ended first and fails this test, so the leak can't block later wipes. The pool
- * drops the dead connection and opens a fresh one. A racer the test never awaited then rejects
- * unhandled, which vitest reports against the run.
- */
-async function wipe(sql: SqlClient): Promise<void> {
-  const leaked = await sql<{ state: string; query: string }[]>`
-    SELECT pg_terminate_backend(pid, 5000), state, query FROM pg_stat_activity
-    WHERE backend_type = 'client backend' AND datname = current_database()
-      AND pid <> pg_backend_pid() AND state <> 'idle'
-  `;
-  await sql.begin(async (tx) => {
-    await tx`SET LOCAL lock_timeout = '5s'`;
-    await tx`TRUNCATE data`; // no FKs; drops compressed chunks without decompressing
-    // Cascades cover the rest. Tables first: columns.attribute_id is RESTRICT.
-    await tx`DELETE FROM tables`;
-    await tx`DELETE FROM databases`;
-    await tx`DELETE FROM tokens`;
-  });
-  if (leaked.length > 0) {
-    const busy = leaked.map((b) => `${b.state}: ${b.query}`).join("\n");
-    throw new Error(`Test left ${leaked.length} backend(s) busy:\n${busy}`);
-  }
-}
 
 /** Resolves once `waiting` backends wait on a lock: the racing calls are queued. */
 export function untilBlocked(sql: SqlClient, waiting = 1): Promise<unknown> {

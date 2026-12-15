@@ -6,22 +6,6 @@ import type { Grid, TimeRange } from "./types.ts";
 /** The functions that merge from per-set partials; `perSetAgg` in render.ts spells them. */
 const PER_SET_FNS: ReadonlySet<AggregateFn> = new Set(["count", "min", "max", "sum", "avg"]);
 
-export type SqlPlan = {
-  range: TimeRange;
-  /** "rows": a field dimension correlates columns, so raw rows join before they group. */
-  shape: "rows" | "grouped";
-  /** In join order; `scans[0]` drives. Referenced by index. */
-  scans: Scan[];
-  /** One qual on every scan. Absent under `everyTagSet`: `column_id` already selects its sets. */
-  tagSetIds?: TagSetId[];
-  /** dims[i] renders as column dim{i}. */
-  dims: DimExpr[];
-  /** aggs[i] renders as column agg{i}. */
-  aggs: AggExpr[];
-  /** One row per participating tag set: its id, then its group index per tag dimension. */
-  tagRows?: number[][];
-};
-
 type Scan = {
   column: ColumnId;
   /** A field dimension's grid; a scan that carries it is required, INNER. */
@@ -41,6 +25,22 @@ export type AggExpr = {
   /** Reaggregation-resolved: a stored count arrives as "sum". */
   fn: AggregateFn;
   scan: number;
+};
+
+export type SqlPlan = {
+  range: TimeRange;
+  /** "rows": a field dimension correlates columns, so raw rows join before they group. */
+  shape: "rows" | "grouped";
+  /** In join order; `scans[0]` drives. Referenced by index. */
+  scans: Scan[];
+  /** One qual on every scan. Absent under `everyTagSet`: `column_id` already selects its sets. */
+  tagSetIds?: TagSetId[];
+  /** dims[i] renders as column dim{i}. */
+  dims: DimExpr[];
+  /** aggs[i] renders as column agg{i}. */
+  aggs: AggExpr[];
+  /** One row per participating tag set: its id, then its group index per tag dimension. */
+  tagRows?: number[][];
 };
 
 /**

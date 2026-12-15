@@ -55,61 +55,6 @@ const databaseColumns = (
   },
 ];
 
-function Databases({ api, newButton }: Admin & { newButton: ReactNode }) {
-  const rows = useAsyncRetry(() => api.listDatabases(), [api]);
-  const [filter, setFilter] = useState('');
-  const [deleting, setDeleting] = useState<Database>();
-  const columns = useMemo(() => databaseColumns(setDeleting), []);
-  const [params, setParams] = useSearchParams();
-  const creating = params.has(CREATE_PARAM);
-  const closeCreate = () => setParams({});
-
-  if (rows.error) {
-    return <Alert title="Failed to load databases">{errorMessage(rows.error)}</Alert>;
-  }
-  if (rows.loading && !rows.value) {
-    return <LoadingPlaceholder text="Loading databases…" />;
-  }
-  const all = rows.value ?? [];
-  const shown = all.filter((db) => db.name.toLowerCase().includes(filter.toLowerCase()));
-  return (
-    <Stack direction="column" gap={2}>
-      <FilterInput placeholder="Filter databases" value={filter} onChange={setFilter} width={30} />
-      {creating && (
-        <CreateDatabaseDrawer
-          existing={all.map((db) => db.name)}
-          onCreate={async (name) => {
-            await api.createDatabase(name);
-            notifySuccess(`Database ${name} created`);
-            closeCreate();
-            rows.retry();
-          }}
-          onClose={closeCreate}
-        />
-      )}
-      {all.length === 0 ? (
-        <EmptyState variant="call-to-action" message="No databases yet" button={newButton} />
-      ) : shown.length === 0 ? (
-        <EmptyState variant="not-found" message="No databases found" />
-      ) : (
-        <InteractiveTable data={shown} getRowId={(db) => db.name} pageSize={50} columns={columns} />
-      )}
-      {deleting && (
-        <DeleteDatabaseModal
-          name={deleting.name}
-          onDelete={async () => {
-            await api.deleteDatabase(deleting.name);
-            notifySuccess(`Database ${deleting.name} deleted`);
-            setDeleting(undefined);
-            rows.retry();
-          }}
-          onDismiss={() => setDeleting(undefined)}
-        />
-      )}
-    </Stack>
-  );
-}
-
 function CreateDatabaseDrawer({
   existing,
   onCreate,
@@ -164,6 +109,61 @@ function CreateDatabaseDrawer({
         </Stack>
       </form>
     </Drawer>
+  );
+}
+
+function Databases({ api, newButton }: Admin & { newButton: ReactNode }) {
+  const rows = useAsyncRetry(() => api.listDatabases(), [api]);
+  const [filter, setFilter] = useState('');
+  const [deleting, setDeleting] = useState<Database>();
+  const columns = useMemo(() => databaseColumns(setDeleting), []);
+  const [params, setParams] = useSearchParams();
+  const creating = params.has(CREATE_PARAM);
+  const closeCreate = () => setParams({});
+
+  if (rows.error) {
+    return <Alert title="Failed to load databases">{errorMessage(rows.error)}</Alert>;
+  }
+  if (rows.loading && !rows.value) {
+    return <LoadingPlaceholder text="Loading databases…" />;
+  }
+  const all = rows.value ?? [];
+  const shown = all.filter((db) => db.name.toLowerCase().includes(filter.toLowerCase()));
+  return (
+    <Stack direction="column" gap={2}>
+      <FilterInput placeholder="Filter databases" value={filter} onChange={setFilter} width={30} />
+      {creating && (
+        <CreateDatabaseDrawer
+          existing={all.map((db) => db.name)}
+          onCreate={async (name) => {
+            await api.createDatabase(name);
+            notifySuccess(`Database ${name} created`);
+            closeCreate();
+            rows.retry();
+          }}
+          onClose={closeCreate}
+        />
+      )}
+      {all.length === 0 ? (
+        <EmptyState variant="call-to-action" message="No databases yet" button={newButton} />
+      ) : shown.length === 0 ? (
+        <EmptyState variant="not-found" message="No databases found" />
+      ) : (
+        <InteractiveTable data={shown} getRowId={(db) => db.name} pageSize={50} columns={columns} />
+      )}
+      {deleting && (
+        <DeleteDatabaseModal
+          name={deleting.name}
+          onDelete={async () => {
+            await api.deleteDatabase(deleting.name);
+            notifySuccess(`Database ${deleting.name} deleted`);
+            setDeleting(undefined);
+            rows.retry();
+          }}
+          onDismiss={() => setDeleting(undefined)}
+        />
+      )}
+    </Stack>
   );
 }
 

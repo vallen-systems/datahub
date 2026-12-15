@@ -66,6 +66,15 @@ export type FieldMeta = {
   labels?: Record<string, string>;
 };
 
+export type JsonField = {
+  name: string;
+  /** Go builds the field from `typeInfo` alone; `type` is what Grafana's own API serves. */
+  type: FieldType;
+  typeInfo: { frame: "time.Time" | "float64"; nullable: boolean };
+  config?: FieldConfig;
+  labels?: Record<string, string>;
+};
+
 /**
  * Grafana's JSON data frame, the wire `data.Frame.UnmarshalJSON` reads:
  * https://github.com/grafana/grafana-plugin-sdk-go/blob/v0.298.0/data/frame_json.go
@@ -74,15 +83,6 @@ export type JsonFrame = {
   schema: { meta?: FrameMeta; fields: JsonField[] };
   /** A time field's values are epoch milliseconds; `nanos` carries their sub-millisecond remainder. */
   data: { values: (number | null)[][]; nanos?: (number[] | null)[] };
-};
-
-export type JsonField = {
-  name: string;
-  /** Go builds the field from `typeInfo` alone; `type` is what Grafana's own API serves. */
-  type: FieldType;
-  typeInfo: { frame: "time.Time" | "float64"; nullable: boolean };
-  config?: FieldConfig;
-  labels?: Record<string, string>;
 };
 
 export class JsonFrameBuilder {

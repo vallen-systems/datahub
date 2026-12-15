@@ -43,6 +43,33 @@ const EXPIRY_PRESETS = [
 /** Database choice for all databases, including future ones. Excludes the others. */
 const ALL_DATABASES = '*';
 
+function SecretModal({ token, onClose }: { token: CreatedToken; onClose: () => void }) {
+  return (
+    <Modal
+      isOpen
+      title={`Token ${token.name} created`}
+      onDismiss={onClose}
+      closeOnEscape={false}
+      closeOnBackdropClick={false}
+    >
+      <Field label="Secret">
+        <Input id="token-secret" readOnly value={token.secret} onFocus={(e) => e.currentTarget.select()} />
+      </Field>
+      <Alert severity="warning" title="This secret is shown only once.">
+        A lost secret can&apos;t be recovered: delete the token and create a new one.
+      </Alert>
+      <Modal.ButtonRow>
+        <ClipboardButton variant="primary" getText={() => token.secret} onClipboardCopy={onClose}>
+          Copy to clipboard and close
+        </ClipboardButton>
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      </Modal.ButtonRow>
+    </Modal>
+  );
+}
+
 export function CreateTokenDrawer({ api, databases, initialDatabase, existing, onClose, onDone }: Props) {
   const [created, setCreated] = useState<CreatedToken>();
   const [name, setName] = useState('');
@@ -182,32 +209,5 @@ export function CreateTokenDrawer({ api, databases, initialDatabase, existing, o
         </Stack>
       </form>
     </Drawer>
-  );
-}
-
-function SecretModal({ token, onClose }: { token: CreatedToken; onClose: () => void }) {
-  return (
-    <Modal
-      isOpen
-      title={`Token ${token.name} created`}
-      onDismiss={onClose}
-      closeOnEscape={false}
-      closeOnBackdropClick={false}
-    >
-      <Field label="Secret">
-        <Input id="token-secret" readOnly value={token.secret} onFocus={(e) => e.currentTarget.select()} />
-      </Field>
-      <Alert severity="warning" title="This secret is shown only once.">
-        A lost secret can&apos;t be recovered: delete the token and create a new one.
-      </Alert>
-      <Modal.ButtonRow>
-        <ClipboardButton variant="primary" getText={() => token.secret} onClipboardCopy={onClose}>
-          Copy to clipboard and close
-        </ClipboardButton>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </Modal.ButtonRow>
-    </Modal>
   );
 }

@@ -7,6 +7,30 @@ import type { SvgSource } from './types';
 
 type Props = StandardEditorProps<SvgSource>;
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  filename: css({
+    color: theme.colors.text.secondary,
+    fontSize: theme.typography.sm.fontSize,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  }),
+  error: css({
+    color: theme.colors.error.text,
+    fontSize: theme.typography.sm.fontSize,
+  }),
+});
+
 export function SvgUploader({ value, onChange }: Props) {
   const styles = useStyles2(getStyles);
   const [error, setError] = useState<string | null>(null);
@@ -50,27 +74,3 @@ export function SvgUploader({ value, onChange }: Props) {
     </Stack>
   );
 }
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  filename: css({
-    color: theme.colors.text.secondary,
-    fontSize: theme.typography.sm.fontSize,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  }),
-  error: css({
-    color: theme.colors.error.text,
-    fontSize: theme.typography.sm.fontSize,
-  }),
-});

@@ -30,6 +30,19 @@ const MARGIN = 16;
 
 const demoJson = async (file: string) => JSON.parse(await readFile(path.join(DEMO_DIR, file), 'utf8'));
 
+/** The box around all elements of `regions`, with a margin, within the viewport. */
+async function around(page: Page, regions: Locator[]) {
+  const elements = (await Promise.all(regions.map((r) => r.all()))).flat();
+  expect(elements.length, `none of ${regions.join(', ')}`).toBeGreaterThan(0);
+  const boxes = (await Promise.all(elements.map((e) => e.boundingBox()))).filter((b) => b !== null);
+  const { width, height } = page.viewportSize()!;
+  const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - MARGIN);
+  const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - MARGIN);
+  const right = Math.min(width, Math.max(...boxes.map((b) => b.x + b.width)) + MARGIN);
+  const bottom = Math.min(height, Math.max(...boxes.map((b) => b.y + b.height)) + MARGIN);
+  return { x, y, width: right - x, height: bottom - y };
+}
+
 /** Saves `regions`, or else the viewport, as `docs/images/grafana-<name>.png`. */
 async function shoot(page: Page, name: string, ...regions: Locator[]) {
   // Off any element, so no hover tooltip shows.
@@ -48,19 +61,6 @@ async function shoot(page: Page, name: string, ...regions: Locator[]) {
   const png = await page.screenshot({ animations: 'disabled', clip });
   // Windows briefly locks a file another process (indexer, image viewer) is reading.
   await expect(() => writeFile(path.join(IMAGES_DIR, `grafana-${name}.png`), png)).toPass({ timeout: 10_000 });
-}
-
-/** The box around all elements of `regions`, with a margin, within the viewport. */
-async function around(page: Page, regions: Locator[]) {
-  const elements = (await Promise.all(regions.map((r) => r.all()))).flat();
-  expect(elements.length, `none of ${regions.join(', ')}`).toBeGreaterThan(0);
-  const boxes = (await Promise.all(elements.map((e) => e.boundingBox()))).filter((b) => b !== null);
-  const { width, height } = page.viewportSize()!;
-  const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - MARGIN);
-  const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - MARGIN);
-  const right = Math.min(width, Math.max(...boxes.map((b) => b.x + b.width)) + MARGIN);
-  const bottom = Math.min(height, Math.max(...boxes.map((b) => b.y + b.height)) + MARGIN);
-  return { x, y, width: right - x, height: bottom - y };
 }
 
 /** A variable editor's header, preview and query, without the options below. */
