@@ -16,7 +16,7 @@ Install DataHub, write your first data and see it in Grafana.
 ## 2. Create a database and token {#database-and-token}
 
 Create a database. Then create a token with `database:write` [permission](./concepts/tokens.md) on that database.  
-You can manage both with the [API](/api/) or in the [Grafana admin pages](./guides/grafana/databases-and-tokens.md).
+You can manage both with the [API](/api/) or in the [Grafana admin pages](./guides/grafana/admin-pages.md).
 
 **Check:** You copied the token's secret. DataHub shows it only once.
 
@@ -31,11 +31,11 @@ Pick where your data comes from:
 | Your own scripts            | [Write data](./guides/write/index.md): HTTP with vJSON or InfluxDB line protocol.                                                                                          |
 | No data yet                 | [Demo data](../demo/README.md): an acoustic emission plate test with a VisualAE setup. Or write this PC's own metrics with [Telegraf](./guides/write/telegraf.md#example). |
 
-**Check:** The [database page](./guides/grafana/databases-and-tokens.md#browse-tables) lists the new tables.
+**Check:** The [database page](./guides/grafana/admin-pages.md#browse-tables) lists the new tables.
 
 ## 4. Query it in Grafana {#query-in-grafana}
 
-In Grafana, open **Explore** and pick the **Vallen DataHub** data source. Then choose the database and a table to run your first [query](./guides/grafana/query.md).
+In Grafana, open **Explore** and pick the **Vallen DataHub** data source. Then choose the database and a table to run your first [query](./guides/grafana/data-source.md).
 
 **Check:** Explore shows your data. Empty? Set the time range to when the data was recorded.
 

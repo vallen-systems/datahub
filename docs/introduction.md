@@ -5,7 +5,7 @@ import architecture from './images/architecture.svg?raw'
 
 # What is DataHub?
 
-Vallen DataHub is an open-source time series server built for Grafana. It collects acoustic emission and other sensor data in one place. Grafana dashboards and alerts query it without SQL.
+Vallen DataHub is an open-source time series server built for Grafana. It collects acoustic emission and other sensor data in one place. Its Grafana plugin queries the data for dashboards and alerts without SQL, and adds admin pages to manage databases and tokens.
 
 <div class="diagram" v-html="architecture" />
 
@@ -29,10 +29,10 @@ The server stores the data in TimescaleDB, a PostgreSQL extension for time serie
 
 Query from [Grafana](./guides/grafana/index.md) or over HTTP:
 
-- **[Grafana queries](./guides/grafana/query.md)**: one query editor for dashboards, alerts and Explore, with presets for time series, histograms and heatmaps. Panels can mix DataHub with Grafana's other data sources.
-- **[Export](./guides/export.md)**: a table's rows as CSV or JSON, for scripts, pandas or Excel.
+- **[Grafana data source](./guides/grafana/data-source.md)**: one query editor for dashboards, alerts and Explore, with presets for time series, histograms and heatmaps. Panels can mix DataHub with Grafana's other data sources.
+- **[Export](./guides/export.md)**: raw or aggregated rows as CSV or JSON, for scripts, pandas or Excel.
 - **Server-side aggregation**: millions of points condensed per time interval, value range or tag value, so a query returns about as much data for a year as for an hour.
 
 ## Manage {#manage}
 
-Give each client its own [token](./concepts/tokens.md), limited to the databases and permissions it needs. Manage databases and tokens [in Grafana](./guides/grafana/databases-and-tokens.md) or [over HTTP](/api/); [AI agents](./guides/mcp.md) can browse and change them over MCP.
+Give each client its own [token](./concepts/tokens.md), limited to the databases and permissions it needs. Manage databases and tokens in the [Grafana admin pages](./guides/grafana/admin-pages.md) or [over HTTP](/api/); [AI agents](./guides/mcp.md) can browse and change them over MCP.

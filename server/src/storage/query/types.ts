@@ -58,7 +58,9 @@ export type Grid = {
 };
 
 /**
- * Bucket lower edges, or the values present on a tag. A field's grid is null: no data in range.
+ * Bucket lower edges, or the values present on a tag.
+ * A field's grid is null: no data in range.
+ * Grids are in the result because a field's extent comes from the data.
  * Each carries the column it answers, not its name.
  */
 export type DimensionResult =
@@ -68,7 +70,10 @@ export type DimensionResult =
 
 export type AggregationResult = { column: FieldColumn; fn: AggregateFn; values: (number | null)[] };
 
-/** Columnar and sparse: row `i` across every column is one group. */
+/**
+ * Columnar and sparse: row `i` across every column is one group, and an empty bucket has no row.
+ * `dimensions[i]` answers `Query.dimensions[i]`.
+ */
 export type QueryResult = {
   dimensions: DimensionResult[];
   aggregations: AggregationResult[];

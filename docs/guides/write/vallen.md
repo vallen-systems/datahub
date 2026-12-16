@@ -7,7 +7,7 @@ VisualAE → Export Processor → Dashboard Uploader → DataHub → Grafana
 ## Before you start {#before-you-start}
 
 - [Vallen AE Suite](https://www.vallen.de/downloads/) installation and license with VisualAE and the Dashboard Uploader.
-- The DataHub address and a token with `database:write` for exactly one database. Ask your administrator, or [create one](../grafana/databases-and-tokens.md).
+- The DataHub address and a token with `database:write` for exactly one database. Ask your administrator, or [create one](../grafana/admin-pages.md).
 - For the Delete buttons under Dashboard Maintenance, in VisualAE's Dashboard tab: also `database:reset`.
 
 To try it on a recorded measurement, use the [demo data](../../../demo/README.md).
@@ -25,7 +25,7 @@ In each Export Processor, set:
 3. **Attributes**: the values to store, e.g. CHAN, A, E, CNTS. Include CHAN to get one series per channel. Numbers only: DataHub refuses text attributes.
 4. **Data processing**:
    - **Individual hits/events**: one row per hit or event. Needed for histograms and per-hit filters.
-   - **Aggregated data in regular time intervals**: one row per interval, e.g. max A and count. For high hit rates or long monitoring. Grafana then shows only the [interval values](../grafana/query.md#pre-aggregated-columns), not single hits.
+   - **Aggregated data in regular time intervals**: one row per interval, e.g. max A and count. For high hit rates or long monitoring. Grafana then shows only the [interval values](../../concepts/query-model.md#pre-aggregated-columns), not single hits.
 
 ![Export Processor writing hits with CHAN, A, E and CNTS to the table PlateHits](../../images/vallen-export-processor.png)
 

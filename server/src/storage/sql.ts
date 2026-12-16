@@ -21,7 +21,10 @@ export function epochMicrosExpr(expr: string): string {
   return `(EXTRACT(EPOCH FROM ${expr}) * 1000000)::int8::float8`;
 }
 
-/** `fn` over `value`; `filter`: aggregate only rows matching it. first/last order by `time`. */
+/**
+ * `fn` over `value`; `filter`: aggregate only rows matching it.
+ * first/last order by `time`; equal times, only possible across tag sets, pick arbitrarily.
+ */
 export function aggregateExpr(fn: AggregateFn, value: string, filter?: string): string {
   const where = filter ? ` FILTER (WHERE ${filter})` : "";
   switch (fn) {

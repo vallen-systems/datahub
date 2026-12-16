@@ -128,6 +128,7 @@ export default defineConfig({
           text: "Concepts",
           items: [
             { text: "Data model", link: "/concepts/data-model" },
+            { text: "Query model", link: "/concepts/query-model" },
             { text: "Tokens", link: "/concepts/tokens" },
           ],
         },
@@ -146,9 +147,8 @@ export default defineConfig({
               text: "Grafana",
               link: "/guides/grafana/",
               items: [
-                { text: "Query", link: "/guides/grafana/query" },
-                { text: "Alerts", link: "/guides/grafana/alerts" },
-                { text: "Administration", link: "/guides/grafana/databases-and-tokens" },
+                { text: "Data source", link: "/guides/grafana/data-source" },
+                { text: "Admin pages", link: "/guides/grafana/admin-pages" },
               ],
             },
             { text: "Export data", link: "/guides/export" },
