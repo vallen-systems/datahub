@@ -166,9 +166,10 @@ export class QueryTooLargeError extends Error {
 }
 
 export class QueryTimeoutError extends Error {
-  constructor(timeout: Milliseconds) {
+  constructor(timeout: Milliseconds, options?: ErrorOptions) {
     super(
-      `Query exceeded the ${timeout / 1000} s limit; narrow the range, filter the tags or select fewer fields`,
+      `Timed out after ${timeout / 1000} s; narrow the range, filter the tags or select fewer fields`,
+      options,
     );
     this.name = "QueryTimeoutError";
   }

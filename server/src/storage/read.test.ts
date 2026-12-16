@@ -1,31 +1,35 @@
-import { expect, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 import {
   ColumnKindError,
   IncompatibleAggregateFnError,
+  QueryAbortedError,
+  QueryTimeoutError,
   UnavailableError,
   UnknownColumnError,
   UnknownDatabaseError,
   UnknownTableError,
 } from "#errors.ts";
 import { columnFrom, field, tag } from "#test-utils.ts";
-import type { ColumnName, DatabaseName, Microseconds, TableName } from "#types.ts";
+import type { ColumnName, DatabaseName, Microseconds, Milliseconds, TableName } from "#types.ts";
 import { toEpochMicroseconds } from "#utils.ts";
 import { createSqlClient, type SqlClient } from "./client.ts";
 import type { Aggregation } from "./query/types.ts";
 import { BATCH_POINTS, read, type ReadQuery } from "./read.ts";
-import { ALL_TIME, batchOf, createTable, readRows, test, writeData } from "./test-utils/index.ts";
+import {
+  ALL_TIME,
+  batchOf,
+  busyBackends,
+  createTable,
+  fillBatches,
+  readAll,
+  readRows,
+  test,
+  writeData,
+} from "./test-utils/index.ts";
 
 const SENSORS = "sensors" as TableName;
+const TIMEOUT = 10_000 as Milliseconds;
 const TEN_US = 10 as Microseconds;
-
-/** Client backends other than this one in a transaction: one held open or a query running. */
-function busyBackends(sql: SqlClient) {
-  return sql`
-    SELECT state, query FROM pg_stat_activity
-    WHERE backend_type = 'client backend' AND datname = current_database()
-      AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
-  `;
-}
 
 test("an unknown database or table is refused", async ({ sql, database }) => {
   await expect(readRows(sql, "nope" as DatabaseName, SENSORS)).rejects.toThrow(
@@ -47,10 +51,15 @@ test("select reads only the named fields, in request order", async ({ sql, datab
   );
 
   const select = ["c", "a"] as ColumnName[];
-  const { columns, rows } = await read(sql, { database, table: SENSORS, range: ALL_TIME, select });
+  const { columns, rows } = await readAll(sql, {
+    database,
+    table: SENSORS,
+    range: ALL_TIME,
+    select,
+  });
   expect(columns.map(({ name }) => name)).toEqual(["site", "c", "a"]);
   // Time 1 holds only `b`.
-  expect(await Array.fromAsync(rows)).toEqual([[0, "x", 3, 1]]);
+  expect(rows).toEqual([[0, "x", 3, 1]]);
 });
 
 test("rows are ordered by time, then tag set id", async ({ sql, database }) => {
@@ -104,7 +113,7 @@ test("aggregates per interval and tag set", async ({ sql, database }) => {
     { fn: "count", column: "b" },
     { fn: "last", column: "a" },
   ] as Aggregation[];
-  const { columns, rows } = await read(sql, {
+  const { columns, rows } = await readAll(sql, {
     database,
     table: SENSORS,
     range,
@@ -118,7 +127,7 @@ test("aggregates per interval and tag set", async ({ sql, database }) => {
     { kind: "field", name: "count(b)", type: "int64" },
     { kind: "field", name: "last(a)", type: "int32" },
   ]);
-  expect(await Array.fromAsync(rows)).toEqual([
+  expect(rows).toEqual([
     [0, "x", 2, null, 0, 2],
     [0, "y", 5, null, 0, 5],
     [10, "x", 3, 30, 1, 1],
@@ -142,7 +151,7 @@ test("intervals align to 2000-01-03Z, a Monday; a point at `to` is excluded", as
     ),
   );
   const range = { from: Temporal.Instant.from(times[0]!), to: Temporal.Instant.from(times[2]!) };
-  const { rows } = await read(sql, {
+  const { rows } = await readAll(sql, {
     database,
     table: SENSORS,
     range,
@@ -150,9 +159,7 @@ test("intervals align to 2000-01-03Z, a Monday; a point at `to` is excluded", as
     select: [{ fn: "count", column: "a" }] as Aggregation[],
   });
   // From the Unix epoch, a Thursday, the bucket would start on 1999-12-30.
-  expect(await Array.fromAsync(rows)).toEqual([
-    [toEpochMicroseconds(Temporal.Instant.from("2000-01-03T00:00:00Z")), 2],
-  ]);
+  expect(rows).toEqual([[toEpochMicroseconds(Temporal.Instant.from("2000-01-03T00:00:00Z")), 2]]);
 });
 
 test("a pre-aggregate re-aggregates with its own function, count as a sum, 0 over no points", async ({
@@ -172,7 +179,7 @@ test("a pre-aggregate re-aggregates with its own function, count as a sum, 0 ove
     { fn: "max", column: "max(RMSS)" },
     { fn: "count", column: "count(RMSS)" },
   ] as Aggregation[];
-  const { columns, rows } = await read(sql, {
+  const { columns, rows } = await readAll(sql, {
     database,
     table: SENSORS,
     range: ALL_TIME,
@@ -180,7 +187,7 @@ test("a pre-aggregate re-aggregates with its own function, count as a sum, 0 ove
     select,
   });
   expect(columns.map(({ name }) => name)).toEqual(["max(max(RMSS))", "count(count(RMSS))"]);
-  expect(await Array.fromAsync(rows)).toEqual([
+  expect(rows).toEqual([
     [0, 7, 9],
     [10, 2, 0],
   ]);
@@ -205,31 +212,17 @@ test.for([
     IncompatibleAggregateFnError,
   ],
 ] as [string, object, new (...args: never[]) => Error][])(
-  "%s in select is refused",
+  "%s in select is refused, freeing the connection",
   async ([, selection, error], { sql, database }) => {
     await createTable(sql, database, {
       name: SENSORS,
       columns: [tag("site"), field("a"), columnFrom("RMSS", "max")],
     });
     const query = { database, table: SENSORS, range: ALL_TIME, ...selection } as ReadQuery;
-    await expect(read(sql, query)).rejects.toThrow(error);
+    await expect(readAll(sql, query)).rejects.toThrow(error);
     expect(await busyBackends(sql)).toEqual([]);
   },
 );
-
-test.for([
-  ["before the first next()", () => {}],
-  ["during a fetch", (rows: AsyncIterator<unknown>) => void rows.next()],
-] as const)("return() %s ends the read", async ([, before], { sql, database }) => {
-  await createTable(sql, database, { name: SENSORS, columns: [field("value")] });
-  // Past two cursor batches, so the one fetched ahead leaves the cursor open.
-  const time = Array.from({ length: 2 * BATCH_POINTS + 1 }, (_, i) => i);
-  await writeData(sql, database, batchOf(SENSORS, time, { value: time }));
-  const { rows } = await read(sql, { database, table: SENSORS, range: ALL_TIME });
-  before(rows);
-  await rows.return();
-  expect(await busyBackends(sql)).toEqual([]);
-});
 
 test("a row split across batches is joined", async ({ sql, database }) => {
   // 3 fields per row and a batch size not divisible by 3: the first batch boundary splits a row.
@@ -253,38 +246,114 @@ test("rows at either end of the wire's years read back", async ({ sql, database 
   const time = [from, to.subtract({ seconds: 1 })].map(toEpochMicroseconds);
   await createTable(sql, database, { name: SENSORS, columns: [field("value")] });
   await writeData(sql, database, batchOf(SENSORS, time, { value: [1, 2] }));
-  const { rows } = await read(sql, { database, table: SENSORS, range: { from, to } });
-  expect(await Array.fromAsync(rows)).toEqual([
+  const { rows } = await readAll(sql, { database, table: SENSORS, range: { from, to } });
+  expect(rows).toEqual([
     [time[0], 1],
     [time[1], 2],
   ]);
 });
 
-test("a backend terminated between cursor batches fails the read", async ({
-  sql,
-  database,
-  postgresUrl,
-}) => {
-  const time = Array.from({ length: 3 * BATCH_POINTS }, (_, i) => i);
-  await createTable(sql, database, { name: SENSORS, columns: [field("value")] });
-  await writeData(sql, database, batchOf(SENSORS, time, { value: time }));
-  const { promise: lost, resolve: onclose } = Promise.withResolvers<void>();
-  const reader = createSqlClient(postgresUrl, { max: 1, onclose: () => onclose() });
-  try {
-    const { rows } = await read(reader, { database, table: SENSORS, range: ALL_TIME });
-    for (let i = 0; i < BATCH_POINTS / 2; i++) await rows.next();
-    await sql`
-      SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-      WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
-    `;
-    // Processed before the next fetch is sent: the window where the loss went unnoticed.
-    await lost;
+describe("read", () => {
+  const BATCHES = 3;
+  const QUERY = (database: DatabaseName): ReadQuery => ({
+    database,
+    table: SENSORS,
+    range: ALL_TIME,
+  });
 
-    const err = await Array.fromAsync(rows).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(UnavailableError);
+  const fill = (sql: SqlClient, database: DatabaseName) =>
+    fillBatches(sql, database, SENSORS, BATCHES);
+
+  test.for([
+    ["drained", (rows: ReadableStream) => Array.fromAsync(rows)],
+    [
+      "cancelled mid-stream",
+      async (rows: ReadableStream) => {
+        const reader = rows.getReader();
+        await reader.read();
+        await reader.cancel();
+      },
+    ],
+  ] as const)("%s, the stream has freed its connection", async ([, end], { sql, database }) => {
+    await fill(sql, database);
+    const { rows } = await read(sql, QUERY(database), { timeout: TIMEOUT });
+    await end(rows);
+    expect(await busyBackends(sql)).toEqual([]);
+  });
+
+  test("an empty read resolves with its columns and no batches", async ({ sql, database }) => {
+    await createTable(sql, database, { name: SENSORS, columns: [field("value")] });
+    const { columns, rows } = await read(sql, QUERY(database), { timeout: TIMEOUT });
+    expect(columns.map((c) => c.name)).toEqual(["value"]);
+    expect(await Array.fromAsync(rows)).toEqual([]);
+  });
+
+  test("a probe resolves its columns without scanning and frees the connection", async ({
+    sql,
+    database,
+  }) => {
+    await fill(sql, database);
+    await sql.begin(async (tx) => {
+      await tx`LOCK TABLE data IN ACCESS EXCLUSIVE MODE`;
+      // A scan would wait on the lock, then time out.
+      const { columns } = await read(sql, QUERY(database), {
+        probe: true,
+        timeout: 300 as Milliseconds,
+      });
+      expect(columns.map((c) => c.name)).toEqual(["value"]);
+    });
+    expect(await busyBackends(sql)).toEqual([]);
+  });
+
+  test("a first fetch past the timeout rejects and frees the connection", async ({
+    sql,
+    database,
+  }) => {
+    await fill(sql, database);
+    await sql.begin(async (tx) => {
+      await tx`LOCK TABLE data IN ACCESS EXCLUSIVE MODE`;
+      const reading = read(sql, QUERY(database), { timeout: 300 as Milliseconds });
+      await expect(reading).rejects.toThrow(QueryTimeoutError);
+    });
+    expect(await busyBackends(sql)).toEqual([]);
+  });
+
+  test("a read queued for a connection is withdrawn by its signal", async ({
+    sql,
+    database,
+    postgresUrl,
+  }) => {
+    await fill(sql, database);
+    const one = createSqlClient(postgresUrl, { max: 1 });
+    const held = Promise.withResolvers<void>();
+    const holding = one.begin(() => held.promise);
+    try {
+      const abort = new AbortController();
+      const reading = read(one, QUERY(database), { timeout: TIMEOUT, signal: abort.signal });
+      await expect.poll(() => one.stats.waiting).toBe(1);
+      abort.abort();
+      await expect(reading).rejects.toThrow(QueryAbortedError);
+    } finally {
+      held.resolve();
+      await holding;
+      await one.end();
+    }
+  });
+
+  test("a consumer that stops pulling loses its connection to the idle timeout", async ({
+    sql,
+    database,
+    postgresUrl,
+  }) => {
+    await fill(sql, database);
+    await using reader = createSqlClient(postgresUrl, {
+      max: 1,
+      connection: { idle_in_transaction_session_timeout: 1_000 },
+    });
+    const { rows } = await read(reader, QUERY(database), { timeout: TIMEOUT });
     await vi.waitUntil(async () => (await busyBackends(sql)).length === 0, { timeout: 5_000 });
-    expect(await readRows(reader, database, SENSORS)).toHaveLength(time.length);
-  } finally {
-    await reader.end();
-  }
+    // The batches already in, then the fetch on the lost connection.
+    await expect(Array.fromAsync(rows)).rejects.toThrow(UnavailableError);
+    expect(await reader`SELECT 1 AS one`).toEqual([{ one: 1 }]);
+  });
 });

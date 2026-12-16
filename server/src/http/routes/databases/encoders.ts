@@ -1,14 +1,44 @@
-import type { ReadResult } from "#storage/index.ts";
+import type { ReadRow } from "#storage/index.ts";
 import type { Column } from "#types.ts";
 import { TimeFormatter } from "#utils.ts";
 
 export type Encoder = {
   contentType: string;
-  encode(result: ReadResult): AsyncGenerator<string>;
+  /** Errors on a row it cannot render, which cancels the rows piped in. */
+  encode(columns: Column[]): TransformStream<ReadRow[], Uint8Array>;
 };
 
 /** Characters per enqueued chunk. */
 const CHUNK_CHARS = 64 * 1024;
+
+/** `header`, each row's `line` joined by `separator`, then `footer`, as UTF-8. A batch ends a chunk. */
+function textStream(
+  header: string,
+  separator: string,
+  footer: string,
+  line: (row: ReadRow) => string,
+): TransformStream<ReadRow[], Uint8Array> {
+  const utf8 = new TextEncoder();
+  let before = "";
+  return new TransformStream({
+    start: (ctrl) => ctrl.enqueue(utf8.encode(header)),
+    transform(batch, ctrl) {
+      let chunk = "";
+      for (const row of batch) {
+        chunk += before + line(row);
+        before = separator;
+        if (chunk.length >= CHUNK_CHARS) {
+          ctrl.enqueue(utf8.encode(chunk));
+          chunk = "";
+        }
+      }
+      if (chunk) ctrl.enqueue(utf8.encode(chunk));
+    },
+    flush: (ctrl) => {
+      if (footer) ctrl.enqueue(utf8.encode(footer));
+    },
+  });
+}
 
 function toObject(columns: Column[], time: string, values: (string | number | null)[]) {
   const row: Record<string, string | number | boolean | null> = { time };
@@ -22,19 +52,11 @@ function toObject(columns: Column[], time: string, values: (string | number | nu
 /** A JSON array, row by row. */
 export const json: Encoder = {
   contentType: "application/json",
-  async *encode({ columns, rows }) {
+  encode(columns) {
     const formatter = new TimeFormatter();
-    let chunk = "[";
-    let separator = "";
-    for await (const [time, ...values] of rows) {
-      chunk += separator + JSON.stringify(toObject(columns, formatter.format(time), values));
-      separator = ",";
-      if (chunk.length >= CHUNK_CHARS) {
-        yield chunk;
-        chunk = "";
-      }
-    }
-    yield `${chunk}]`;
+    return textStream("[", ",", "]", ([time, ...values]) =>
+      JSON.stringify(toObject(columns, formatter.format(time), values)),
+    );
   },
 };
 
@@ -58,17 +80,12 @@ function toCell(column: Column, value: string | number | null): string {
  */
 export const csv: Encoder = {
   contentType: "text/csv; charset=utf-8; header=present",
-  async *encode({ columns, rows }) {
+  encode(columns) {
     const formatter = new TimeFormatter();
-    let chunk = ["time", ...columns.map((c) => c.name)].join(",") + "\n";
-    for await (const [time, ...values] of rows) {
+    const header = ["time", ...columns.map((c) => c.name)].join(",") + "\n";
+    return textStream(header, "", "", ([time, ...values]) => {
       const cells = values.map((v, i) => toCell(columns[i]!, v));
-      chunk += [formatter.format(time), ...cells].join(",") + "\n";
-      if (chunk.length >= CHUNK_CHARS) {
-        yield chunk;
-        chunk = "";
-      }
-    }
-    if (chunk) yield chunk;
+      return [formatter.format(time), ...cells].join(",") + "\n";
+    });
   },
 };

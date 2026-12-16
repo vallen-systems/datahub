@@ -1,4 +1,7 @@
+import { serve } from "@hono/node-server";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import pino from "pino";
 import type { Permission, Token, TokenName } from "#auth.ts";
 import { planWrite, type WritePlan, type Schema, type Storage } from "#storage/index.ts";
@@ -6,6 +9,16 @@ import type { DatabaseName, TableName } from "#types.ts";
 
 /** Every app takes a logger; most tests do not care what it does with the line. */
 export const SILENT_LOGGER = pino({ level: "silent" });
+
+/** A logger that keeps its lines, levels named as in production: `silent` does not muzzle pino. */
+export function captureLogger() {
+  const lines: Record<string, unknown>[] = [];
+  const logger = pino(
+    { level: "trace", formatters: { level: (label) => ({ level: label }) } },
+    { write: (line) => void lines.push(JSON.parse(line)) },
+  );
+  return { logger, lines };
+}
 
 export const AUTH_HEADER = { Authorization: "Bearer test-token" };
 
@@ -68,4 +81,19 @@ export function fakeWrite(schemas: Schema[]) {
         fields: Object.fromEntries(b.fields),
       })),
   });
+}
+
+/** Serves `fetch` on a free loopback port, over a real socket; disposing closes it. */
+export async function listen(
+  fetch: (req: Request) => Response | Promise<Response>,
+): Promise<{ origin: string } & AsyncDisposable> {
+  const server = serve({ fetch, port: 0, hostname: "127.0.0.1" });
+  await once(server, "listening");
+  return {
+    origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    async [Symbol.asyncDispose]() {
+      if ("closeAllConnections" in server) server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
 }

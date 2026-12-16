@@ -3,6 +3,7 @@ import {
   ColumnKindError,
   DuplicateDatabaseError,
   IncompatibleAggregateFnError,
+  QueryTimeoutError,
   UnavailableError,
   UnknownColumnError,
   UnknownDatabaseError,
@@ -17,6 +18,7 @@ import type {
   ColumnName,
   DatabaseName,
   EpochMicroseconds,
+  Milliseconds,
   Table,
   TableName,
 } from "#types.ts";
@@ -171,6 +173,23 @@ describe("GET /:database/tables/:table/tags", () => {
   });
 });
 
+/** Rows as `Storage.read` streams them, then `end`: close, an error, or open (never ends). */
+function rowsOf(batches: ReadRow[][] = [], end: "close" | "open" | Error = "close") {
+  const cancel = vi.fn<() => void>();
+  const rows = new ReadableStream<ReadRow[]>(
+    {
+      start(ctrl) {
+        for (const batch of batches) ctrl.enqueue(batch);
+        if (end === "close") ctrl.close();
+        else if (end instanceof Error) ctrl.error(end);
+      },
+      cancel,
+    },
+    { highWaterMark: 0 },
+  );
+  return { rows, cancel };
+}
+
 describe("GET /:database/tables/:table/data", () => {
   const path = `/${DATABASE}/tables/sensors/data`;
   const range = "from=2020-01-01T00:00:00Z&to=2020-01-02T00:00:00Z";
@@ -178,11 +197,8 @@ describe("GET /:database/tables/:table/data", () => {
   test.each([
     ["json", "", "application/json"],
     ["csv", "&format=csv", "text/csv; charset=utf-8; header=present"],
-  ])("HEAD (%s) checks the table without reading rows", async (_, format, type) => {
-    const rows = (async function* () {})();
-    const next = vi.spyOn(rows, "next");
-    const end = vi.spyOn(rows, "return");
-    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
+  ])("HEAD (%s) probes the read and sends the content type", async (_, format, type) => {
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: rowsOf().rows });
     const res = await app.request(`${path}?${range}${format}`, {
       method: "HEAD",
       headers: AUTH_HEADER,
@@ -190,8 +206,7 @@ describe("GET /:database/tables/:table/data", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe(type);
     expect(await res.text()).toBe("");
-    expect(next).not.toHaveBeenCalled();
-    expect(end).toHaveBeenCalled();
+    expect(vi.mocked(mockStorage.read).mock.calls[0]?.[1]).toMatchObject({ probe: true });
   });
 
   test.each([
@@ -200,10 +215,7 @@ describe("GET /:database/tables/:table/data", () => {
   ])(
     "GET (%s) of no rows sends its content type and an empty result",
     async (_, format, type, body) => {
-      vi.mocked(mockStorage.read).mockResolvedValue({
-        columns: [],
-        rows: (async function* () {})(),
-      });
+      vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: rowsOf().rows });
       const res = await app.request(`${path}?${range}${format}`, { headers: AUTH_HEADER });
       expect(res.headers.get("content-type")).toBe(type);
       expect(await res.text()).toBe(body);
@@ -234,6 +246,9 @@ describe("GET /:database/tables/:table/data", () => {
     [new UnknownColumnError("sensors", "x"), 422],
     [new ColumnKindError("sensors", "site", "field"), 422],
     [new IncompatibleAggregateFnError("avg", "max"), 422],
+    // Before the 200: `read` resolves after the first batch.
+    [new UnavailableError(), 503],
+    [new QueryTimeoutError(60_000 as Milliseconds), 504],
   ])("returns %s as %i", async (err, status) => {
     vi.mocked(mockStorage.read).mockRejectedValue(err);
     const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
@@ -241,16 +256,17 @@ describe("GET /:database/tables/:table/data", () => {
     expect(await res.json()).toMatchObject({ message: err.message });
   });
 
-  test("passes `select` entries in request order", async () => {
-    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: (async function* () {})() });
+  test("passes `select` entries in request order, the timeout and the request's signal", async () => {
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: rowsOf().rows });
     await app.request(`${path}?${range}&select=b,a&select=c`, { headers: AUTH_HEADER });
     expect(mockStorage.read).toHaveBeenCalledWith(
       expect.objectContaining({ select: ["b", "a", "c"] }),
+      { timeout: 120_000, signal: expect.any(AbortSignal), probe: false },
     );
   });
 
   test("passes `interval` as µs and each entry as its outermost call", async () => {
-    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: (async function* () {})() });
+    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows: rowsOf().rows });
     await app.request(`${path}?${range}&interval=2h&select=max(max(A)),count(B)`, {
       headers: AUTH_HEADER,
     });
@@ -262,6 +278,7 @@ describe("GET /:database/tables/:table/data", () => {
           { fn: "count", column: "B" },
         ],
       }),
+      expect.anything(),
     );
   });
 
@@ -270,69 +287,37 @@ describe("GET /:database/tables/:table/data", () => {
     // Less the header and the empty string after the last line break.
     ["csv", "&format=csv", (body: string) => body.split("\n").length - 2],
   ])("rows beyond one chunk all arrive (%s)", async (_, format, count) => {
-    const rows = (async function* (): AsyncGenerator<ReadRow> {
-      for (let i = 0; i < 3_000; i++) yield [i as EpochMicroseconds];
-    })();
+    const batch = Array.from({ length: 3_000 }, (_, i): ReadRow => [i as EpochMicroseconds]);
+    const { rows } = rowsOf([batch.slice(0, 1_000), batch.slice(1_000)]);
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
     const res = await app.request(`${path}?${range}${format}`, { headers: AUTH_HEADER });
     expect(count(await res.text())).toBe(3_000);
   });
 
-  test("a query that fails before its first row answers 503", async () => {
-    const rows = (async function* () {})();
-    vi.spyOn(rows, "next").mockRejectedValue(new UnavailableError());
-    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
-    const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
-    expect(res.status).toBe(503);
-  });
-
-  test("a client gone during the first row answers 499 and ends the read", async () => {
-    const controller = new AbortController();
-    const rows = (async function* (): AsyncGenerator<ReadRow> {
-      controller.abort();
-      yield [0 as EpochMicroseconds];
-    })();
-    const end = vi.spyOn(rows, "return");
-    vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
-    const res = await app.request(`${path}?${range}`, {
-      headers: AUTH_HEADER,
-      signal: controller.signal,
-    });
-    expect(res.status).toBe(499);
-    expect(end).toHaveBeenCalled();
-  });
-
-  test("an encoder failing on the first row ends the read", async () => {
-    const rows = (async function* (): AsyncGenerator<ReadRow> {
-      // A value without a column: the CSV encoder throws on it.
-      yield [0 as EpochMicroseconds, 1];
-      yield [1 as EpochMicroseconds, 1];
-    })();
-    const end = vi.spyOn(rows, "return");
+  test("an encoder that fails cuts the response short and cancels the rows", async () => {
+    // A value without a column: the CSV encoder throws on it.
+    const { rows, cancel } = rowsOf([[[0 as EpochMicroseconds, 1]]], "open");
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
     const res = await app.request(`${path}?${range}&format=csv`, { headers: AUTH_HEADER });
     await expect(res.text()).rejects.toThrow();
-    expect(end).toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalled();
   });
 
   test("a failed read cuts the response short", async () => {
-    const rows = (async function* (): AsyncGenerator<ReadRow> {
-      yield [0 as EpochMicroseconds];
-      throw new Error("boom");
-    })();
+    const { rows } = rowsOf([[[0 as EpochMicroseconds]]], new Error("boom"));
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
     const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
     await expect(res.text()).rejects.toThrow("boom");
   });
 
-  test("cancelling the response ends the read", async () => {
-    const rows = (async function* () {})();
-    const end = vi.spyOn(rows, "return");
+  test("cancelling the response cancels the rows", async () => {
+    const { rows, cancel } = rowsOf([], "open");
     vi.mocked(mockStorage.read).mockResolvedValue({ columns: [], rows });
     const res = await app.request(`${path}?${range}`, { headers: AUTH_HEADER });
     await res.body!.cancel();
-    expect(end).toHaveBeenCalled();
+    // Through the pipes, a few ticks later.
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
   });
 });
 
