@@ -38,6 +38,8 @@ export function createSqlClient(url: string, options: SqlClientOptions = {}): Sq
     connection: {
       // Gives up on any lock wait (55P03); `SET LOCAL` overrides it per transaction.
       lock_timeout: 2_000,
+      // Ends a transaction left idle this long, such as a read nobody pulls: a leak, not a pause.
+      idle_in_transaction_session_timeout: 600_000,
       ...options.connection,
       DateStyle: "ISO",
     },
@@ -119,6 +121,11 @@ export function isStatementTimeout(err: unknown): boolean {
   return isSqlState(err, "57014");
 }
 
+/** A 57014 from the server or from postgres.js, whose own is not a `PostgresError`. */
+function isQueryCanceled(err: unknown): boolean {
+  return err instanceof Error && "code" in err && err.code === "57014";
+}
+
 type Pending<T> = Promise<T> & { cancel: () => Promise<void> };
 
 /**
@@ -190,7 +197,7 @@ export async function withStatementTimeout<T>(
     // Only `fn` can hit the cap. A 57014 out of the enclosing COMMIT or ROLLBACK is a late
     // CancelRequest landing, not a deadline.
     return fn(tx).catch((err: unknown) => {
-      if (isStatementTimeout(err)) throw new QueryTimeoutError(timeout);
+      if (isStatementTimeout(err)) throw new QueryTimeoutError(timeout, { cause: err });
       throw err;
     });
   });
@@ -228,4 +235,40 @@ export function isTransientError(err: unknown): boolean {
     typeof err.code === "string" &&
     TRANSIENT_CODES.has(err.code)
   );
+}
+
+/**
+ * `sql.begin` without a callback, until postgres.js has one: disposing rolls it back. `signal`
+ * withdraws it while queued, rejecting with `QueryAbortedError`.
+ */
+export async function openTransaction(
+  sql: SqlClient,
+  mode: string,
+  signal?: AbortSignal,
+): Promise<AsyncDisposable & { tx: TransactionSql }> {
+  const opened = Promise.withResolvers<TransactionSql>();
+  const disposed = Promise.withResolvers<void>();
+  const transaction = sql
+    .begin(mode, async (tx) => {
+      opened.resolve(tx);
+      await disposed.promise;
+      await tx.rollback();
+    })
+    .signal(signal);
+  // Also keeps a failure after `opened`, e.g. a connection lost while idle, from going unhandled.
+  transaction.catch((err: unknown) => {
+    // Before the lease no statement ran, so a 57014 is the withdrawal.
+    opened.reject(
+      signal?.aborted && isQueryCanceled(err)
+        ? new QueryAbortedError(signal.reason, { cause: err })
+        : err,
+    );
+  });
+  return {
+    tx: await opened.promise,
+    [Symbol.asyncDispose]: async () => {
+      disposed.resolve();
+      await transaction.catch(() => {});
+    },
+  };
 }

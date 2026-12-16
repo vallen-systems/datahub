@@ -9,7 +9,7 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { asHttpError } from "#http/error.ts";
-import { createOperation, createRouter } from "#http/factory.ts";
+import { createOperation, createRouter, timeoutProblem } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
@@ -67,7 +67,7 @@ export function createQueryRoute(storage: QueryPort) {
           422,
           "The query names an unknown database, table or column, or cannot run.",
         ),
-        504: problemContent(504, "The query took too long."),
+        504: timeoutProblem(QUERY_TIMEOUT),
       },
     }),
     async (c) => {

@@ -3,10 +3,12 @@ import { createRoute, OpenAPIHono, type RouteConfig, type z } from "@hono/zod-op
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { methodNotAllowed } from "hono/method-not-allowed";
-import { UnavailableError } from "#errors.ts";
+import { QueryTimeoutError, UnavailableError } from "#errors.ts";
 import { bodyDecompression } from "#http/middleware/decompression.ts";
 import { requestLogger, type LoggerEnv } from "#http/middleware/logger.ts";
+import { stallTimeout } from "#http/middleware/stall-timeout.ts";
 import type { Logger } from "#logger.ts";
+import type { Milliseconds } from "#types.ts";
 import {
   createValidationProblemResponse,
   errorHandler,
@@ -44,6 +46,17 @@ const MAX_BODY_SIZE = 1024 * 1024; // 1 MiB, inclusive
 const BODY_LIMIT_DETAIL = `Body exceeds the ${MAX_BODY_SIZE} byte limit`;
 
 /**
+ * A client that stops reading a response is dropped after about twice this, freeing what streams
+ * it. Well under storage's idle-transaction limit, so a stalled export ends here first.
+ */
+const STALL_TIMEOUT = 15_000 as Milliseconds;
+
+export type AppOptions = {
+  /** Tests shorten it. */
+  stallTimeout?: Milliseconds;
+};
+
+/**
  * Shared harness for the real app and route test apps, so none forgets the error and not-found
  * handlers, the 405 or the logger. The handlers are read at dispatch time, so routes added after
  * this call are covered.
@@ -57,8 +70,9 @@ const BODY_LIMIT_DETAIL = `Body exceeds the ${MAX_BODY_SIZE} byte limit`;
  *   decompressed bytes.
  * - Decompression before auth too, so an unkeyed caller can make the server inflate about
  *   `MAX_BODY_SIZE`, no more.
+ * - Stall timeout first, so it starts only after every other middleware has finished.
  */
-export function createBaseApp(logger: Logger) {
+export function createBaseApp(logger: Logger, options: AppOptions = {}) {
   const bodySizeLimit = bodyLimit({
     maxSize: MAX_BODY_SIZE,
     onError: () => {
@@ -69,6 +83,7 @@ export function createBaseApp(logger: Logger) {
   return app
     .onError(errorHandler)
     .notFound(notFoundHandler)
+    .use(stallTimeout(options.stallTimeout ?? STALL_TIMEOUT))
     .use(requestLogger(logger))
     .use(errorNormalizer)
     .use(methodNotAllowed({ app, onMethodNotAllowed: methodNotAllowedHandler }))
@@ -153,6 +168,13 @@ const UNAVAILABLE_PROBLEM = {
   }),
   headers: RETRY_AFTER_HEADER,
 };
+
+/** Answered by every route that caps its query at `timeout`. */
+export function timeoutProblem(timeout: Milliseconds) {
+  return problemContent(504, "The query took too long.", {
+    default: { detail: new QueryTimeoutError(timeout).message },
+  });
+}
 
 /**
  * Documents the 400/413/415 the runtime answers for `request`: 400 from `defaultHook`, 413 from

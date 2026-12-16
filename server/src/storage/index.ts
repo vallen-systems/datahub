@@ -37,8 +37,7 @@ function guard<S>(sql: S): Run<S> {
 /**
  * Every storage operation the rest of the application can perform, bound to the pools.
  * Each method delegates to a domain module in `./`, which take the handle as their first argument.
- * Transient driver failures surface as `UnavailableError`, including those `read` rows raise while
- * draining.
+ * Transient driver failures surface as `UnavailableError`.
  */
 export class Storage {
   /** Plain queries only, so auth never queues behind a lease. Typed `Sql`: no `begin` or `reserve`. */
@@ -123,8 +122,11 @@ export class Storage {
     return this.leased((sql) => runQuery(sql, query, options));
   }
 
-  read(query: ReadQuery): Promise<ReadResult> {
-    return this.leased((sql) => read(sql, query));
+  read(
+    query: ReadQuery,
+    options: { timeout: Milliseconds; signal?: AbortSignal; probe?: boolean },
+  ): Promise<ReadResult> {
+    return this.leased((sql) => read(sql, query, options));
   }
 }
 

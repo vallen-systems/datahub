@@ -4,19 +4,19 @@ import {
   ColumnKindError,
   DuplicateDatabaseError,
   IncompatibleAggregateFnError,
-  QueryAbortedError,
+  QueryTimeoutError,
   UnknownColumnError,
   UnknownDatabaseError,
   UnknownTableError,
 } from "#errors.ts";
 import { asHttpError } from "#http/error.ts";
-import { createOperation, createRouter, MCP_TOOL } from "#http/factory.ts";
+import { createOperation, createRouter, MCP_TOOL, timeoutProblem } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
-import { streamChunks } from "#http/stream.ts";
 import type { StoragePort } from "#storage/index.ts";
+import type { Milliseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
 import { csv, json } from "./encoders.ts";
 import {
@@ -50,6 +50,9 @@ const UNKNOWN_TABLE = problemContent(404, "The database or table does not exist.
   "unknown-name": { detail: "Unknown database: plant-a" },
   "unknown-table": { detail: "Unknown table: sensors" },
 });
+
+/** Per batch: a slow first batch answers 504, a later one fails the stream. */
+const EXPORT_TIMEOUT = 120_000 as Milliseconds;
 
 /** Keyed by `format`; a format missing here fails typecheck at the lookup. */
 const ENCODERS = { json, csv };
@@ -251,6 +254,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
             },
           },
         ),
+        504: timeoutProblem(EXPORT_TIMEOUT),
       },
     }),
     async (c) => {
@@ -258,36 +262,25 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       const { format, ...query } = c.req.valid("query");
       const database = requireDatabase(c, requested);
       try {
-        const result = await storage.read({ database, table, ...query });
+        // Hono routes HEAD here and drops the body. HTTP clients probe with one before a GET.
+        const probe = c.req.method === "HEAD";
+        // Resolves after the first batch, so early failures still set the status.
+        const { columns, rows } = await storage.read(
+          { database, table, ...query },
+          { timeout: EXPORT_TIMEOUT, signal: c.req.raw.signal, probe },
+        );
         const encoder = ENCODERS[format];
         const headers = { "Content-Type": encoder.contentType };
-        // Hono routes HEAD here and drops the body. HTTP clients probe with one before a GET.
-        if (c.req.method === "HEAD") {
-          await result.rows.return();
+        if (probe) {
           return c.body(null, 200, headers);
         }
-        // Before the 200: a query that fails to start answers 503.
-        const first = await result.rows.next();
-        // node-server never cancels a closed socket's body: the rows would hold their connection.
-        const { signal } = c.req.raw;
-        if (signal.aborted) {
-          await result.rows.return();
-          throw new QueryAbortedError(signal.reason);
-        }
-        const rows = (async function* () {
-          // An encoder that throws on the first row ends only this wrapper.
-          try {
-            if (!first.done) yield first.value;
-            yield* result.rows;
-          } finally {
-            await result.rows.return();
-          }
-        })();
-        return c.body(streamChunks(result.rows, encoder.encode({ ...result, rows })), 200, headers);
+        // node-server cancels the body when the client leaves, even before sending it.
+        return c.body(rows.pipeThrough(encoder.encode(columns)), 200, headers);
       } catch (err) {
         throw asHttpError(err, {
           404: [UnknownDatabaseError, UnknownTableError],
           422: [UnknownColumnError, ColumnKindError, IncompatibleAggregateFnError],
+          504: [QueryTimeoutError],
         });
       }
     },

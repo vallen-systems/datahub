@@ -8,18 +8,18 @@ import { createTokensRoute } from "#http/routes/tokens/index.ts";
 import { createVjsonRoute } from "#http/routes/vjson/index.ts";
 import type { Logger } from "#logger.ts";
 import type { Storage } from "#storage/index.ts";
-import { createBaseApp } from "./factory.ts";
+import { createBaseApp, type AppOptions } from "./factory.ts";
 import { createHealthRoute } from "./routes/health.ts";
 
 const API_BASE = "/v1";
 const VJSON_BASE = "/upload/vjson/v1";
 const INFLUX_BASE = "/influx";
 
-export function createApp(storage: Storage, logger: Logger) {
+export function createApp(storage: Storage, logger: Logger, options?: AppOptions) {
   // `$` restores the OpenAPIHono type the inherited `.get`/`.all` links erase — around the finished
   // chain, since a mid-chain restore would not survive the next one.
   const app = $(
-    createBaseApp(logger)
+    createBaseApp(logger, options)
       .route("/", createHealthRoute())
       .route(`${API_BASE}/tokens`, createTokensRoute(storage))
       .route(`${API_BASE}/databases`, createDatabasesRoute(storage))

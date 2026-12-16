@@ -2,9 +2,15 @@ import type postgres from "postgres";
 import { describe, expect, vi } from "vitest";
 import { QueryAbortedError, QueryTimeoutError } from "#errors.ts";
 import type { Milliseconds } from "#types.ts";
-import { abortable, createSqlClient, isTransientError, withStatementTimeout } from "./client.ts";
+import {
+  abortable,
+  createSqlClient,
+  isTransientError,
+  openTransaction,
+  withStatementTimeout,
+} from "./client.ts";
 import { listDatabases } from "./databases.ts";
-import { test } from "./test-utils/index.ts";
+import { busyBackends, test } from "./test-utils/index.ts";
 
 const SLEEP = "SELECT pg_sleep(10)";
 
@@ -121,6 +127,29 @@ describe("withStatementTimeout", () => {
     controller.abort();
 
     await expect(result).rejects.toThrow(QueryAbortedError);
+  });
+});
+
+describe("openTransaction", () => {
+  const MODE = "read write";
+
+  test("stays open until disposed, which rolls it back", async ({ sql }) => {
+    const open = await openTransaction(sql, MODE);
+    await open.tx`CREATE TABLE held ()`;
+    expect(await busyBackends(sql)).toHaveLength(1);
+    await open[Symbol.asyncDispose]();
+    expect(await busyBackends(sql)).toEqual([]);
+    expect(await sql`SELECT to_regclass('held') AS held`).toEqual([{ held: null }]);
+  });
+
+  test("disposing resolves after the connection was lost", async ({ sql }) => {
+    const open = await openTransaction(sql, MODE);
+    await sql`
+      SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+      WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
+    `;
+    await open[Symbol.asyncDispose]();
+    expect(await sql`SELECT 1 AS one`).toEqual([{ one: 1 }]);
   });
 });
 

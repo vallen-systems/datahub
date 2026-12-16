@@ -1,26 +1,31 @@
 import assert from "node:assert/strict";
-import { test as base, inject, vi } from "vitest";
+import { test as baseTest, inject, vi } from "vitest";
+import { field } from "#test-utils.ts";
 import type {
   ColumnName,
   DatabaseName,
   EpochMicroseconds,
+  Milliseconds,
   Table,
   TableName,
   TagSet,
 } from "#types.ts";
 import { toEpochMicroseconds } from "#utils.ts";
-import { createSqlClient, type SqlClient } from "../client.ts";
+import { createSqlClient, type Sql, type SqlClient } from "../client.ts";
 import { createDatabase } from "../databases.ts";
 import type { TimeRange } from "../query/types.ts";
-import { read, type ReadRow } from "../read.ts";
+import { BATCH_POINTS, read, type ReadQuery, type ReadResult, type ReadRow } from "../read.ts";
 import { write, type WriteBatch } from "../write.ts";
 import { migrate } from "./postgres.ts";
 
+export const ALL_TIME: TimeRange = {
+  from: Temporal.Instant.from("1970-01-01T00:00:00Z"),
+  to: Temporal.Instant.from("2100-01-01T00:00:00Z"),
+};
+
 /**
- * Empty every table. A backend the test left busy (an open transaction, an undrained read, a racer
- * still running) is ended first and fails this test, so the leak can't block later wipes. The pool
- * drops the dead connection and opens a fresh one. A racer the test never awaited then rejects
- * unhandled, which vitest reports against the run.
+ * Empties every table. A backend the test left busy is ended first and fails the test, so a leak
+ * can't block later wipes. A racer never awaited then rejects unhandled.
  */
 async function wipe(sql: SqlClient): Promise<void> {
   const leaked = await sql<{ state: string; query: string }[]>`
@@ -54,7 +59,7 @@ async function wipe(sql: SqlClient): Promise<void> {
  * its own. Such a client that writes must belong to a test that also asks for `sql`, and must be
  * ended before the test returns.
  */
-export const test = base
+export const test = baseTest
   .extend("postgresUrl", { scope: "worker" }, async () => {
     const provided = inject("postgresUrl");
     assert(provided, "Project lacks storage/test-utils/global-setup.ts");
@@ -81,6 +86,15 @@ export const test = base
     return pool;
   })
   .extend("database", async ({ sql }) => (await createDatabase(sql, "test" as DatabaseName)).name);
+
+/** Client backends other than this one in a transaction: one held open or a query running. */
+export function busyBackends(sql: Sql) {
+  return sql<{ state: string; query: string }[]>`
+    SELECT state, query FROM pg_stat_activity
+    WHERE backend_type = 'client backend' AND datname = current_database()
+      AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
+  `;
+}
 
 /** Resolves once `waiting` backends wait on a lock: the racing calls are queued. */
 export function untilBlocked(sql: SqlClient, waiting = 1): Promise<unknown> {
@@ -121,20 +135,6 @@ export async function writeData(
   return addedRows.get(batch.table)!;
 }
 
-export const ALL_TIME: TimeRange = {
-  from: Temporal.Instant.from("1970-01-01T00:00:00Z"),
-  to: Temporal.Instant.from("2100-01-01T00:00:00Z"),
-};
-
-/** Every row of `table`, through `read`. */
-export async function readRows(
-  sql: SqlClient,
-  database: DatabaseName,
-  table: TableName,
-): Promise<ReadRow[]> {
-  return Array.fromAsync((await read(sql, { database, table, range: ALL_TIME })).rows);
-}
-
 /** A batch for `write`, numeric times in epoch µs; tagless unless `tags` says otherwise. */
 export function batchOf(
   table: string,
@@ -150,6 +150,33 @@ export function batchOf(
     ...(tags && { tags }),
     fields: new Map(Object.entries(fields) as [ColumnName, (number | null)[]][]),
   };
+}
+
+/** `read` drained, the batches joined. */
+export async function readAll(sql: SqlClient, query: ReadQuery): Promise<ReadResult<ReadRow[]>> {
+  const { columns, rows } = await read(sql, query, { timeout: 10_000 as Milliseconds });
+  return { columns, rows: (await Array.fromAsync(rows)).flat() };
+}
+
+/** Every row of `table`, through `read`. */
+export async function readRows(
+  sql: SqlClient,
+  database: DatabaseName,
+  table: TableName,
+): Promise<ReadRow[]> {
+  return (await readAll(sql, { database, table, range: ALL_TIME })).rows;
+}
+
+/** `table` with one field, `value`, over `batches` cursor batches. */
+export async function fillBatches(
+  sql: SqlClient,
+  database: DatabaseName,
+  table: TableName,
+  batches: number,
+): Promise<void> {
+  const time = Array.from({ length: batches * BATCH_POINTS }, (_, i) => i);
+  await createTable(sql, database, { name: table, columns: [field("value")] });
+  await writeData(sql, database, batchOf(table, time, { value: time }));
 }
 
 /** Points across every database. */

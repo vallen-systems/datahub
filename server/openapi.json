@@ -2813,6 +2813,26 @@
                 }
               }
             }
+          },
+          "504": {
+            "description": "The query took too long.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 504,
+                      "title": "Gateway Timeout",
+                      "detail": "Timed out after 120 s; narrow the range, filter the tags or select fewer fields",
+                      "message": "Timed out after 120 s; narrow the range, filter the tags or select fewer fields"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }

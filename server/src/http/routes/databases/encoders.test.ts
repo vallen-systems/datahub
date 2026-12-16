@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { ReadResult, ReadRow } from "#storage/index.ts";
+import type { ReadRow } from "#storage/index.ts";
 import { field, tag } from "#test-utils.ts";
 import type { Column, EpochMicroseconds } from "#types.ts";
 import { csv, json, type Encoder } from "./encoders.ts";
@@ -11,15 +11,13 @@ const ROWS: ReadRow[] = [
 ];
 
 async function encode(encoder: Encoder) {
-  const result: ReadResult = {
-    columns: COLUMNS,
-    rows: (async function* () {
-      yield* ROWS;
-    })(),
-  };
-  let text = "";
-  for await (const chunk of encoder.encode(result)) text += chunk;
-  return text;
+  const rows = new ReadableStream<ReadRow[]>({
+    start(ctrl) {
+      ctrl.enqueue(ROWS);
+      ctrl.close();
+    },
+  });
+  return new Response(rows.pipeThrough(encoder.encode(COLUMNS))).text();
 }
 
 test("json renders an object per row", async () => {

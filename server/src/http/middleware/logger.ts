@@ -2,9 +2,8 @@ import type { HttpBindings } from "@hono/node-server";
 import type { Context, MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
-import { QueryAbortedError, UnavailableError } from "#errors.ts";
+import { QueryAbortedError, QueryTimeoutError, UnavailableError } from "#errors.ts";
 import { CLIENT_CLOSED_REQUEST } from "#http/error.ts";
-import { ClientIdleError } from "#http/stream.ts";
 import { startRequestSpan } from "#http/telemetry.ts";
 import type { Bindings, Logger } from "#logger.ts";
 
@@ -30,17 +29,14 @@ export function addLogFields(c: Context, bindings: Bindings): void {
 function resolveLevel(thrown: unknown, status: number) {
   // Nothing threw: a 5xx we merely returned is a real fault.
   if (thrown === undefined) return status < 500 ? "info" : "error";
-  // An outage, not a bug: the client retries.
-  if (thrown instanceof UnavailableError) return "warn";
-  // We cut a body the client stopped reading: nothing broke.
-  if (thrown instanceof ClientIdleError) return "info";
+  // Outages and timeouts, not bugs.
+  if (thrown instanceof UnavailableError || thrown instanceof QueryTimeoutError) return "warn";
   // The client left mid-query: nothing broke.
   if (thrown instanceof QueryAbortedError && status === CLIENT_CLOSED_REQUEST) return "info";
   // A bug is a bug whatever status answered it, including the 499 of a client that gave up.
   if (!(thrown instanceof HTTPException)) return "error";
-  // A 5xx we chose to send (the query route's 504 on a too-wide range) is client-caused and
-  // recoverable: it belongs next to the error band, not in it. Its own status, not the answered
-  // one, which an abort rewrites to 499 — losing the very throw worth keeping.
+  // A 5xx we chose to send (e.g. the query route's 504) is client-caused: warn, not error.
+  // Use its own status: an abort rewrites the answered one to 499.
   return thrown.status < 500 ? "info" : "warn";
 }
 
@@ -112,8 +108,7 @@ export function requestLogger(logger: Logger): MiddlewareHandler<LoggerEnv> {
         const level = resolveLevel(thrown, status);
         span.finish(thrown, status, level === "error");
         // Anything above `info` keeps its throw: the status alone never says which query timed out.
-        // So does an idle cut, else it reads as a body sent whole.
-        const keep = level === "warn" || level === "error" || thrown instanceof ClientIdleError;
+        const keep = level === "warn" || level === "error";
         logger[level](
           {
             // First, so a handler's `assign` can never shadow the fields below.

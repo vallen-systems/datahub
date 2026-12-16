@@ -1,31 +1,23 @@
-import { serve } from "@hono/node-server";
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { once } from "node:events";
-import type { AddressInfo } from "node:net";
-import pino from "pino";
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { QueryAbortedError, UnavailableError } from "#errors.ts";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { QueryAbortedError, QueryTimeoutError, UnavailableError } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
 import { requestLogger, type LoggerEnv } from "#http/middleware/logger.ts";
-import { ClientIdleError } from "#http/stream.ts";
-import { compress } from "#http/test-utils/index.ts";
+import { captureLogger, compress, listen } from "#http/test-utils/index.ts";
 import { recordSpans } from "#test-utils/spans.ts";
+import type { Milliseconds } from "#types.ts";
 
 const spans = recordSpans();
 
-// `silent` in vitest does not muzzle pino, so capture the stream. Level formatter as production's.
-const lines: Record<string, unknown>[] = [];
-const logger = pino(
-  { level: "trace", formatters: { level: (label) => ({ level: label }) } },
-  { write: (line) => void lines.push(JSON.parse(line)) },
-);
+const { logger, lines } = captureLogger();
 
 // Each sends a chunk, then ends this way a little later, once its headers are out.
 const ENDINGS: Record<string, (ctrl: ReadableStreamDefaultController<Uint8Array>) => void> = {
   drain: (ctrl) => ctrl.close(),
-  idle: (ctrl) => ctrl.error(new ClientIdleError("Client idle")),
+  unavailable: (ctrl) => ctrl.error(new UnavailableError()),
+  timeout: (ctrl) => ctrl.error(new QueryTimeoutError(60_000 as Milliseconds)),
   hang: () => {},
 };
 
@@ -199,41 +191,34 @@ describe("errors", () => {
 
 // Real sockets: `app.request` has no `outgoing`, so it writes the line at once.
 describe("streamed body", () => {
-  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
-  let origin: string;
-  beforeAll(async () => {
-    if (!server.listening) await once(server, "listening");
-    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  });
-  afterAll(() => void server.close());
-
   const line = async () => {
     await vi.waitFor(() => expect(lines).toHaveLength(1));
     return lines[0]!;
   };
 
   test("logs its one line once the body is sent, timing all of it", async () => {
-    const res = await fetch(`${origin}/stream/drain`);
+    await using server = await listen(app.fetch);
+    const res = await fetch(`${server.origin}/stream/drain`);
     expect(await res.text()).toBe("a");
     expect(await line()).toMatchObject({ level: "info", status: 200 });
     expect(lines[0]!.durationMs).toBeGreaterThanOrEqual(40);
   });
 
-  // Info, yet keeping the throw: else the cut reads as a full body.
-  test("a body cut for an idle client logs at info, keeping the throw", async () => {
-    const res = await fetch(`${origin}/stream/idle`);
+  test.for([
+    ["unavailable", "UnavailableError"],
+    ["timeout", "QueryTimeoutError"],
+  ])("a body that fails mid-stream (%s) logs its throw at warn", async ([end, type]) => {
+    await using server = await listen(app.fetch);
+    const res = await fetch(`${server.origin}/stream/${end}`);
     await expect(res.text()).rejects.toThrow();
-    expect(await line()).toMatchObject({
-      level: "info",
-      status: 200,
-      err: { type: "ClientIdleError" },
-    });
+    expect(await line()).toMatchObject({ level: "warn", status: 200, err: { type } });
   });
 
   // The span ends with the line, in the `close` callback that lost the request's async context.
   test("a client that leaves mid-body logs 499 at info, as does its span", async () => {
+    await using server = await listen(app.fetch);
     const abort = new AbortController();
-    const res = await fetch(`${origin}/stream/hang`, { signal: abort.signal });
+    const res = await fetch(`${server.origin}/stream/hang`, { signal: abort.signal });
     await res.body!.getReader().read();
     abort.abort();
     expect(await line()).toMatchObject({ level: "info", status: 499 });
@@ -244,9 +229,10 @@ describe("streamed body", () => {
   });
 
   test("a client that leaves before the headers logs 499 at info", async () => {
+    await using server = await listen(app.fetch);
     entered = Promise.withResolvers();
     const abort = new AbortController();
-    const res = fetch(`${origin}/late`, { signal: abort.signal }).catch(() => {});
+    const res = fetch(`${server.origin}/late`, { signal: abort.signal }).catch(() => {});
     await entered.promise;
     abort.abort();
     await res;

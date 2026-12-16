@@ -1,4 +1,7 @@
+import { serve } from "@hono/node-server";
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import pino from "pino";
 import type { Permission, Token, TokenName } from "#auth.ts";
 import { planWrite, type WritePlan, type Schema, type Storage } from "#storage/index.ts";
@@ -78,4 +81,19 @@ export function fakeWrite(schemas: Schema[]) {
         fields: Object.fromEntries(b.fields),
       })),
   });
+}
+
+/** Serves `fetch` on a free loopback port, over a real socket; disposing closes it. */
+export async function listen(
+  fetch: (req: Request) => Response | Promise<Response>,
+): Promise<{ origin: string } & AsyncDisposable> {
+  const server = serve({ fetch, port: 0, hostname: "127.0.0.1" });
+  await once(server, "listening");
+  return {
+    origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    async [Symbol.asyncDispose]() {
+      if ("closeAllConnections" in server) server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
 }
