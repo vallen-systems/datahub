@@ -49,8 +49,9 @@ export function edgeDecimals(grid: Grid): number {
 }
 
 /**
- * A millionth of a bucket: a value on an edge, or float-rounded just below it, lands in the upper
- * bucket. Above float error while `|bound| / width` stays under ~4.5e9, below any data resolution.
+ * A millionth of a bucket: measured values sit on edges (0.1 dB).
+ * A value on an edge, or float-rounded just below it, lands in the upper bucket.
+ * Above float error while `|bound| / width` stays under ~4.5e9, below any data resolution.
  */
 const tolerance = (width: number): number => width / 1e6;
 
@@ -77,9 +78,8 @@ export function timeGrid(
 }
 
 /**
- * The buckets from 0 covering the data's `[min, max]`, an on-grid `max` in its own. Unset, the
- * width is nice for about `DEFAULT_FIELD_BUCKETS`. On an integer column it rounds up to whole: a
- * fractional width combs (0.5) or aliases (1.5).
+ * The buckets from 0 covering the data's `[min, max]`, an on-grid `max` in its own.
+ * Unset, the width is nice for about `DEFAULT_FIELD_BUCKETS`; on an integer column it rounds up.
  */
 export function fieldGrid(
   asked: number | undefined,
@@ -88,7 +88,10 @@ export function fieldGrid(
   integer: boolean,
 ): Grid {
   let width = asked ?? (max === min ? 1 : nice125((max - min) / DEFAULT_FIELD_BUCKETS));
-  if (integer) width = Math.ceil(width);
+  if (integer) {
+    // A fractional width gives gaps (0.5) or uneven counts (1.5).
+    width = Math.ceil(width);
+  }
 
   const d = tolerance(width);
   const bucketOf = (v: number) => Math.floor((v + d) / width);

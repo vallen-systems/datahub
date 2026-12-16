@@ -136,7 +136,6 @@ describe("JsonFrameBuilder", () => {
   });
 });
 
-// One test per row of server/docs/query-model.md's format table, at its inferred format.
 describe("buildFrames", () => {
   test("no dimension: one numeric-multi frame per aggregation, grids on the first", () => {
     expect(

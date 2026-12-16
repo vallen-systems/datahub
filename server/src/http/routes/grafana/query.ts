@@ -88,6 +88,7 @@ export function createQueryRoute(storage: QueryPort) {
         // `c.json`, not `new Response`: a raw response drops the headers middleware prepared.
         return c.json(frames, 200);
       } catch (err) {
+        // Refuse, never answer empty: a broken alert rule must not read as no data.
         throw asHttpError(err, {
           422: [
             UnknownDatabaseError,

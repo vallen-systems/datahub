@@ -21,7 +21,10 @@ export function parseAggregateFn(raw: string): AggregateFn {
   return fn;
 }
 
-/** The stored spelling of `Column.preAggregateFn`: `NULL` is raw, anything else is checked. */
+/**
+ * The stored spelling of `Column.preAggregateFn`: `NULL` is raw, anything else is checked.
+ * The only source of a pre-aggregate: a column name like `min(A)` is never parsed.
+ */
 export function parsePreAggregateFn(raw: string | null): AggregateFn | undefined {
   return raw === null ? undefined : parseAggregateFn(raw);
 }

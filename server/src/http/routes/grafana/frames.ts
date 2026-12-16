@@ -224,8 +224,9 @@ function distinct(result: QueryResult, of: number[]): Tuple[] {
 type Series = { name: string; meta: FieldMeta; rows: number[]; values: (number | null)[] };
 
 /**
- * One series per pivot tuple and aggregation, its values placed on `rows`. Every dimension off the
- * `axis` pivots into the series, told apart by labels alone — a tag value is never a column.
+ * One series per pivot tuple and aggregation, its values placed on `rows`.
+ * Every dimension off the `axis` pivots into the series, told apart by labels alone.
+ * Aggregations carry no label: two in an alert rule give duplicate label sets.
  */
 function seriesOf(result: QueryResult, query: Query, axis: number[], rows: Tuple[]): Series[] {
   const dims = result.dimensions;
@@ -358,8 +359,10 @@ function heatmap(result: QueryResult, grids: (Grid | null)[]): JsonFrameBuilder 
  * keeps its place.
  *
  * A timeseries is typed by the dataplane contract: one `timeseries-multi` or `numeric-multi` frame
- * per series, holding only its own rows; no series is one typed frame with no fields. Why:
- * server/docs/query-model.md.
+ * per series, holding only its own rows: in a wide frame a missed bucket is a null, which alerting
+ * reads as NaN.
+ * No series is one typed frame with no fields.
+ * Time has no `config.interval`, or Grafana breaks the line at every empty bucket.
  */
 export function buildFrames(result: QueryResult, query: Query, format: Format): JsonFrame[] {
   const dims = result.dimensions;
