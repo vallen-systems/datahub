@@ -57,6 +57,10 @@ Set in [`compose.override.yaml`](./configuration.md#override):
 - Never enable anonymous access with the Admin role on a reachable instance: anyone reaching Grafana becomes a [DataHub admin](#grafana-access).
 - `GF_SECURITY_CONTENT_SECURITY_POLICY: "true"`. SVG panels can load remote images, so a dashboard editor can track viewers; to block this, set `GF_SECURITY_CONTENT_SECURITY_POLICY_TEMPLATE` to Grafana's default with `img-src 'self' data: blob:`.
 
+## Image provenance
+
+CI attests where the server and plugin images were built. To check an image before running it: `gh attestation verify oci://ghcr.io/vallen-systems/datahub-server:<tag> -R vallen-systems/datahub` (same for `datahub-grafana-plugin`).
+
 ## Report a vulnerability
 
 See [SECURITY.md](../../SECURITY.md). Don't open a public issue.
