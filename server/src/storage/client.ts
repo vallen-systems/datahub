@@ -88,10 +88,14 @@ export function createPools(
   // A query pipelined on a busy connection waits behind it, past `queue_timeout`: queue it instead.
   const shared = pool("shared", { max: 2, max_pipeline: 1 });
   const leased = pool("leased", { max: 8 });
+  const end = (opts?: { timeout?: number }) => Promise.all([shared.end(opts), leased.end(opts)]);
   return {
     shared,
     leased,
-    end: (opts?: { timeout?: number }) => Promise.all([shared.end(opts), leased.end(opts)]),
+    end,
+    [Symbol.asyncDispose]: async () => {
+      await end();
+    },
   };
 }
 

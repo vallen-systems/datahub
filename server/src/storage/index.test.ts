@@ -18,46 +18,38 @@ test("a lock timeout surfaces as UnavailableError, the cause kept", async ({ sql
 });
 
 test("plain queries don't queue behind a full leased pool", async ({ postgresUrl }) => {
-  const pools = createPools(postgresUrl, { queue_timeout: 2 });
+  await using pools = createPools(postgresUrl, { queue_timeout: 2 });
   const { leased } = pools;
   const storage = new Storage(pools);
-  const held = await Promise.all(
-    Array.from({ length: leased.options.max }, () => leased.reserve()),
+  using held = new DisposableStack();
+  await Promise.all(
+    Array.from({ length: leased.options.max }, async () => held.use(await leased.reserve())),
   );
-  try {
-    const lease = storage.deleteDatabase("none" as DatabaseName);
-    await expect.poll(() => leased.stats.waiting).toBe(1);
+  const lease = storage.deleteDatabase("none" as DatabaseName);
+  await expect.poll(() => leased.stats.waiting).toBe(1);
 
-    await storage.resolveToken(new Uint8Array(32));
+  await storage.resolveToken(new Uint8Array(32));
 
-    await expect(lease).rejects.toMatchObject({
-      name: "UnavailableError",
-      cause: { code: "QUEUE_TIMEOUT" },
-    });
-  } finally {
-    for (const connection of held) connection.release();
-    await pools.end();
-  }
+  await expect(lease).rejects.toMatchObject({
+    name: "UnavailableError",
+    cause: { code: "QUEUE_TIMEOUT" },
+  });
 });
 
 test("a busy shared pool queues plain queries instead of pipelining them", async ({
   postgresUrl,
 }) => {
-  const pools = createPools(postgresUrl, { queue_timeout: 0.2 });
+  await using pools = createPools(postgresUrl, { queue_timeout: 0.2 });
   const { shared } = pools;
-  try {
-    await Promise.all([shared`SELECT 1`, shared`SELECT 1`]);
-    await expect.poll(() => shared.stats.connections).toBe(2);
-    const sleeps = Promise.all([shared`SELECT pg_sleep(0.5)`, shared`SELECT pg_sleep(0.5)`]);
+  await Promise.all([shared`SELECT 1`, shared`SELECT 1`]);
+  await expect.poll(() => shared.stats.connections).toBe(2);
+  const sleeps = Promise.all([shared`SELECT pg_sleep(0.5)`, shared`SELECT pg_sleep(0.5)`]);
 
-    await expect(new Storage(pools).listDatabases()).rejects.toMatchObject({
-      name: "UnavailableError",
-      cause: { code: "QUEUE_TIMEOUT" },
-    });
-    await sleeps;
-  } finally {
-    await pools.end();
-  }
+  await expect(new Storage(pools).listDatabases()).rejects.toMatchObject({
+    name: "UnavailableError",
+    cause: { code: "QUEUE_TIMEOUT" },
+  });
+  await sleeps;
 });
 
 test("an ended pool surfaces as UnavailableError", async () => {

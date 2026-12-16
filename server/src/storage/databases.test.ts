@@ -166,18 +166,14 @@ test.for([
 
   // Deleting all 5000 must decompress none: past 1000 the transaction aborts. The shipped ceiling
   // is 100k, too many rows to seed.
-  const limited = createSqlClient(postgresUrl, {
+  await using limited = createSqlClient(postgresUrl, {
     max: 1,
     connection: { "timescaledb.max_tuples_decompressed_per_dml_transaction": "1000" },
   });
-  try {
-    expect(await limited`SHOW timescaledb.max_tuples_decompressed_per_dml_transaction`).toEqual([
-      { "timescaledb.max_tuples_decompressed_per_dml_transaction": "1000" },
-    ]);
-    await run(limited, database);
-  } finally {
-    await limited.end();
-  }
+  expect(await limited`SHOW timescaledb.max_tuples_decompressed_per_dml_transaction`).toEqual([
+    { "timescaledb.max_tuples_decompressed_per_dml_transaction": "1000" },
+  ]);
+  await run(limited, database);
 
   expect(await countPoints(sql)).toBe(0);
 });

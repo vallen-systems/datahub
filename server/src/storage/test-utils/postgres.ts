@@ -23,7 +23,9 @@ export function migrate(databaseUrl: string): void {
 }
 
 /** A throwaway Postgres. Free of vitest, so plain node can import it (`fuzz/run.ts`). */
-export async function startPostgres(): Promise<{ url: string; stop: () => Promise<void> }> {
+export async function startPostgres(): Promise<
+  { url: string; stop: () => Promise<void> } & AsyncDisposable
+> {
   // Throwaway, so no durability.
   const container = await new PostgreSqlContainer(IMAGE)
     .withCommand([
@@ -36,10 +38,8 @@ export async function startPostgres(): Promise<{ url: string; stop: () => Promis
       "full_page_writes=off",
     ])
     .start();
-  return {
-    url: container.getConnectionUri(),
-    stop: async () => {
-      await container.stop();
-    },
+  const stop = async () => {
+    await container.stop();
   };
+  return { url: container.getConnectionUri(), stop, [Symbol.asyncDispose]: stop };
 }

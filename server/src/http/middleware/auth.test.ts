@@ -1,14 +1,13 @@
-import pino from "pino";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { hashToken, type Token, type TokenName } from "#auth.ts";
 import { createBaseApp } from "#http/factory.ts";
 import type { RequestedDatabaseName } from "#http/name.schema.ts";
+import { captureLogger } from "#http/test-utils/index.ts";
 import type { DatabaseName } from "#types.ts";
 import { auth, requireDatabase, type AuthPort } from "./auth.ts";
 
 // Captured, not silent: the audit tests read the completion lines.
-const lines: Record<string, unknown>[] = [];
-const logger = pino({ level: "trace" }, { write: (line) => void lines.push(JSON.parse(line)) });
+const { logger, lines } = captureLogger();
 
 const DATABASE = "plant-a" as DatabaseName;
 

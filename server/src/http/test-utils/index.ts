@@ -7,6 +7,16 @@ import type { DatabaseName, TableName } from "#types.ts";
 /** Every app takes a logger; most tests do not care what it does with the line. */
 export const SILENT_LOGGER = pino({ level: "silent" });
 
+/** A logger that keeps its lines, levels named as in production: `silent` does not muzzle pino. */
+export function captureLogger() {
+  const lines: Record<string, unknown>[] = [];
+  const logger = pino(
+    { level: "trace", formatters: { level: (label) => ({ level: label }) } },
+    { write: (line) => void lines.push(JSON.parse(line)) },
+  );
+  return { logger, lines };
+}
+
 export const AUTH_HEADER = { Authorization: "Bearer test-token" };
 
 export function createTestToken(permissions: Permission[], databases: string[] | "*"): Token {

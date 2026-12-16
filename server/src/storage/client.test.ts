@@ -99,12 +99,8 @@ describe("isTransientError", () => {
 
   // `localhost` resolves to two addresses, so Node refuses with an `AggregateError`.
   test("a refused connection", async () => {
-    const sql = createSqlClient("postgres://user:pass@localhost:1/db");
-    try {
-      expect(isTransientError(await listDatabases(sql).catch((err: unknown) => err))).toBe(true);
-    } finally {
-      await sql.end();
-    }
+    await using sql = createSqlClient("postgres://user:pass@localhost:1/db");
+    expect(isTransientError(await listDatabases(sql).catch((err: unknown) => err))).toBe(true);
   });
 });
 
@@ -198,11 +194,10 @@ describe("createSqlClient", () => {
 
   test("pins DateStyle over both the server's default and the caller", async ({ postgresUrl }) => {
     // `Instant.from` reads ISO output and nothing else, so the parser is only as good as this.
-    const sql = createSqlClient(postgresUrl, { max: 1, connection: { DateStyle: "SQL, DMY" } });
-    try {
-      expect(await sql`SHOW DateStyle`).toEqual([{ DateStyle: "ISO, MDY" }]);
-    } finally {
-      await sql.end();
-    }
+    await using sql = createSqlClient(postgresUrl, {
+      max: 1,
+      connection: { DateStyle: "SQL, DMY" },
+    });
+    expect(await sql`SHOW DateStyle`).toEqual([{ DateStyle: "ISO, MDY" }]);
   });
 });
