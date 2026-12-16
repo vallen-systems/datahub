@@ -15,13 +15,13 @@ DataHub stores time series in databases. A database holds tables; a table has a 
 - **Table**: rows with the same columns, e.g. `stations`, with a name unique in its database. Each row has a time (UTC) and one value per column.
 - **Column**: a [tag or a field](#tags-and-fields), with a name unique in its table and an optional description; a field can also have a unit. Its type is a number or boolean for a field, text for a tag. Both the type and whether a column is a tag or a field are fixed when it is created.
 
-An admin creates databases, with the [API](/api/tags/databases) or in the [Grafana admin pages](../guides/grafana/databases-and-tokens.md). [Writes](../guides/write/index.md) create tables and columns as needed.
+An admin creates databases, with the [API](/api/tags/databases) or in the [Grafana admin pages](../guides/grafana/admin-pages.md). [Writes](../guides/write/index.md) create tables and columns as needed.
 
 ## Tags and fields {#tags-and-fields}
 
 A tag names where or by what a value was measured: station, machine, sensor, channel. A field holds what was measured. Fields hold numbers or booleans; text exists only in tags.
 
-For example, weather stations in several cities report temperature and humidity. In the table `stations`, the tag `location` names the city; `temp` and `humidity` are fields. Without the tag, each station would need its own column: `temp_munich`, `temp_berlin`, … With it, a new station is a new tag value, and [queries](../guides/grafana/query.md) filter or group by it.
+For example, weather stations in several cities report temperature and humidity. In the table `stations`, the tag `location` names the city; `temp` and `humidity` are fields. Without the tag, each station would need its own column: `temp_munich`, `temp_berlin`, … With it, a new station is a new tag value, and [queries](./query-model.md) filter or group by it.
 
 Time and tag set identify a row: Munich and Berlin can report at the same time, each in its own row. The values of one field for one tag set form a **series**, e.g. `temp` of Munich.
 

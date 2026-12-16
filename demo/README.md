@@ -25,7 +25,7 @@ Needs a running DataHub ([Install](../docs/self-hosting/install.md)).
 
 ### 1. Create a database and token
 
-Create a database `demo` and a token with `database:write` on it in Grafana under Administration → Vallen DataHub ([Manage databases and tokens](../docs/guides/grafana/databases-and-tokens.md)).
+Create a database `demo` and a token with `database:write` on it in the [Grafana admin pages](../docs/guides/grafana/admin-pages.md).
 
 ### 2. Upload
 

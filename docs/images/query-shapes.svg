@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 256" width="720" height="256" role="img">
+  <!-- Grid (shared rules in .claude/rules/diagrams.md): labels 4–112; two columns 288 wide at x 124 and 424; rows 64 high from y 36, gaps 12; glyphs 72×48 at +12/+8, text from +100 -->
+  <title>Result shapes per time and field dimensions.</title>
+  <!-- Theme colors (vp-c-*) apply when inlined in the docs; the local variables are fallbacks for img, e.g. on GitHub -->
+  <style>
+    @scope {
+      :scope {
+        --text-1: #24292e; --text-2: rgba(36, 41, 46, 0.75); --text-3: rgba(36, 41, 46, 0.65);
+        --bg-soft: #f4f5f5;
+        --tip-1: #2c5ab0; --brand-soft: #3871dc26;
+      }
+      @media (prefers-color-scheme: dark) {
+        :scope {
+          --text-1: #ccccdc; --text-2: rgba(204, 204, 220, 0.65); --text-3: rgba(204, 204, 220, 0.61);
+          --bg-soft: #22252b;
+          --tip-1: #6e9fff; --brand-soft: #3d71d926;
+        }
+      }
+      text { font-family: var(--vp-font-family-base, Inter, ui-sans-serif, system-ui, sans-serif); fill: var(--vp-c-text-1, var(--text-1)); text-anchor: middle; dominant-baseline: central; }
+      .head { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--vp-c-text-2, var(--text-2)); }
+      .title { font-size: 15px; font-weight: 600; }
+      .big { font-size: 17px; font-weight: 600; }
+      .sub { font-size: 11px; fill: var(--vp-c-text-2, var(--text-2)); }
+      .cell { font-size: 13px; }
+      .muted { fill: var(--vp-c-text-2, var(--text-2)); }
+      .start { text-anchor: start; }
+      /* text-2 is 4.4:1 on the tint over a card; use text-1 on every tint */
+      .on-hub { fill: var(--vp-c-text-1, var(--text-1)); }
+      .card { fill: var(--vp-c-bg-soft, var(--bg-soft)); }
+      .hub { fill: var(--vp-c-brand-soft, var(--brand-soft)); }
+      .open { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-dasharray: 5 4; }
+      .dot { fill: var(--vp-c-text-3, var(--text-3)); }
+      .mark { fill: var(--vp-c-tip-1, var(--tip-1)); }
+      .mark-ring { fill: none; stroke: var(--vp-c-tip-1, var(--tip-1)); stroke-width: 1.5; }
+      .series { fill: none; stroke: var(--vp-c-tip-1, var(--tip-1)); stroke-width: 1.5; }
+      @media (forced-colors: active) {
+        /* [class] outranks the class rules above */
+        text, text[class] { fill: CanvasText; }
+        rect[class], path[class], line[class], circle[class] { stroke: CanvasText; }
+        .card, .hub { fill: Canvas; }
+        .mark, .dot { fill: CanvasText; }
+      }
+    }
+  </style>
+
+  <text class="head" x="268" y="16">WITHOUT TIME</text>
+  <text class="head" x="568" y="16">WITH TIME</text>
+  <text class="head start" x="4" y="68">NO FIELD</text>
+  <text class="head start" x="4" y="144">ONE FIELD</text>
+  <text class="head start" x="4" y="220">TWO FIELDS</text>
+
+  <rect class="card" x="124" y="36" width="288" height="64" rx="12"/>
+  <text class="big" x="172" y="68">21.7</text>
+  <text class="title start" x="224" y="58">Statistic</text><text class="sub start" x="224" y="78">one value</text>
+
+  <rect class="card" x="424" y="36" width="288" height="64" rx="12"/>
+  <path class="series" d="M436 78 L448 70 L460 74 L472 58 L484 64 L496 54 L508 62"/>
+  <text class="title start" x="524" y="58">Time series</text><text class="sub start" x="524" y="78">per time bucket</text>
+
+  <rect class="card" x="124" y="112" width="288" height="64" rx="12"/>
+  <rect class="mark" x="137" y="154" width="12.4" height="14"/>
+  <rect class="mark" x="151.4" y="138" width="12.4" height="30"/>
+  <rect class="mark" x="165.8" y="124" width="12.4" height="44"/>
+  <rect class="mark" x="180.2" y="142" width="12.4" height="26"/>
+  <rect class="mark" x="194.6" y="158" width="12.4" height="10"/>
+  <text class="title start" x="224" y="134">Histogram</text><text class="sub start" x="224" y="154">per field bucket</text>
+
+  <rect class="card" x="424" y="112" width="288" height="64" rx="12"/>
+  <rect class="mark" x="437" y="121" width="10" height="10" fill-opacity="0.2"/>
+  <rect class="mark" x="437" y="133" width="10" height="10" fill-opacity="1"/>
+  <rect class="mark" x="437" y="145" width="10" height="10" fill-opacity="0.9"/>
+  <rect class="mark" x="437" y="157" width="10" height="10" fill-opacity="0.3"/>
+  <rect class="mark" x="449" y="121" width="10" height="10" fill-opacity="0.4"/>
+  <rect class="mark" x="449" y="133" width="10" height="10" fill-opacity="0.8"/>
+  <rect class="mark" x="449" y="145" width="10" height="10" fill-opacity="0.25"/>
+  <rect class="mark" x="449" y="157" width="10" height="10" fill-opacity="0.2"/>
+  <rect class="mark" x="461" y="121" width="10" height="10" fill-opacity="0.5"/>
+  <rect class="mark" x="461" y="133" width="10" height="10" fill-opacity="0.35"/>
+  <rect class="mark" x="461" y="145" width="10" height="10" fill-opacity="0.6"/>
+  <rect class="mark" x="461" y="157" width="10" height="10" fill-opacity="0.4"/>
+  <rect class="mark" x="473" y="121" width="10" height="10" fill-opacity="0.3"/>
+  <rect class="mark" x="473" y="133" width="10" height="10" fill-opacity="0.7"/>
+  <rect class="mark" x="473" y="145" width="10" height="10" fill-opacity="0.45"/>
+  <rect class="mark" x="473" y="157" width="10" height="10" fill-opacity="0.5"/>
+  <rect class="mark" x="485" y="121" width="10" height="10" fill-opacity="0.2"/>
+  <rect class="mark" x="485" y="133" width="10" height="10" fill-opacity="1"/>
+  <rect class="mark" x="485" y="145" width="10" height="10" fill-opacity="0.9"/>
+  <rect class="mark" x="485" y="157" width="10" height="10" fill-opacity="0.3"/>
+  <rect class="mark" x="497" y="121" width="10" height="10" fill-opacity="0.4"/>
+  <rect class="mark" x="497" y="133" width="10" height="10" fill-opacity="0.8"/>
+  <rect class="mark" x="497" y="145" width="10" height="10" fill-opacity="0.25"/>
+  <rect class="mark" x="497" y="157" width="10" height="10" fill-opacity="0.2"/>
+  <text class="title start" x="524" y="134">Heatmap over time</text><text class="sub start" x="524" y="154">per time and field bucket</text>
+
+  <rect class="card" x="124" y="188" width="288" height="64" rx="12"/>
+  <rect class="mark" x="137" y="197" width="12.4" height="10" fill-opacity="0.2"/>
+  <rect class="mark" x="137" y="209" width="12.4" height="10" fill-opacity="1"/>
+  <rect class="mark" x="137" y="221" width="12.4" height="10" fill-opacity="0.9"/>
+  <rect class="mark" x="137" y="233" width="12.4" height="10" fill-opacity="0.3"/>
+  <rect class="mark" x="151.4" y="197" width="12.4" height="10" fill-opacity="0.4"/>
+  <rect class="mark" x="151.4" y="209" width="12.4" height="10" fill-opacity="0.8"/>
+  <rect class="mark" x="151.4" y="221" width="12.4" height="10" fill-opacity="0.25"/>
+  <rect class="mark" x="151.4" y="233" width="12.4" height="10" fill-opacity="0.2"/>
+  <rect class="mark" x="165.8" y="197" width="12.4" height="10" fill-opacity="0.5"/>
+  <rect class="mark" x="165.8" y="209" width="12.4" height="10" fill-opacity="0.35"/>
+  <rect class="mark" x="165.8" y="221" width="12.4" height="10" fill-opacity="0.6"/>
+  <rect class="mark" x="165.8" y="233" width="12.4" height="10" fill-opacity="0.4"/>
+  <rect class="mark" x="180.2" y="197" width="12.4" height="10" fill-opacity="0.3"/>
+  <rect class="mark" x="180.2" y="209" width="12.4" height="10" fill-opacity="0.7"/>
+  <rect class="mark" x="180.2" y="221" width="12.4" height="10" fill-opacity="0.45"/>
+  <rect class="mark" x="180.2" y="233" width="12.4" height="10" fill-opacity="0.5"/>
+  <rect class="mark" x="194.6" y="197" width="12.4" height="10" fill-opacity="0.2"/>
+  <rect class="mark" x="194.6" y="209" width="12.4" height="10" fill-opacity="1"/>
+  <rect class="mark" x="194.6" y="221" width="12.4" height="10" fill-opacity="0.9"/>
+  <rect class="mark" x="194.6" y="233" width="12.4" height="10" fill-opacity="0.3"/>
+  <text class="title start" x="224" y="210">Heatmap</text><text class="sub start" x="224" y="230">per bucket of both fields</text>
+  <rect class="open" x="424" y="188" width="288" height="64" rx="12"/>
+  <text class="cell muted" x="568" y="210">not possible</text><text class="sub" x="568" y="230">at most one field beside time</text>
+
+</svg>

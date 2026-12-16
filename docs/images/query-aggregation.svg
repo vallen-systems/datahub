@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 332" width="720" height="332" role="img">
+  <!-- Grid (shared rules in .claude/rules/diagrams.md): rows card 4–294, brackets 12 from its edge, result card 364–716; 2-line headers +14/+34, rows from +56 (y 92) as table rows, 20 apart, 8 more between time buckets; brackets at 274–282 join each group to its result row, so the cards sit 70 apart -->
+  <title>Rows filtered, grouped per 10 minutes and location, and aggregated.</title>
+  <!-- Theme colors (vp-c-*) apply when inlined in the docs; the local variables are fallbacks for img, e.g. on GitHub -->
+  <style>
+    @scope {
+      :scope {
+        --text-1: #24292e; --text-2: rgba(36, 41, 46, 0.75); --text-3: rgba(36, 41, 46, 0.65);
+        --bg-soft: #f4f5f5;
+        --tip-1: #2c5ab0; --brand-soft: #3871dc26;
+      }
+      @media (prefers-color-scheme: dark) {
+        :scope {
+          --text-1: #ccccdc; --text-2: rgba(204, 204, 220, 0.65); --text-3: rgba(204, 204, 220, 0.61);
+          --bg-soft: #22252b;
+          --tip-1: #6e9fff; --brand-soft: #3d71d926;
+        }
+      }
+      text { font-family: var(--vp-font-family-base, Inter, ui-sans-serif, system-ui, sans-serif); fill: var(--vp-c-text-1, var(--text-1)); text-anchor: middle; dominant-baseline: central; }
+      .head { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; fill: var(--vp-c-text-2, var(--text-2)); }
+      .title { font-size: 15px; font-weight: 600; }
+      .big { font-size: 17px; font-weight: 600; }
+      .sub { font-size: 11px; fill: var(--vp-c-text-2, var(--text-2)); }
+      .cell { font-size: 13px; }
+      .muted { fill: var(--vp-c-text-2, var(--text-2)); }
+      .start { text-anchor: start; }
+      /* text-2 is 4.4:1 on the tint over a card; use text-1 on every tint */
+      .on-hub { fill: var(--vp-c-text-1, var(--text-1)); }
+      .card { fill: var(--vp-c-bg-soft, var(--bg-soft)); }
+      .hub { fill: var(--vp-c-brand-soft, var(--brand-soft)); }
+      .open { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-dasharray: 5 4; }
+      .dot { fill: var(--vp-c-text-3, var(--text-3)); }
+      .link { fill: none; stroke: var(--vp-c-text-3, var(--text-3)); stroke-width: 1.5; }
+      .mark { fill: var(--vp-c-tip-1, var(--tip-1)); }
+      .mark-ring { fill: none; stroke: var(--vp-c-tip-1, var(--tip-1)); stroke-width: 1.5; }
+      .series { fill: none; stroke: var(--vp-c-tip-1, var(--tip-1)); stroke-width: 1.5; }
+      @media (forced-colors: active) {
+        /* [class] outranks the class rules above */
+        text, text[class] { fill: CanvasText; }
+        rect[class], path[class], line[class], circle[class] { stroke: CanvasText; }
+        .card, .hub { fill: Canvas; }
+        .mark, .dot { fill: CanvasText; }
+      }
+    }
+  </style>
+
+  <text class="head" x="149" y="16">ROWS OF STATIONS</text>
+  <text class="head" x="540" y="16">RESULT</text>
+
+  <rect class="card" x="4" y="36" width="290" height="260" rx="12"/>
+  <text class="title" x="40" y="50">time</text>
+  <text class="title" x="110" y="50">location</text><text class="sub" x="110" y="70">tag</text>
+  <text class="title" x="172" y="50">temp</text><text class="sub" x="172" y="70">field</text>
+  <text class="title" x="236" y="50">humidity</text><text class="sub" x="236" y="70">field</text>
+  <text class="cell" x="40" y="92">12:02</text><circle class="mark" cx="76" cy="92" r="4"/><text class="cell start" x="88" y="92">Munich</text><text class="cell" x="172" y="92">21.4</text><text class="cell" x="236" y="92">55</text>
+  <text class="cell" x="40" y="112">12:07</text><circle class="mark" cx="76" cy="112" r="4"/><text class="cell start" x="88" y="112">Munich</text><text class="cell" x="172" y="112">21.6</text><text class="cell" x="236" y="112">54</text>
+  <text class="cell" x="40" y="132">12:04</text><circle class="mark-ring" cx="76" cy="132" r="3.5"/><text class="cell start" x="88" y="132">Berlin</text><text class="cell" x="172" y="132">18.9</text><text class="cell" x="236" y="132">62</text>
+  <text class="cell" x="40" y="152">12:08</text><circle class="mark-ring" cx="76" cy="152" r="3.5"/><text class="cell start" x="88" y="152">Berlin</text><text class="cell" x="172" y="152">19.1</text><text class="cell" x="236" y="152">60</text>
+  <text class="cell muted" x="40" y="172">12:03</text><rect class="link" x="72.5" y="168.5" width="7" height="7"/><text class="cell muted start" x="88" y="172">Hamburg</text><text class="cell muted" x="172" y="172">16.0</text><text class="cell muted" x="236" y="172">75</text><path class="link" d="M20 172 H256"/>
+  <text class="cell" x="40" y="200">12:13</text><circle class="mark" cx="76" cy="200" r="4"/><text class="cell start" x="88" y="200">Munich</text><text class="cell" x="172" y="200">21.9</text><text class="cell" x="236" y="200">52</text>
+  <text class="cell" x="40" y="220">12:17</text><circle class="mark" cx="76" cy="220" r="4"/><text class="cell start" x="88" y="220">Munich</text><text class="cell" x="172" y="220">22.1</text><text class="cell" x="236" y="220">50</text>
+  <text class="cell" x="40" y="240">12:12</text><circle class="mark-ring" cx="76" cy="240" r="3.5"/><text class="cell start" x="88" y="240">Berlin</text><text class="cell" x="172" y="240">19.4</text><text class="cell" x="236" y="240">58</text>
+  <text class="cell" x="40" y="260">12:16</text><circle class="mark-ring" cx="76" cy="260" r="3.5"/><text class="cell start" x="88" y="260">Berlin</text><text class="cell" x="172" y="260">19.6</text><text class="cell" x="236" y="260">57</text>
+  <text class="cell muted" x="40" y="280">12:11</text><rect class="link" x="72.5" y="276.5" width="7" height="7"/><text class="cell muted start" x="88" y="280">Hamburg</text><text class="cell muted" x="172" y="280">16.4</text><text class="cell muted" x="236" y="280">73</text><path class="link" d="M20 280 H256"/>
+
+  <rect class="card" x="364" y="36" width="352" height="260" rx="12"/>
+  <text class="title" x="400" y="50">time</text><text class="sub" x="400" y="70">dimension</text>
+  <text class="title" x="470" y="50">location</text><text class="sub" x="470" y="70">dimension</text>
+  <text class="title" x="548" y="50">avg(temp)</text><text class="sub" x="548" y="70">aggregation</text>
+  <text class="title" x="654" y="50">max(humidity)</text><text class="sub" x="654" y="70">aggregation</text>
+  <path class="link" d="M274 92 H282 V112 H274 M282 102 H376"/>
+  <text class="cell" x="400" y="102">12:00</text><circle class="mark" cx="436" cy="102" r="4"/><text class="cell start" x="448" y="102">Munich</text><text class="title" x="548" y="102">21.5</text><text class="title" x="654" y="102">55</text>
+  <path class="link" d="M274 132 H282 V152 H274 M282 142 H376"/>
+  <text class="cell" x="400" y="142">12:00</text><circle class="mark-ring" cx="436" cy="142" r="3.5"/><text class="cell start" x="448" y="142">Berlin</text><text class="title" x="548" y="142">19.0</text><text class="title" x="654" y="142">62</text>
+  <path class="link" d="M274 200 H282 V220 H274 M282 210 H376"/>
+  <text class="cell" x="400" y="210">12:10</text><circle class="mark" cx="436" cy="210" r="4"/><text class="cell start" x="448" y="210">Munich</text><text class="title" x="548" y="210">22.0</text><text class="title" x="654" y="210">52</text>
+  <path class="link" d="M274 240 H282 V260 H274 M282 250 H376"/>
+  <text class="cell" x="400" y="250">12:10</text><circle class="mark-ring" cx="436" cy="250" r="3.5"/><text class="cell start" x="448" y="250">Berlin</text><text class="title" x="548" y="250">19.5</text><text class="title" x="654" y="250">58</text>
+
+  <text class="sub start" x="4" y="316">The filter drops Hamburg; each group becomes one result row.</text>
+</svg>
