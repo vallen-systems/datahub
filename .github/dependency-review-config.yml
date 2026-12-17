@@ -1,0 +1,32 @@
+# Project is AGPL-3.0-only: allow licenses compatible with it per the OSADL matrix
+# (https://www.osadl.org/fileadmin/checklists/matrix.html), else per the FSF
+# (https://www.gnu.org/licenses/license-list.html#GPLCompatibleLicenses).
+# GPL, LGPL, AGPL and others need a deliberate decision. Undetected licenses are logged, not enforced.
+fail-on-severity: moderate
+# GitHub tags all pnpm deps as runtime today; pin all scopes so dev tooling stays checked
+fail-on-scopes: [runtime, development, unknown]
+show-openssf-scorecard: false
+allow-licenses:
+  - 0BSD
+  - Apache-2.0
+  - BlueOak-1.0.0
+  - BSD-2-Clause
+  - BSD-2-Clause-Views
+  - BSD-3-Clause
+  - CC-BY-4.0
+  - CC0-1.0
+  - ISC
+  - MIT
+  - MIT-0
+  - MPL-2.0
+  - Unlicense
+  - Zlib
+  - LicenseRef-scancode-google-patent-license-golang # Go's extra patent grant
+  - LicenseRef-scancode-public-domain # only alongside Unlicense
+allow-dependencies-licenses:
+  # Not in the server image or plugin bundle
+  - pkg:npm/argparse # Python-2.0, PSF-2.0; eslint tooling and docs
+  - pkg:npm/parse-statements # JSON
+  - pkg:npm/spdx-exceptions # CC-BY-3.0
+  - pkg:npm/spdx-expression-validate # CC-BY-3.0
+  - pkg:npm/webpack-license-plugin # bundles many licenses
