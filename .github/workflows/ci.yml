@@ -157,6 +157,19 @@ jobs:
           fi
           echo "version=$server" >> "$GITHUB_OUTPUT"
 
+  # PRs: refuse new dependencies with vulnerabilities or licenses outside the allow list
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          config-file: ./.github/dependency-review-config.yml
+
   docs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -258,7 +271,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, docs, image]
+    needs: [server, plugin, plugin-go, plugin-zip, plugin-e2e, version, dependency-review, docs, image]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
