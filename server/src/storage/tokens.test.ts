@@ -13,7 +13,7 @@ import {
   UnknownTokenError,
   UnknownDatabaseError,
 } from "#errors.ts";
-import type { DatabaseName } from "#types.ts";
+import type { DatabaseName, DatabaseSelection } from "#types.ts";
 import { test } from "./test-utils/index.ts";
 import { createToken, deleteToken, listTokens, resolveToken, upsertToken } from "./tokens.ts";
 
@@ -152,7 +152,7 @@ test("resolve stamps last_used_at once per throttle window", async ({ sql, datab
   expect(resolved!.lastUsedAt).toEqual(first);
 });
 
-test.for<[string, DatabaseName[] | "*"]>([
+test.for<[string, DatabaseSelection]>([
   ["all", "*"],
   ["none", []],
 ])("%s databases round-trip", async ([tokenName, databases], { sql }) => {

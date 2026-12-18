@@ -5,6 +5,8 @@ import type { AggregateFn } from "./aggregation.ts";
 export type Brand<T, B extends string> = T & z.$brand<B>;
 
 export type DatabaseName = Brand<string, "DatabaseName">;
+/** Some databases, or `"*"`: every one, present and future. */
+export type DatabaseSelection = DatabaseName[] | "*";
 export type TableName = Brand<string, "TableName">;
 export type ColumnName = Brand<string, "ColumnName">;
 export type AttributeName = Brand<string, "AttributeName">;

@@ -106,7 +106,7 @@ describe("isTransientError", () => {
   // `localhost` resolves to two addresses, so Node refuses with an `AggregateError`.
   test("a refused connection", async () => {
     await using sql = createSqlClient("postgres://user:pass@localhost:1/db");
-    expect(isTransientError(await listDatabases(sql).catch((err: unknown) => err))).toBe(true);
+    expect(isTransientError(await listDatabases(sql, "*").catch((err: unknown) => err))).toBe(true);
   });
 });
 

@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import pino from "pino";
 import type { Permission, Token, TokenName } from "#auth.ts";
 import { planWrite, type WritePlan, type Schema, type Storage } from "#storage/index.ts";
-import type { DatabaseName, TableName } from "#types.ts";
+import type { DatabaseName, DatabaseSelection, TableName } from "#types.ts";
 
 /** Every app takes a logger; most tests do not care what it does with the line. */
 export const SILENT_LOGGER = pino({ level: "silent" });
@@ -25,7 +25,7 @@ export const AUTH_HEADER = { Authorization: "Bearer test-token" };
 export function createTestToken(permissions: Permission[], databases: string[] | "*"): Token {
   return {
     name: "test-token" as TokenName,
-    databases: databases as DatabaseName[] | "*",
+    databases: databases as DatabaseSelection,
     createdAt: Temporal.Instant.from("2026-01-01T00:00:00Z"),
     permissions: [...permissions],
     prefix: "dh_test0",
