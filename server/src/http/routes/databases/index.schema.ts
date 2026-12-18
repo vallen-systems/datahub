@@ -60,7 +60,7 @@ export const TableSchema = z
 
 export type TableInput = z.input<typeof TableSchema>;
 
-export const TableListSchema = z.array(TableSchema);
+export const ListTablesResponseSchema = pageOf(TableSchema);
 
 const SelectEntrySchema = z.string().min(1).brand<"ColumnName">();
 

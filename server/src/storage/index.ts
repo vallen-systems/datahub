@@ -108,8 +108,8 @@ export class Storage {
     return this.shared((sql) => tables.readSchema(sql, database));
   }
 
-  listTables(database: DatabaseName): Promise<Table[]> {
-    return this.shared((sql) => tables.listTables(sql, database));
+  listTables(database: DatabaseName, options: ListOptions): Promise<Page<Table>> {
+    return this.shared((sql) => tables.listTables(sql, database, options));
   }
 
   /** Run `prepare` on the whole schema and store its plan, in one transaction. */

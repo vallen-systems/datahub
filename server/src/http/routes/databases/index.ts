@@ -28,7 +28,7 @@ import {
   DataRowsSchema,
   ExportRequestSchema,
   ListDatabasesResponseSchema,
-  TableListSchema,
+  ListTablesResponseSchema,
   TableParamsSchema,
 } from "./index.schema.ts";
 
@@ -149,9 +149,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTables",
       tags: ["databases"],
       summary: "List the tables",
-      request: { params: DatabaseParamsSchema },
+      request: { params: DatabaseParamsSchema, query: ListOptionsSchema },
       responses: {
-        200: jsonContent(TableListSchema, "The tables and their columns."),
+        200: jsonContent(ListTablesResponseSchema, "A page of the tables and their columns."),
+        400: INVALID_LIST_OPTIONS,
         404: UNKNOWN_DATABASE,
       },
       [MCP_TOOL]: { readOnlyHint: true },
@@ -159,9 +160,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
     async (c) => {
       const database = requireDatabase(c, c.req.valid("param").database);
       try {
-        return c.json(z.encode(TableListSchema, await storage.listTables(database)), 200);
+        const page = await storage.listTables(database, c.req.valid("query"));
+        return c.json(z.encode(ListTablesResponseSchema, page), 200);
       } catch (err) {
-        throw asHttpError(err, { 404: [UnknownDatabaseError] });
+        throw asHttpError(err, { 400: [InvalidCursorError], 404: [UnknownDatabaseError] });
       }
     },
   );

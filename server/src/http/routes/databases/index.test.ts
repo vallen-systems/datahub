@@ -125,28 +125,30 @@ describe("GET /:database/tables", () => {
         },
       ],
     };
-    vi.mocked(mockStorage.listTables).mockResolvedValue([table]);
+    vi.mocked(mockStorage.listTables).mockResolvedValue({ items: [table] });
 
-    const res = await app.request(`/${DATABASE}/tables`, { headers: AUTH_HEADER });
+    const res = await app.request(`/${DATABASE}/tables?limit=1`, { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([
-      {
-        name: "sensors",
-        title: "Sensors",
-        columns: [
-          { kind: "tag", name: "site", type: "string" },
-          {
-            kind: "field",
-            name: "min(TEMP)",
-            type: "float32",
-            unit: "°C",
-            description: "Temperature",
-            preAggregateFn: "min",
-          },
-        ],
-      },
-    ]);
-    expect(mockStorage.listTables).toHaveBeenCalledWith(DATABASE);
+    expect(await res.json()).toEqual({
+      items: [
+        {
+          name: "sensors",
+          title: "Sensors",
+          columns: [
+            { kind: "tag", name: "site", type: "string" },
+            {
+              kind: "field",
+              name: "min(TEMP)",
+              type: "float32",
+              unit: "°C",
+              description: "Temperature",
+              preAggregateFn: "min",
+            },
+          ],
+        },
+      ],
+    });
+    expect(mockStorage.listTables).toHaveBeenCalledWith(DATABASE, { limit: 1 });
   });
 });
 

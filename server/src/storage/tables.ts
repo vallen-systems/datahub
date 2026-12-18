@@ -9,10 +9,13 @@ import type {
   Display,
   FieldType,
   DatabaseName,
+  ListOptions,
+  Page,
   Table,
   TableName,
 } from "#types.ts";
 import type { Sql } from "./client.ts";
+import { afterCursor, toPage } from "./cursor.ts";
 import { databaseId, requireDatabase } from "./databases.ts";
 import type { ColumnId, Schema, TableId } from "./types.ts";
 
@@ -93,11 +96,14 @@ function toAttribute(row: AttributeRow): Attribute {
   };
 }
 
-/** The database's tables in name order, or just `tables`, with their columns in declaration order. */
+/**
+ * The database's tables in name order, or just `tables`, or one `page`, with their columns in
+ * declaration order.
+ */
 function selectTables(
   sql: Sql,
   database: DatabaseName,
-  tables?: TableName[],
+  { tables, page }: { tables?: TableName[]; page?: ListOptions } = {},
 ): PendingQuery<TableRow[]> {
   return sql<TableRow[]>`
     SELECT
@@ -130,7 +136,9 @@ function selectTables(
     FROM tables t
     WHERE t.database_id = ${databaseId(sql, database)}
       ${tables === undefined ? sql`` : sql`AND t.name = ANY(${tables}::text[])`}
+      ${page === undefined ? sql`` : sql`AND ${afterCursor(sql, sql`t.name`, page.cursor)}`}
     ORDER BY t.name
+    ${page === undefined ? sql`` : sql`LIMIT ${page.limit + 1}`}
   `;
 }
 
@@ -156,11 +164,15 @@ export async function readSchema(sql: Sql, database: DatabaseName): Promise<Sche
   return { tables: tableRows.map(toTable), attributes: attributeRows.map(toAttribute) };
 }
 
-/** The database's tables in name order. */
-export async function listTables(sql: Sql, database: DatabaseName): Promise<Table[]> {
-  const rows = await selectTables(sql, database);
+/** A page of the database's tables in name order. */
+export async function listTables(
+  sql: Sql,
+  database: DatabaseName,
+  options: ListOptions,
+): Promise<Page<Table>> {
+  const rows = await selectTables(sql, database, { page: options });
   if (rows.length === 0) await requireDatabase(sql, database);
-  return rows.map(toTable);
+  return toPage(rows.map(toTable), options, (table) => table.name);
 }
 
 /** Those of `tables` that exist, by name. */
@@ -170,7 +182,7 @@ export async function resolveTables(
   tables: TableName[],
 ): Promise<Map<TableName, ResolvedTable>> {
   if (tables.length === 0) return new Map();
-  const rows = await selectTables(sql, database, tables);
+  const rows = await selectTables(sql, database, { tables });
   return new Map(
     rows.map((row) => [
       row.name,

@@ -62,19 +62,19 @@ export class AdminApi {
   }
 
   currentToken = () => this.call<Token>('GET', 'tokens/self');
-  listDatabases = () =>
-    fetchAllPages((cursor) =>
-      this.call<Page<Database>>('GET', 'databases', { params: { limit: MAX_PAGE_LIMIT, cursor } })
-    );
+  listDatabases = () => this.list<Database>('databases');
   createDatabase = (name: string) => this.call<Database>('POST', 'databases', { data: { name } });
   deleteDatabase = (name: string) => this.call('DELETE', `databases/${encodeURIComponent(name)}`);
-  listTables = (database: string) => this.call<Table[]>('GET', `databases/${encodeURIComponent(database)}/tables`);
+  listTables = (database: string) => this.list<Table>(`databases/${encodeURIComponent(database)}/tables`);
   deleteTable = (database: string, table: string) =>
     this.call('DELETE', `databases/${encodeURIComponent(database)}/tables/${encodeURIComponent(table)}`);
-  listTokens = () =>
-    fetchAllPages((cursor) => this.call<Page<Token>>('GET', 'tokens', { params: { limit: MAX_PAGE_LIMIT, cursor } }));
+  listTokens = () => this.list<Token>('tokens');
   createToken = (token: CreateTokenRequestInput) => this.call<CreatedToken>('POST', 'tokens', { data: token });
   deleteToken = (name: string) => this.call('DELETE', `tokens/${encodeURIComponent(name)}`);
+
+  private list<T>(path: string): Promise<T[]> {
+    return fetchAllPages((cursor) => this.call<Page<T>>('GET', path, { params: { limit: MAX_PAGE_LIMIT, cursor } }));
+  }
 
   private async call<T>(
     method: string,

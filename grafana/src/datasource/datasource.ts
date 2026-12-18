@@ -15,15 +15,12 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   }
 
   async fetchDatabases(): Promise<string[]> {
-    // No `cursor` key on the first page: `toUrlParams` would send `cursor=`.
-    const databases = await fetchAllPages((cursor) =>
-      this.getResource<Page<Database>>('databases', { limit: MAX_PAGE_LIMIT, ...(cursor && { cursor }) })
-    );
+    const databases = await this.fetchList<Database>('databases');
     return databases.map((d) => d.name);
   }
 
   fetchTables(database: string): Promise<Table[]> {
-    return this.getResource(`databases/${encodeURIComponent(database)}/tables`);
+    return this.fetchList(`databases/${encodeURIComponent(database)}/tables`);
   }
 
   fetchTags(database: string, table: string): Promise<Record<string, string[]>> {
@@ -46,5 +43,12 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   /** Opening a panel query in Explore takes it resolved, since Explore has no dashboard variables. */
   interpolateVariablesInQueries(queries: PanelQuery[], scopedVars: ScopedVars): PanelQuery[] {
     return queries.map((query) => interpolateSpec(query, scopedVars));
+  }
+
+  private fetchList<T>(path: string): Promise<T[]> {
+    // No `cursor` key on the first page: `toUrlParams` would send `cursor=`.
+    return fetchAllPages((cursor) =>
+      this.getResource<Page<T>>(path, { limit: MAX_PAGE_LIMIT, ...(cursor && { cursor }) })
+    );
   }
 }

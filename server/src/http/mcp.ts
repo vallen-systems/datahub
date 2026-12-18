@@ -56,10 +56,7 @@ async function call<E extends Env>(
   return {
     isError: !res.ok,
     content: text ? [{ type: "text", text }] : [],
-    // structuredContent must be an object; arrays stay text-only.
-    ...(json && typeof json === "object" && !Array.isArray(json)
-      ? { structuredContent: json }
-      : {}),
+    ...(json && typeof json === "object" ? { structuredContent: json } : {}),
   };
 }
 
