@@ -3,6 +3,7 @@ import {
   ColumnKindError,
   DuplicateDatabaseError,
   IncompatibleAggregateFnError,
+  InvalidCursorError,
   QueryTimeoutError,
   UnknownColumnError,
   UnknownDatabaseError,
@@ -14,18 +15,19 @@ import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
+import { INVALID_LIST_OPTIONS, ListOptionsSchema } from "#http/page.schema.ts";
 import type { StoragePort } from "#storage/index.ts";
 import type { Milliseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
 import { csv, json } from "./encoders.ts";
 import {
   CreateDatabaseRequestSchema,
-  DatabaseListSchema,
   DatabaseParamsSchema,
   DatabaseSchema,
   DataCsvSchema,
   DataRowsSchema,
   ExportRequestSchema,
+  ListDatabasesResponseSchema,
   TableListSchema,
   TableParamsSchema,
 } from "./index.schema.ts";
@@ -97,14 +99,20 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listDatabases",
       tags: ["databases"],
       summary: "List the databases",
+      request: { query: ListOptionsSchema },
       responses: {
-        200: jsonContent(DatabaseListSchema, "The token's databases."),
+        200: jsonContent(ListDatabasesResponseSchema, "A page of the token's databases."),
+        400: INVALID_LIST_OPTIONS,
       },
       [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      const databases = await storage.listDatabases(c.var.token.databases);
-      return c.json(z.encode(DatabaseListSchema, databases), 200);
+      try {
+        const page = await storage.listDatabases(c.var.token.databases, c.req.valid("query"));
+        return c.json(z.encode(ListDatabasesResponseSchema, page), 200);
+      } catch (err) {
+        throw asHttpError(err, { 400: [InvalidCursorError] });
+      }
     },
   );
 

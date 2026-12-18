@@ -1972,16 +1972,74 @@
             ]
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "description": "The maximum number of items to return."
+            },
+            "required": false,
+            "description": "The maximum number of items to return.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `nextCursor` of the previous page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the previous page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The token's databases.",
+            "description": "A page of the token's databases.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Database"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Database"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "description": "Pass as `cursor` for the next page; absent on the last."
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query is not valid, or `cursor` is not a valid cursor.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "invalid-cursor": {
+                    "value": {
+                      "status": 400,
+                      "title": "Bad Request",
+                      "detail": "Invalid cursor: abc",
+                      "message": "Invalid cursor: abc"
+                    }
                   }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

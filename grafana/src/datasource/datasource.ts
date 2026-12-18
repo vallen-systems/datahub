@@ -1,5 +1,7 @@
 import { DataSourceWithBackend } from '@grafana/runtime';
 import type { CoreApp, DataSourceInstanceSettings, ScopedVars } from '@grafana/data';
+import type { Page } from '@server/types';
+import { fetchAllPages, MAX_PAGE_LIMIT } from '../pagination';
 import type { Config, Database, PanelQuery, Table } from './types';
 import { emptySpec, isSpecRunnable } from './spec';
 import { interpolateSpec } from './variables';
@@ -13,7 +15,10 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   }
 
   async fetchDatabases(): Promise<string[]> {
-    const databases: Database[] = await this.getResource('databases');
+    // No `cursor` key on the first page: `toUrlParams` would send `cursor=`.
+    const databases = await fetchAllPages((cursor) =>
+      this.getResource<Page<Database>>('databases', { limit: MAX_PAGE_LIMIT, ...(cursor && { cursor }) })
+    );
     return databases.map((d) => d.name);
   }
 

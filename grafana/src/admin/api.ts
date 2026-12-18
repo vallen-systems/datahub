@@ -62,7 +62,10 @@ export class AdminApi {
   }
 
   currentToken = () => this.call<Token>('GET', 'tokens/self');
-  listDatabases = () => this.call<Database[]>('GET', 'databases');
+  listDatabases = () =>
+    fetchAllPages((cursor) =>
+      this.call<Page<Database>>('GET', 'databases', { params: { limit: MAX_PAGE_LIMIT, cursor } })
+    );
   createDatabase = (name: string) => this.call<Database>('POST', 'databases', { data: { name } });
   deleteDatabase = (name: string) => this.call('DELETE', `databases/${encodeURIComponent(name)}`);
   listTables = (database: string) => this.call<Table[]>('GET', `databases/${encodeURIComponent(database)}/tables`);

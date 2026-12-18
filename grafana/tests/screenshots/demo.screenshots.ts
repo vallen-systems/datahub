@@ -145,7 +145,9 @@ test('demo journey', async ({ page, playwright }) => {
     for (const { name } of tokens.filter((t) => !t.permissions.includes('admin'))) {
       expect((await datahub.delete(`/v1/tokens/${name}`)).status()).toBe(204);
     }
-    const databases: Array<{ name: string }> = await (await datahub.get('/v1/databases')).json();
+    const { items: databases }: { items: Array<{ name: string }> } = await (
+      await datahub.get('/v1/databases?limit=1000')
+    ).json();
     for (const { name } of databases) {
       expect((await datahub.delete(`/v1/databases/${name}`)).status()).toBe(204);
     }

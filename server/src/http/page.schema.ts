@@ -1,4 +1,6 @@
 import { z } from "@hono/zod-openapi";
+import { InvalidCursorError } from "#errors.ts";
+import { problemContent } from "#http/openapi/content.ts";
 
 /** Bounds the work of one request; storage takes any `limit`. */
 export const MAX_PAGE_LIMIT = 1000;
@@ -28,3 +30,10 @@ export function pageOf<T extends z.ZodType>(item: T) {
       .describe("Pass as `cursor` for the next page; absent on the last."),
   });
 }
+
+/** The 400 of a list operation. Replaces the derived one, so it covers the schema violations too. */
+export const INVALID_LIST_OPTIONS = problemContent(
+  400,
+  "The query is not valid, or `cursor` is not a valid cursor.",
+  { "invalid-cursor": { detail: new InvalidCursorError("abc").message } },
+);

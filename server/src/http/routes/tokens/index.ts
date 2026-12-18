@@ -14,7 +14,7 @@ import type { AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireAnyToken, requireToken } from "#http/openapi/security.ts";
-import { ListOptionsSchema } from "#http/page.schema.ts";
+import { INVALID_LIST_OPTIONS, ListOptionsSchema } from "#http/page.schema.ts";
 import type { StoragePort } from "#storage/index.ts";
 import {
   CreateTokenRequestSchema,
@@ -96,10 +96,7 @@ export function createTokensRoute(storage: TokensPort) {
       request: { query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTokensResponseSchema, "A page of tokens."),
-        // Replaces the derived 400, so its description covers the schema violations too.
-        400: problemContent(400, "The query is not valid, or `cursor` is not a valid cursor.", {
-          "invalid-cursor": { detail: new InvalidCursorError("abc").message },
-        }),
+        400: INVALID_LIST_OPTIONS,
       },
       [MCP_TOOL]: { readOnlyHint: true },
     }),

@@ -26,9 +26,9 @@ const mockStorage = {
   createDatabase,
   deleteTable,
   listTokens,
-  listDatabases: vi.fn<Storage["listDatabases"]>(async () => [
-    { name: "plant-a" as DatabaseName, createdAt: CREATED_AT },
-  ]),
+  listDatabases: vi.fn<Storage["listDatabases"]>(async () => ({
+    items: [{ name: "plant-a" as DatabaseName, createdAt: CREATED_AT }],
+  })),
   resolveToken,
 } as unknown as Storage;
 
@@ -83,9 +83,9 @@ test("lists the x-mcp operations with their annotations", async () => {
 test("calls a tool without arguments", async () => {
   const result = await callTool("listDatabases");
   expect(result.isError).toBe(false);
-  expect(JSON.parse(text(result))).toEqual([
-    { name: "plant-a", createdAt: "2026-01-01T00:00:00Z" },
-  ]);
+  expect(result.structuredContent).toEqual({
+    items: [{ name: "plant-a", createdAt: "2026-01-01T00:00:00Z" }],
+  });
 });
 
 test("calls a tool with path parameters", async () => {

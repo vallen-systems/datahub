@@ -16,6 +16,7 @@ import { tag } from "#test-utils.ts";
 import type {
   AttributeName,
   ColumnName,
+  Cursor,
   DatabaseName,
   EpochMicroseconds,
   Milliseconds,
@@ -78,17 +79,30 @@ test("refuses DELETE to an admin on another database", async () => {
 describe("GET /", () => {
   const createdAt = Temporal.Instant.from("2025-01-01T00:00:00.000123Z");
 
-  test("returns the databases", async () => {
-    vi.mocked(mockStorage.listDatabases).mockResolvedValue([
-      { name: DATABASE, createdAt },
-      { name: OTHER, createdAt },
-    ]);
-    const res = await app.request("/", { headers: AUTH_HEADER });
+  test("returns a page of the token's databases", async () => {
+    vi.mocked(mockStorage.resolveToken).mockResolvedValue(
+      createTestToken(["database:read"], [DATABASE, OTHER]),
+    );
+    vi.mocked(mockStorage.listDatabases).mockResolvedValue({
+      items: [
+        { name: DATABASE, createdAt },
+        { name: OTHER, createdAt },
+      ],
+      nextCursor: "next" as Cursor,
+    });
+    const res = await app.request("/?limit=2&cursor=abc", { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([
-      { name: "plant-a", createdAt: "2025-01-01T00:00:00.000123Z" },
-      { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
-    ]);
+    expect(await res.json()).toEqual({
+      items: [
+        { name: "plant-a", createdAt: "2025-01-01T00:00:00.000123Z" },
+        { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
+      ],
+      nextCursor: "next",
+    });
+    expect(mockStorage.listDatabases).toHaveBeenCalledWith([DATABASE, OTHER], {
+      limit: 2,
+      cursor: "abc",
+    });
   });
 });
 

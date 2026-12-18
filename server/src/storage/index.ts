@@ -60,8 +60,8 @@ export class Storage {
     this.leased = guard(pools.leased);
   }
 
-  listDatabases(names: DatabaseSelection): Promise<Database[]> {
-    return this.shared((sql) => databases.listDatabases(sql, names));
+  listDatabases(names: DatabaseSelection, options: ListOptions): Promise<Page<Database>> {
+    return this.shared((sql) => databases.listDatabases(sql, names, options));
   }
 
   createDatabase(name: DatabaseName): Promise<Database> {

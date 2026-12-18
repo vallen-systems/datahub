@@ -48,13 +48,13 @@ func TestCheckHealth(t *testing.T) {
 		wantStatus  backend.HealthStatus
 		wantMessage string
 	}{
-		{"databases", `[{"name":"a","createdAt":"2025-01-01T00:00:00Z"}]`, 200, backend.HealthStatusOk, "Connected"},
+		{"databases", `{"items":[{"name":"a","createdAt":"2025-01-01T00:00:00Z"}]}`, 200, backend.HealthStatusOk, "Connected"},
 		{"unauthorized", `{"status":401,"title":"Unauthorized","detail":"Invalid token"}`, 401, backend.HealthStatusError, "Invalid token"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/v1/databases" {
-					t.Errorf("path = %q", r.URL.Path)
+				if r.URL.Path != "/v1/databases" || r.URL.RawQuery != "limit=1" {
+					t.Errorf("path = %q, query = %q", r.URL.Path, r.URL.RawQuery)
 				}
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
