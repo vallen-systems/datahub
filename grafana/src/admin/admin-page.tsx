@@ -8,6 +8,7 @@ import type { DataSource } from '../datasource/datasource';
 import { DATASOURCE_TYPE, errorMessage, errorStatus } from './api';
 
 export type Admin = {
+  uid: string;
   client: DatahubClient;
   current: Token;
 };
@@ -61,14 +62,16 @@ export function AdminPage({
       return undefined;
     }
     const { client } = (await getDataSourceSrv().get(uid)) as DataSource;
-    return { client, current: await client.fetchCurrentToken() };
+    return { uid, client, current: await client.fetchCurrentToken() };
   }, [uid]);
+  // useAsync keeps the previous data source's value for one render after a switch.
+  const loading = admin.loading || (admin.value !== undefined && admin.value.uid !== uid);
 
   let body: ReactNode;
   let pageActions: ReactNode;
   if (!uid) {
     body = <Alert title="No Vallen DataHub data source">Add a Vallen DataHub data source first.</Alert>;
-  } else if (admin.loading) {
+  } else if (loading) {
     body = <LoadingPlaceholder text="Checking the data source's token…" />;
   } else if (errorStatus(admin.error) === 401) {
     body = <ConfigureAlert uid={uid} title="The data source's token was rejected" />;
