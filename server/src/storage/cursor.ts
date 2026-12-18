@@ -7,11 +7,12 @@ import type { Sql } from "./client.ts";
 export function keyset(
   sql: Sql,
   column: Fragment,
-  page?: ListOptions,
+  options?: ListOptions,
 ): { after: Fragment; limit: Fragment } {
   return {
-    after: page?.cursor === undefined ? sql`TRUE` : sql`${column} > ${decodeCursor(page.cursor)}`,
-    limit: page === undefined ? sql`` : sql`LIMIT ${page.limit + 1}`,
+    after:
+      options?.cursor === undefined ? sql`TRUE` : sql`${column} > ${decodeCursor(options.cursor)}`,
+    limit: options === undefined ? sql`` : sql`LIMIT ${options.limit + 1}`,
   };
 }
 

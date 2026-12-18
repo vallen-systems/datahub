@@ -1,17 +1,15 @@
-import type { Cursor, Page } from '@server/types';
+import type { ListOptions, Page } from '@server/types';
 
 /** The server's `MAX_PAGE_LIMIT` (`server/src/http/page.schema.ts`): `@server` is types-only. */
 const MAX_PAGE_LIMIT = 1000;
 
-export type PageParams = { limit: number; cursor?: Cursor };
-
 /** Every item of a list, following `nextCursor` from the first page, which gets no `cursor` key. */
 export async function fetchAllPages<T>(
-  fetchPage: (params: PageParams) => Promise<Page<T>>,
+  fetchPage: (params: ListOptions) => Promise<Page<T>>,
   limit = MAX_PAGE_LIMIT
 ): Promise<T[]> {
   const items: T[] = [];
-  let params: PageParams = { limit };
+  let params: ListOptions = { limit };
   for (;;) {
     const page = await fetchPage(params);
     items.push(...page.items);

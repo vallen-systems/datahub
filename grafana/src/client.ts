@@ -1,13 +1,13 @@
 import { getBackendSrv } from '@grafana/runtime';
 import { lastValueFrom } from 'rxjs';
-import type { Page } from '@server/types';
+import type { ListOptions, Page } from '@server/types';
 import type { DatabaseInput, TableInput } from '@server/http/routes/databases/index.schema';
 import type {
   CreateTokenRequestInput,
   CreateTokenResponseInput,
   TokenInput,
 } from '@server/http/routes/tokens/index.schema';
-import { fetchAllPages, type PageParams } from './pagination';
+import { fetchAllPages } from './pagination';
 
 export type Database = DatabaseInput;
 export type Table = TableInput;
@@ -47,7 +47,7 @@ export class DatahubClient {
     return fetchAllPages((params) => this.call<Page<T>>('GET', path, undefined, params), limit);
   }
 
-  private async call<T>(method: string, path: string, data?: unknown, params?: PageParams): Promise<T> {
+  private async call<T>(method: string, path: string, data?: unknown, params?: ListOptions): Promise<T> {
     const res = await lastValueFrom(
       getBackendSrv().fetch<T>({
         method,

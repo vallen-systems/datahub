@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { isCursor } from "#cursor.ts";
 
-/** Bounds the work of one request; storage takes any `limit`. */
+/** Bounds the work of one request; storage takes any positive `limit`. */
 export const MAX_PAGE_LIMIT = 1000;
 
 /** Refined, not transformed: the MCP bridge re-encodes inputs. `min(1)`: `""` round-trips. */
