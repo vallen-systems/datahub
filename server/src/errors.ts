@@ -55,6 +55,16 @@ export class InvalidTokenError extends Error {
   }
 }
 
+export class InvalidCursorError extends Error {
+  readonly cursor: string;
+
+  constructor(cursor: string) {
+    super(`Invalid cursor: ${cursor}`);
+    this.name = "InvalidCursorError";
+    this.cursor = cursor;
+  }
+}
+
 export class UnknownTableError extends Error {
   readonly table: string;
 

@@ -19,6 +19,14 @@ export type Microseconds = Brand<number, "Microseconds">;
 
 export type Milliseconds = Brand<number, "Milliseconds">;
 
+/** Opaque: only storage mints and reads one. */
+export type Cursor = Brand<string, "Cursor">;
+
+export type ListOptions = { limit: number; cursor?: Cursor };
+
+/** One page of a list; `nextCursor` is absent on the last. */
+export type Page<T> = { items: T[]; nextCursor?: Cursor };
+
 export type Database = {
   name: DatabaseName;
   createdAt: Temporal.Instant;
