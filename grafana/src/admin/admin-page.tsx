@@ -1,12 +1,14 @@
-import React, { type ReactNode, useMemo, useState } from 'react';
+import React, { type ReactNode, useState } from 'react';
 import { useAsync } from 'react-use';
 import { type NavModelItem, store } from '@grafana/data';
 import { config, DataSourcePicker, getDataSourceSrv, PluginPage } from '@grafana/runtime';
 import { Alert, Field, LinkButton, LoadingPlaceholder, Stack } from '@grafana/ui';
-import { AdminApi, DATASOURCE_TYPE, errorMessage, errorStatus, type Token } from './api';
+import type { DatahubClient, Token } from '../client';
+import type { DataSource } from '../datasource/datasource';
+import { DATASOURCE_TYPE, errorMessage, errorStatus } from './api';
 
 export type Admin = {
-  api: AdminApi;
+  client: DatahubClient;
   current: Token;
 };
 
@@ -54,23 +56,28 @@ export function AdminPage({
   children: (admin: Admin) => ReactNode;
 }) {
   const [uid, choose] = useDataSourceUid();
-  const api = useMemo(() => (uid ? new AdminApi(uid) : undefined), [uid]);
-  const current = useAsync(async () => api?.currentToken(), [api]);
+  const admin = useAsync(async (): Promise<Admin | undefined> => {
+    if (!uid) {
+      return undefined;
+    }
+    const { client } = (await getDataSourceSrv().get(uid)) as DataSource;
+    return { client, current: await client.fetchCurrentToken() };
+  }, [uid]);
 
   let body: ReactNode;
   let pageActions: ReactNode;
-  if (!api) {
+  if (!uid) {
     body = <Alert title="No Vallen DataHub data source">Add a Vallen DataHub data source first.</Alert>;
-  } else if (current.loading) {
+  } else if (admin.loading) {
     body = <LoadingPlaceholder text="Checking the data source's token…" />;
-  } else if (errorStatus(current.error) === 401) {
-    body = <ConfigureAlert uid={api.uid} title="The data source's token was rejected" />;
-  } else if (current.error || !current.value) {
-    body = <Alert title="Can't reach the Vallen DataHub API">{errorMessage(current.error)}</Alert>;
-  } else if (!isAdminToken(current.value)) {
-    body = <ConfigureAlert uid={api.uid} title={`Token ${current.value.name} can't manage this DataHub`} />;
+  } else if (errorStatus(admin.error) === 401) {
+    body = <ConfigureAlert uid={uid} title="The data source's token was rejected" />;
+  } else if (admin.error || !admin.value) {
+    body = <Alert title="Can't reach the Vallen DataHub API">{errorMessage(admin.error)}</Alert>;
+  } else if (!isAdminToken(admin.value.current)) {
+    body = <ConfigureAlert uid={uid} title={`Token ${admin.value.current.name} can't manage this DataHub`} />;
   } else {
-    body = <React.Fragment key={api.uid}>{children({ api, current: current.value })}</React.Fragment>;
+    body = <React.Fragment key={uid}>{children(admin.value)}</React.Fragment>;
     pageActions = actions;
   }
 

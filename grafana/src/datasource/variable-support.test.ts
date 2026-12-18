@@ -1,7 +1,8 @@
 import type { DataQueryRequest, DataSourceInstanceSettings } from '@grafana/data';
 import { lastValueFrom } from 'rxjs';
 import { DataSource } from './datasource';
-import type { Config, Table, VariableQuery } from './types';
+import type { Database, Table } from '../client';
+import type { Config, VariableQuery } from './types';
 import { VariableSupport } from './variable-support';
 import { stubVariables } from './variables.stub';
 
@@ -16,9 +17,11 @@ const TABLES = [
 ] as Table[];
 
 const datasource = new DataSource({ name: 'hub', uid: 'hub', jsonData: {} } as DataSourceInstanceSettings<Config>);
-const fetchDatabases = jest.spyOn(datasource, 'fetchDatabases').mockResolvedValue(['plant-1', 'plant-2']);
-const fetchTables = jest.spyOn(datasource, 'fetchTables').mockResolvedValue(TABLES);
-const fetchTags = jest.spyOn(datasource, 'fetchTags').mockResolvedValue({ CHAN: ['1', '2'] });
+const fetchDatabases = jest
+  .spyOn(datasource.client, 'fetchDatabases')
+  .mockResolvedValue([{ name: 'plant-1' }, { name: 'plant-2' }] as Database[]);
+const fetchTables = jest.spyOn(datasource.client, 'fetchTables').mockResolvedValue(TABLES);
+const fetchTags = jest.spyOn(datasource.client, 'fetchTags').mockResolvedValue({ CHAN: ['1', '2'] });
 const variables = new VariableSupport(datasource);
 
 async function run(query: Omit<VariableQuery, 'refId'>) {

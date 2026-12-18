@@ -1,7 +1,7 @@
 import type { DataSourceJsonData } from '@grafana/data';
 import type { DataQuery } from '@grafana/schema';
 import type { AggregateFn } from '@server/aggregation';
-import type { DatabaseInput, TableInput } from '@server/http/routes/databases/index.schema';
+import type { Table } from '../client';
 import type {
   AggregationInput,
   DimensionInput,
@@ -18,10 +18,6 @@ export type SecureJsonData = {
   token?: string;
 };
 
-// Resource API response types
-
-export type Database = DatabaseInput;
-export type Table = TableInput;
 export type Column = Table['columns'][number];
 
 // Query API

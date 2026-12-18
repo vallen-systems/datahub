@@ -15,7 +15,8 @@ import {
   Text,
 } from '@grafana/ui';
 import { AdminPage, type Admin } from './admin-page';
-import { errorMessage, isSystemToken, notifySuccess, PERMISSIONS, type Token } from './api';
+import type { Token } from '../client';
+import { errorMessage, isSystemToken, notifySuccess, PERMISSIONS } from './api';
 import { CreateTokenDrawer } from './create-token-drawer';
 import { DeleteModal } from './delete-modal';
 import { CREATE_PARAM } from './urls';
@@ -113,14 +114,14 @@ const tokenColumns = (
   },
 ];
 
-function Tokens({ api, current }: Admin) {
+function Tokens({ client, current }: Admin) {
   const [params, setParams] = useSearchParams();
   const database = params.get('database') ?? undefined;
   const creating = params.has(CREATE_PARAM);
   const data = useAsyncRetry(async () => {
-    const [tokens, databases] = await Promise.all([api.listTokens(), api.listDatabases()]);
+    const [tokens, databases] = await Promise.all([client.fetchTokens(), client.fetchDatabases()]);
     return { tokens, databases: databases.map((db) => db.name) };
-  }, [api]);
+  }, [client]);
   const [search, setSearch] = useState('');
   const [deleting, setDeleting] = useState<Token>();
   const columns = useMemo(() => tokenColumns(current.name, setDeleting), [current.name, setDeleting]);
@@ -146,7 +147,7 @@ function Tokens({ api, current }: Admin) {
       )}
       {creating && (
         <CreateTokenDrawer
-          api={api}
+          client={client}
           databases={databases}
           initialDatabase={database && databases.includes(database) ? database : undefined}
           existing={tokens.map((t) => t.name)}
@@ -167,7 +168,7 @@ function Tokens({ api, current }: Admin) {
             </>
           }
           onDelete={async () => {
-            await api.deleteToken(deleting.name);
+            await client.deleteToken(deleting.name);
             notifySuccess(`Token ${deleting.name} deleted`);
             setDeleting(undefined);
             data.retry();

@@ -34,8 +34,8 @@ export function VariableQueryEditor({ datasource, query, onChange }: Props) {
   const { queryType, database, table } = query;
   const db = resolveName(database);
   const tbl = resolveName(table);
-  const databases = useAsync(() => datasource.fetchDatabases(), [datasource]);
-  const tables = useAsync(() => (db ? datasource.fetchTables(db) : Promise.resolve([])), [datasource, db]);
+  const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
+  const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
   const tagColumns = loaded(tables)
     ?.find((t) => t.name === tbl)
     ?.columns.filter((c) => c.kind === 'tag');
@@ -58,7 +58,7 @@ export function VariableQueryEditor({ datasource, query, onChange }: Props) {
           <Combobox
             id={`${id}-database`}
             width={WIDTH}
-            options={nameOptions((loaded(databases) ?? []).map((name) => ({ name })))}
+            options={nameOptions((loaded(databases) ?? []).map(({ name }) => ({ name })))}
             loading={databases.loading}
             value={database ?? null}
             onChange={(opt) =>

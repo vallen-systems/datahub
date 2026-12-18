@@ -19,7 +19,8 @@ import {
 } from '@grafana/ui';
 import { AdminPage, type Admin } from './admin-page';
 import { DeleteDatabaseModal } from './delete-modal';
-import { errorMessage, nameError, notifySuccess, type Database } from './api';
+import type { Database } from '../client';
+import { errorMessage, nameError, notifySuccess } from './api';
 import { CREATE_PARAM, databaseUrl, newTokenUrl } from './urls';
 
 const databaseColumns = (
@@ -112,8 +113,8 @@ function CreateDatabaseDrawer({
   );
 }
 
-function Databases({ api, newButton }: Admin & { newButton: ReactNode }) {
-  const rows = useAsyncRetry(() => api.listDatabases(), [api]);
+function Databases({ client, newButton }: Admin & { newButton: ReactNode }) {
+  const rows = useAsyncRetry(() => client.fetchDatabases(), [client]);
   const [filter, setFilter] = useState('');
   const [deleting, setDeleting] = useState<Database>();
   const columns = useMemo(() => databaseColumns(setDeleting), []);
@@ -136,7 +137,7 @@ function Databases({ api, newButton }: Admin & { newButton: ReactNode }) {
         <CreateDatabaseDrawer
           existing={all.map((db) => db.name)}
           onCreate={async (name) => {
-            await api.createDatabase(name);
+            await client.createDatabase(name);
             notifySuccess(`Database ${name} created`);
             closeCreate();
             rows.retry();
@@ -155,7 +156,7 @@ function Databases({ api, newButton }: Admin & { newButton: ReactNode }) {
         <DeleteDatabaseModal
           name={deleting.name}
           onDelete={async () => {
-            await api.deleteDatabase(deleting.name);
+            await client.deleteDatabase(deleting.name);
             notifySuccess(`Database ${deleting.name} deleted`);
             setDeleting(undefined);
             rows.retry();

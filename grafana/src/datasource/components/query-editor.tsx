@@ -83,10 +83,10 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   };
   const db = resolve(database);
   const tbl = resolve(table);
-  const databases = useAsync(() => datasource.fetchDatabases(), [datasource]);
-  const tables = useAsync(() => (db ? datasource.fetchTables(db) : Promise.resolve([])), [datasource, db]);
+  const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
+  const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
   const tags = useAsync(
-    () => (db && tbl ? datasource.fetchTags(db, tbl) : Promise.resolve<Record<string, string[]>>({})),
+    () => (db && tbl ? datasource.client.fetchTags(db, tbl) : Promise.resolve<Record<string, string[]>>({})),
     [datasource, db, tbl]
   );
   const error = databases.error ?? tables.error ?? tags.error;
@@ -156,7 +156,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                 id={`${id}-database`}
                 width={20}
                 options={[
-                  ...(loaded(databases) ?? []).map((name) => ({ label: name, value: name })),
+                  ...(loaded(databases) ?? []).map(({ name }) => ({ label: name, value: name })),
                   ...variableOptions({ single: true }),
                 ]}
                 loading={databases.loading}

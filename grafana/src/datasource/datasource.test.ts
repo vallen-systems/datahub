@@ -1,10 +1,27 @@
 import type { DataSourceInstanceSettings } from '@grafana/data';
+import { type BackendSrv, setBackendSrv } from '@grafana/runtime';
+import { of } from 'rxjs';
 import { DataSource } from './datasource';
 import type { Config, PanelQuery } from './types';
 
-describe('filterQuery', () => {
-  const datasource = new DataSource({ name: 'hub', uid: 'hub', jsonData: {} } as DataSourceInstanceSettings<Config>);
+const datasource = new DataSource({ name: 'hub', uid: 'hub', jsonData: {} } as DataSourceInstanceSettings<Config>);
 
+test('the client requests through the resource URL with the data source headers', async () => {
+  const fetch = jest.fn().mockReturnValue(of({ data: { items: [] } }));
+  setBackendSrv({ fetch } as unknown as BackendSrv);
+  jest.spyOn(datasource, 'buildResourcesDatasourceUrl').mockImplementation((path) => `/resources/${path}`);
+
+  await datasource.client.fetchTables('a/b');
+
+  expect(fetch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: '/resources/databases/a%2Fb/tables',
+      headers: expect.objectContaining({ 'X-Datasource-Uid': 'hub' }),
+    })
+  );
+});
+
+describe('filterQuery', () => {
   const spec = { version: 1 as const, database: 'plant-1', table: 'engine', dimensions: [] };
 
   test('runs a query without a spec, or one bound to a table with an aggregation', () => {
