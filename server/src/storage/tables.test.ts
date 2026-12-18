@@ -15,7 +15,6 @@ import { createTable, test } from "./test-utils/index.ts";
 import { write } from "./write.ts";
 
 const SENSORS = "sensors" as TableName;
-const OTHER = "other" as TableName;
 const TEMP1 = "TEMP1" as AttributeName;
 const VOLTAGE = "VOLTAGE" as AttributeName;
 // No attribute to copy a type from; the Influx write path, the only writer of one, infers it from the literal.
@@ -37,8 +36,9 @@ test("attributes list in name order, every field kept", async ({ sql, database }
 });
 
 // The third column shows the name is stored verbatim, not derived from the attribute.
-test("create and list", async ({ sql, database }) => {
-  const other: Table = { name: OTHER, columns: [] };
+test("create and list in byte order", async ({ sql, database }) => {
+  // Created last, listed first: uppercase sorts before lowercase.
+  const other: Table = { name: "Z" as TableName, columns: [] };
   const sensors: Table = {
     name: SENSORS,
     title: "Temperature sensor",
