@@ -7,6 +7,9 @@ import { emptySpec, isSpecRunnable } from './spec';
 import { interpolateSpec } from './variables';
 import { VariableSupport } from './variable-support';
 
+// The editors show load errors inline.
+const quiet = { showErrorAlert: false };
+
 export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   constructor(settings: DataSourceInstanceSettings<Config>) {
     super(settings);
@@ -24,7 +27,11 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   }
 
   fetchTags(database: string, table: string): Promise<Record<string, string[]>> {
-    return this.getResource(`databases/${encodeURIComponent(database)}/tables/${encodeURIComponent(table)}/tags`);
+    return this.getResource(
+      `databases/${encodeURIComponent(database)}/tables/${encodeURIComponent(table)}/tags`,
+      undefined,
+      quiet
+    );
   }
 
   getDefaultQuery(_app: CoreApp): Partial<PanelQuery> {
@@ -46,6 +53,6 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   }
 
   private fetchList<T>(path: string, limit?: number): Promise<T[]> {
-    return fetchAllPages((params) => this.getResource<Page<T>>(path, params), limit);
+    return fetchAllPages((params) => this.getResource<Page<T>>(path, params, quiet), limit);
   }
 }
