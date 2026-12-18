@@ -14,7 +14,7 @@ import {
   type SqlClient,
   type TransactionSql,
 } from "./client.ts";
-import { afterCursor, toPage } from "./cursor.ts";
+import { keyset, toPage } from "./cursor.ts";
 import type { ColumnId } from "./types.ts";
 
 /** The row id behind a name, as a scalar subquery: NULL, matching nothing, for an unknown name. */
@@ -32,15 +32,16 @@ export async function listDatabases(
   names: DatabaseSelection,
   options: ListOptions,
 ): Promise<Page<Database>> {
+  const { after, limit } = keyset(sql, sql`name`, options);
   const rows = await sql<Database[]>`
     SELECT name, created_at AS "createdAt"
     FROM databases
-    WHERE ${afterCursor(sql, sql`name`, options.cursor)}
+    WHERE ${after}
     ${names === "*" ? sql`` : sql`AND name = ANY (${names}::text[])`}
     ORDER BY name
-    LIMIT ${options.limit + 1}
+    ${limit}
   `;
-  return toPage(rows, options, (database) => database.name);
+  return toPage(rows, options.limit, (database) => database.name);
 }
 
 export async function createDatabase(sql: Sql, name: DatabaseName): Promise<Database> {

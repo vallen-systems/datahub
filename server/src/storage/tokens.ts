@@ -13,7 +13,7 @@ import {
   type SqlClient,
   type TransactionSql,
 } from "./client.ts";
-import { afterCursor, toPage } from "./cursor.ts";
+import { keyset, toPage } from "./cursor.ts";
 
 type TokenRow = {
   name: TokenName;
@@ -52,14 +52,15 @@ function columns(sql: Sql) {
 }
 
 export async function listTokens(sql: Sql, options: ListOptions): Promise<Page<Token>> {
+  const { after, limit } = keyset(sql, sql`name`, options);
   const rows = await sql<TokenRow[]>`
     SELECT ${columns(sql)}
     FROM tokens
-    WHERE ${afterCursor(sql, sql`name`, options.cursor)}
+    WHERE ${after}
     ORDER BY name
-    LIMIT ${options.limit + 1}
+    ${limit}
   `;
-  return toPage(rows.map(parseRow), options, (token) => token.name);
+  return toPage(rows.map(parseRow), options.limit, (token) => token.name);
 }
 
 /**

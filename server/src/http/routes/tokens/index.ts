@@ -3,7 +3,6 @@ import { HTTPException } from "hono/http-exception";
 import { generateToken, PROVISIONED_TOKEN_NAME } from "#auth.ts";
 import {
   DuplicateTokenError,
-  InvalidCursorError,
   InvalidTokenError,
   UnknownDatabaseError,
   UnknownTokenError,
@@ -14,7 +13,7 @@ import type { AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireAnyToken, requireToken } from "#http/openapi/security.ts";
-import { INVALID_LIST_OPTIONS, ListOptionsSchema } from "#http/page.schema.ts";
+import { ListOptionsSchema } from "#http/page.schema.ts";
 import type { StoragePort } from "#storage/index.ts";
 import {
   CreateTokenRequestSchema,
@@ -96,17 +95,12 @@ export function createTokensRoute(storage: TokensPort) {
       request: { query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTokensResponseSchema, "A page of tokens."),
-        400: INVALID_LIST_OPTIONS,
       },
       [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      try {
-        const page = await storage.listTokens(c.req.valid("query"));
-        return c.json(z.encode(ListTokensResponseSchema, page), 200);
-      } catch (err) {
-        throw asHttpError(err, { 400: [InvalidCursorError] });
-      }
+      const page = await storage.listTokens(c.req.valid("query"));
+      return c.json(z.encode(ListTokensResponseSchema, page), 200);
     },
   );
 

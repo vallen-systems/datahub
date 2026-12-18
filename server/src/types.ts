@@ -19,7 +19,7 @@ export type Microseconds = Brand<number, "Microseconds">;
 
 export type Milliseconds = Brand<number, "Milliseconds">;
 
-/** Opaque: only storage mints and reads one. */
+/** Opaque to clients: see `cursor.ts`. */
 export type Cursor = Brand<string, "Cursor">;
 
 export type ListOptions = { limit: number; cursor?: Cursor };

@@ -11,7 +11,7 @@
       "name": "Vallen Systeme GmbH",
       "url": "https://www.vallen.de"
     },
-    "description": "Vallen DataHub receives time series data from clients, stores it, and serves it to Grafana and other readers.\n\nThe server serves plain HTTP on port 8000.\nOutside a trusted network, put a TLS proxy in front of the server.\nIgnore unknown fields in responses. Newer server versions can add fields.\n\n## Getting started\n\n1. With the admin token, create a [database](#tag/databases/POST/v1/databases).\n2. Create a [token](#tag/tokens/POST/v1/tokens) with `database:write` permission.\n3. Write with [vJSON](#tag/vjson) or [line protocol](#tag/influx).\n4. Query with Grafana or export with [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).\n\n## Concepts\n\n- **Database**: a named, isolated scope, e.g. `weather`, or one per plant or test campaign. It holds tables. Tokens grant access per database.\n- **Table**: rows with the same columns, e.g. `stations`. Each row has a time (UTC) and one value per column. In line protocol, a table is a _measurement_; in vJSON, a _virtual channel_.\n- **Column**: a tag or a field of a table. Its name is unique in the table. It can have a description, a field also a unit. In vJSON, columns come from _attributes_.\n- **Tag**: a column whose text values say where or by what a row was measured, e.g. `location`. One combination of tag values is a _tag set_, e.g. `location=Munich`; a table has one row per time and tag set.\n- **Field**: a column that holds measured values: numbers or booleans, e.g. `temp`.\n- **Series**: the values of one field for one tag set, e.g. `temp` of Munich.\n\n## Authentication\n\nA **token** is the credential of a client. It has permissions and databases.\nSend its **secret** as `Authorization: Bearer <secret>`.\nAt each start, the server creates the admin token `_admin` from the environment variable `DATAHUB_TOKEN` (at least 32 characters). Use it to create the other tokens. The [InfluxDB endpoints](#tag/influx) also accept `Authorization: Token <secret>`, and Basic auth with the secret as the password and any user name; not the `u` and `p` query parameters.\n`GET /health` and `GET /influx/ping` need no token.\n\nA token has a list of databases (`databases`), or `\"*\"` for all databases, including databases that you create later.\nEach permission applies to each database of the token.\nOnly `admin` implies the others.\n\nThe write operations take the database from a query parameter.\nA token with exactly one database can omit it. Other tokens get `403` if they omit it.\n\n- `401`: the token is missing or not valid. The response has the header `WWW-Authenticate`.\n- `403`: the token is valid, but it does not have the permission or the database. In this case, the header `WWW-Authenticate` has `error=\"insufficient_scope\"`.\n\nTo manage tokens, see [Tokens](#tag/tokens).\n\n## Errors\n\nAn error response has a `Problem` body (RFC 9457), with `status`, `title` and usually `detail`.\nIf the request is not valid, `errors` lists each field that failed.\nThe InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for `413`, `415` and a body that is not valid gzip or deflate.\n\n- After a `4xx` response, correct the request. Do not send it again unchanged.\n- After a `5xx` response, retry the request. After `503`, first wait for the number of seconds in `Retry-After`.\n- Writes with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that series and timestamp. Other `POST` requests can fail with `409` when you send them again.\n- After `413`, split the batch into two halves and send each half.\n- A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.\n\n## Pagination\n\nList operations return a page: `{ items, nextCursor? }`. The `items` are in byte order of their name.\n\n- `limit` sets the page size: 1 to 1000, default 100. Above 1000, the server returns `400`.\n- To get the next page, send the same request with `cursor` set to `nextCursor`. Stop when the page has no `nextCursor`.\n- A page before the last can hold fewer than `limit` items. Do not treat a short page as the end.\n- Treat `cursor` as opaque: do not build, parse or store it. An invalid cursor returns `400`.\n- Pages are not a snapshot. No item is repeated or skipped, but an item created behind the cursor appears only in the next walk.\n\n## Limits\n\n- **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).\n- **Names** of databases, tokens, tables and columns: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive. A leading `_` is reserved for names that the server owns. Exception: vJSON names a column of pre-aggregated values `fn(ID)`, for example `min(TEMP1)`.\n- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC; in line protocol, times are at most 2^53 µs (about 285 years) from 1970.\n- **Values**: numbers and booleans only; text exists only as tag values. The server stores every value as a 64-bit float (booleans as 0 and 1), so integers with an absolute value larger than 2^53 lose precision. JSON cannot represent NaN and infinite values: send `null` for them.\n\n## MCP\n\nAI agents can call these operations as tools at `/mcp` ([Model Context Protocol](https://modelcontextprotocol.io), Streamable HTTP), authenticated with `Authorization: Bearer <secret>` only.\nEach tool is named by its `operationId`; an agent sees only the tools its token permits, and no tool returns data rows."
+    "description": "Vallen DataHub receives time series data from clients, stores it, and serves it to Grafana and other readers.\n\nThe server serves plain HTTP on port 8000.\nOutside a trusted network, put a TLS proxy in front of the server.\nIgnore unknown fields in responses. Newer server versions can add fields.\n\n## Getting started\n\n1. With the admin token, create a [database](#tag/databases/POST/v1/databases).\n2. Create a [token](#tag/tokens/POST/v1/tokens) with `database:write` permission.\n3. Write with [vJSON](#tag/vjson) or [line protocol](#tag/influx).\n4. Query with Grafana or export with [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).\n\n## Concepts\n\n- **Database**: a named, isolated scope, e.g. `weather`, or one per plant or test campaign. It holds tables. Tokens grant access per database.\n- **Table**: rows with the same columns, e.g. `stations`. Each row has a time (UTC) and one value per column. In line protocol, a table is a _measurement_; in vJSON, a _virtual channel_.\n- **Column**: a tag or a field of a table. Its name is unique in the table. It can have a description, a field also a unit. In vJSON, columns come from _attributes_.\n- **Tag**: a column whose text values say where or by what a row was measured, e.g. `location`. One combination of tag values is a _tag set_, e.g. `location=Munich`; a table has one row per time and tag set.\n- **Field**: a column that holds measured values: numbers or booleans, e.g. `temp`.\n- **Series**: the values of one field for one tag set, e.g. `temp` of Munich.\n\n## Authentication\n\nA **token** is the credential of a client. It has permissions and databases.\nSend its **secret** as `Authorization: Bearer <secret>`.\nAt each start, the server creates the admin token `_admin` from the environment variable `DATAHUB_TOKEN` (at least 32 characters). Use it to create the other tokens. The [InfluxDB endpoints](#tag/influx) also accept `Authorization: Token <secret>`, and Basic auth with the secret as the password and any user name; not the `u` and `p` query parameters.\n`GET /health` and `GET /influx/ping` need no token.\n\nA token has a list of databases (`databases`), or `\"*\"` for all databases, including databases that you create later.\nEach permission applies to each database of the token.\nOnly `admin` implies the others.\n\nThe write operations take the database from a query parameter.\nA token with exactly one database can omit it. Other tokens get `403` if they omit it.\n\n- `401`: the token is missing or not valid. The response has the header `WWW-Authenticate`.\n- `403`: the token is valid, but it does not have the permission or the database. In this case, the header `WWW-Authenticate` has `error=\"insufficient_scope\"`.\n\nTo manage tokens, see [Tokens](#tag/tokens).\n\n## Errors\n\nAn error response has a `Problem` body (RFC 9457), with `status`, `title` and usually `detail`.\nIf the request is not valid, `errors` lists each field that failed.\nThe InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for `413`, `415` and a body that is not valid gzip or deflate.\n\n- After a `4xx` response, correct the request. Do not send it again unchanged.\n- After a `5xx` response, retry the request. After `503`, first wait for the number of seconds in `Retry-After`.\n- Writes with timestamps are safe to retry. The server does not overwrite stored data: it ignores a value if it already has a value for that series and timestamp. Other `POST` requests can fail with `409` when you send them again.\n- After `413`, split the batch into two halves and send each half.\n- A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.\n\n## Pagination\n\nList operations return a page: `{ items, nextCursor? }`. The `items` are in byte order of their name.\n\n- `limit` sets the page size: an integer from 1 to 1000, default 100. Any other value returns `400`.\n- To get the next page, send the same request with `cursor` set to `nextCursor`. Stop when the page has no `nextCursor`.\n- A page before the last can hold fewer than `limit` items. Do not treat a short page as the end.\n- Treat `cursor` as opaque: do not build, parse or store it. An invalid cursor returns `400`.\n- Pages are not a snapshot. No item is repeated or skipped, but an item created behind the cursor appears only in the next walk.\n\n## Limits\n\n- **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).\n- **Names** of databases, tokens, tables and columns: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive. A leading `_` is reserved for names that the server owns. Exception: vJSON names a column of pre-aggregated values `fn(ID)`, for example `min(TEMP1)`.\n- **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC; in line protocol, times are at most 2^53 µs (about 285 years) from 1970.\n- **Values**: numbers and booleans only; text exists only as tag values. The server stores every value as a 64-bit float (booleans as 0 and 1), so integers with an absolute value larger than 2^53 lose precision. JSON cannot represent NaN and infinite values: send `null` for them.\n\n## MCP\n\nAI agents can call these operations as tools at `/mcp` ([Model Context Protocol](https://modelcontextprotocol.io), Streamable HTTP), authenticated with `Authorization: Bearer <secret>` only.\nEach tool is named by its `operationId`; an agent sees only the tools its token permits, and no tool returns data rows."
   },
   "externalDocs": {
     "description": "Source code",
@@ -1417,19 +1417,9 @@
             }
           },
           "400": {
-            "description": "The query is not valid, or `cursor` is not a valid cursor.",
+            "description": "Schema violation in the query.",
             "content": {
               "application/problem+json": {
-                "examples": {
-                  "invalid-cursor": {
-                    "value": {
-                      "status": 400,
-                      "title": "Bad Request",
-                      "detail": "Invalid cursor: abc",
-                      "message": "Invalid cursor: abc"
-                    }
-                  }
-                },
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2025,19 +2015,9 @@
             }
           },
           "400": {
-            "description": "The query is not valid, or `cursor` is not a valid cursor.",
+            "description": "Schema violation in the query.",
             "content": {
               "application/problem+json": {
-                "examples": {
-                  "invalid-cursor": {
-                    "value": {
-                      "status": 400,
-                      "title": "Bad Request",
-                      "detail": "Invalid cursor: abc",
-                      "message": "Invalid cursor: abc"
-                    }
-                  }
-                },
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
@@ -2357,19 +2337,9 @@
             }
           },
           "400": {
-            "description": "The query is not valid, or `cursor` is not a valid cursor.",
+            "description": "Schema violation in the path parameters or query.",
             "content": {
               "application/problem+json": {
-                "examples": {
-                  "invalid-cursor": {
-                    "value": {
-                      "status": 400,
-                      "title": "Bad Request",
-                      "detail": "Invalid cursor: abc",
-                      "message": "Invalid cursor: abc"
-                    }
-                  }
-                },
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }

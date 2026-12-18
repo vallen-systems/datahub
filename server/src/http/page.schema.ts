@@ -1,12 +1,15 @@
 import { z } from "@hono/zod-openapi";
-import { InvalidCursorError } from "#errors.ts";
-import { problemContent } from "#http/openapi/content.ts";
+import { isCursor } from "#cursor.ts";
 
 /** Bounds the work of one request; storage takes any `limit`. */
 export const MAX_PAGE_LIMIT = 1000;
 
-/** Shape only: storage decodes and validates it. */
-export const CursorSchema = z.string().min(1).brand<"Cursor">();
+/** Refined, not transformed: the MCP bridge re-encodes inputs. `min(1)`: `""` round-trips. */
+export const CursorSchema = z
+  .string()
+  .min(1)
+  .refine(isCursor, { error: "Not a `nextCursor` from this API" })
+  .brand<"Cursor">();
 
 /** Coerced, not transformed: it arrives as a string, and the MCP bridge re-encodes it. */
 export const ListOptionsSchema = z.object({
@@ -30,10 +33,3 @@ export function pageOf<T extends z.ZodType>(item: T) {
       .describe("Pass as `cursor` for the next page; absent on the last."),
   });
 }
-
-/** The 400 of a list operation. Replaces the derived one, so it covers the schema violations too. */
-export const INVALID_LIST_OPTIONS = problemContent(
-  400,
-  "The query is not valid, or `cursor` is not a valid cursor.",
-  { "invalid-cursor": { detail: new InvalidCursorError("abc").message } },
-);

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
+import { encodeCursor } from "#cursor.ts";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
@@ -16,7 +17,6 @@ import { tag } from "#test-utils.ts";
 import type {
   AttributeName,
   ColumnName,
-  Cursor,
   DatabaseName,
   EpochMicroseconds,
   Milliseconds,
@@ -88,20 +88,21 @@ describe("GET /", () => {
         { name: DATABASE, createdAt },
         { name: OTHER, createdAt },
       ],
-      nextCursor: "next" as Cursor,
+      nextCursor: encodeCursor(OTHER),
     });
-    const res = await app.request("/?limit=2&cursor=abc", { headers: AUTH_HEADER });
+    const cursor = encodeCursor("a");
+    const res = await app.request(`/?limit=2&cursor=${cursor}`, { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       items: [
         { name: "plant-a", createdAt: "2025-01-01T00:00:00.000123Z" },
         { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
       ],
-      nextCursor: "next",
+      nextCursor: encodeCursor(OTHER),
     });
     expect(mockStorage.listDatabases).toHaveBeenCalledWith([DATABASE, OTHER], {
       limit: 2,
-      cursor: "abc",
+      cursor,
     });
   });
 });

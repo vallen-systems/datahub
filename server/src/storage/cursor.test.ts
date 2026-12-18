@@ -1,7 +1,5 @@
 import { expect } from "vitest";
 import { generateToken, type TokenName } from "#auth.ts";
-import { InvalidCursorError } from "#errors.ts";
-import type { Cursor } from "#types.ts";
 import type { SqlClient } from "./client.ts";
 import { test } from "./test-utils/index.ts";
 import { createToken, deleteToken, listTokens } from "./tokens.ts";
@@ -33,16 +31,4 @@ test("deleting the cursor row skips nothing", async ({ sql }) => {
   await deleteToken(sql, "a" as TokenName);
   const next = await listTokens(sql, { limit: 2, cursor: first.nextCursor });
   expect(names(next)).toEqual(["b", "c"]);
-});
-
-test.for([
-  ["garbage", "!!!"],
-  // Decodes to "a" like "YQ", but is not what encoding "a" gives.
-  ["non-canonical", "YR"],
-  ["padded", "YQ=="],
-  ["NUL", Buffer.from("\0").toString("base64url")],
-])("a %s cursor is rejected", async ([, cursor], { sql }) => {
-  await expect(listTokens(sql, { limit: 1, cursor: cursor as Cursor })).rejects.toThrow(
-    InvalidCursorError,
-  );
 });

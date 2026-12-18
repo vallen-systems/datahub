@@ -3,7 +3,6 @@ import {
   ColumnKindError,
   DuplicateDatabaseError,
   IncompatibleAggregateFnError,
-  InvalidCursorError,
   QueryTimeoutError,
   UnknownColumnError,
   UnknownDatabaseError,
@@ -15,7 +14,7 @@ import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
-import { INVALID_LIST_OPTIONS, ListOptionsSchema } from "#http/page.schema.ts";
+import { ListOptionsSchema } from "#http/page.schema.ts";
 import type { StoragePort } from "#storage/index.ts";
 import type { Milliseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
@@ -102,17 +101,12 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       request: { query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListDatabasesResponseSchema, "A page of the token's databases."),
-        400: INVALID_LIST_OPTIONS,
       },
       [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      try {
-        const page = await storage.listDatabases(c.var.token.databases, c.req.valid("query"));
-        return c.json(z.encode(ListDatabasesResponseSchema, page), 200);
-      } catch (err) {
-        throw asHttpError(err, { 400: [InvalidCursorError] });
-      }
+      const page = await storage.listDatabases(c.var.token.databases, c.req.valid("query"));
+      return c.json(z.encode(ListDatabasesResponseSchema, page), 200);
     },
   );
 
@@ -152,7 +146,6 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       request: { params: DatabaseParamsSchema, query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTablesResponseSchema, "A page of the tables and their columns."),
-        400: INVALID_LIST_OPTIONS,
         404: UNKNOWN_DATABASE,
       },
       [MCP_TOOL]: { readOnlyHint: true },
@@ -163,7 +156,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         const page = await storage.listTables(database, c.req.valid("query"));
         return c.json(z.encode(ListTablesResponseSchema, page), 200);
       } catch (err) {
-        throw asHttpError(err, { 400: [InvalidCursorError], 404: [UnknownDatabaseError] });
+        throw asHttpError(err, { 404: [UnknownDatabaseError] });
       }
     },
   );

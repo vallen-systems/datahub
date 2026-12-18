@@ -56,7 +56,10 @@ async function call<E extends Env>(
   return {
     isError: !res.ok,
     content: text ? [{ type: "text", text }] : [],
-    ...(json && typeof json === "object" ? { structuredContent: json } : {}),
+    // MCP requires an object: an array body stays text-only.
+    ...(json && typeof json === "object" && !Array.isArray(json)
+      ? { structuredContent: json }
+      : {}),
   };
 }
 
