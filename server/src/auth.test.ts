@@ -9,7 +9,7 @@ import {
   type TokenName,
 } from "./auth.ts";
 import { InvalidTokenError } from "./errors.ts";
-import type { DatabaseName } from "./types.ts";
+import type { DatabaseName, DatabaseSelection } from "./types.ts";
 
 const DATABASE = "plant-a" as DatabaseName;
 const OTHER = "plant-b" as DatabaseName;
@@ -26,7 +26,7 @@ describe("generateToken", () => {
     expect(token.databases).toEqual([DATABASE, OTHER]);
   });
 
-  test.each<[Permission[], DatabaseName[] | "*", string]>([
+  test.each<[Permission[], DatabaseSelection, string]>([
     [[], "*", "Permissions must not be empty"],
     [["admin", "database:read"], "*", '"admin" must stand alone: it implies every permission'],
     [["admin"], [DATABASE], '"admin" must be on all databases ("*")'],
@@ -79,7 +79,7 @@ describe("permits", () => {
 });
 
 describe("hasDatabase", () => {
-  test.each<[DatabaseName[] | "*", DatabaseName, boolean]>([
+  test.each<[DatabaseSelection, DatabaseName, boolean]>([
     [[], DATABASE, false],
     [[DATABASE], DATABASE, true],
     [[DATABASE], OTHER, false],

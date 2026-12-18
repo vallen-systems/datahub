@@ -1,6 +1,14 @@
 import type { HashedToken, Token, TokenName } from "#auth.ts";
 import { UnavailableError } from "#errors.ts";
-import type { ColumnName, Database, DatabaseName, Milliseconds, Table, TableName } from "#types.ts";
+import type {
+  ColumnName,
+  Database,
+  DatabaseName,
+  DatabaseSelection,
+  Milliseconds,
+  Table,
+  TableName,
+} from "#types.ts";
 import { isTransientError, type Sql, type SqlClient } from "./client.ts";
 import * as databases from "./databases.ts";
 import { runQuery } from "./query/index.ts";
@@ -50,8 +58,8 @@ export class Storage {
     this.leased = guard(pools.leased);
   }
 
-  listDatabases(): Promise<Database[]> {
-    return this.shared((sql) => databases.listDatabases(sql));
+  listDatabases(names: DatabaseSelection): Promise<Database[]> {
+    return this.shared((sql) => databases.listDatabases(sql, names));
   }
 
   createDatabase(name: DatabaseName): Promise<Database> {

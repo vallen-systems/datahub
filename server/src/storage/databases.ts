@@ -1,5 +1,5 @@
 import { DuplicateDatabaseError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
-import type { Database, DatabaseName, TableName } from "#types.ts";
+import type { Database, DatabaseName, DatabaseSelection, TableName } from "#types.ts";
 import {
   isUniqueViolation,
   single,
@@ -19,10 +19,11 @@ export async function requireDatabase(sql: Sql, name: DatabaseName): Promise<voi
   if (!db) throw new UnknownDatabaseError(name);
 }
 
-export async function listDatabases(sql: Sql): Promise<Database[]> {
+export async function listDatabases(sql: Sql, names: DatabaseSelection): Promise<Database[]> {
   return sql<Database[]>`
     SELECT name, created_at AS "createdAt"
     FROM databases
+    ${names === "*" ? sql`` : sql`WHERE name = ANY (${names}::text[])`}
     ORDER BY created_at
   `;
 }

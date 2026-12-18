@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { InvalidTokenError } from "./errors.ts";
-import type { Brand, DatabaseName } from "./types.ts";
+import type { Brand, DatabaseName, DatabaseSelection } from "./types.ts";
 
 export type TokenName = Brand<string, "TokenName">;
 
@@ -21,7 +21,7 @@ export type Token = {
   name: TokenName;
   prefix: string; // first 8 chars of the secret, for display/audit
   permissions: Permission[];
-  databases: DatabaseName[] | "*"; // `"*"`: every database, present and future
+  databases: DatabaseSelection;
   createdAt: Temporal.Instant;
   expiresAt?: Temporal.Instant;
   lastUsedAt?: Temporal.Instant;
@@ -57,7 +57,7 @@ export function hashToken(secret: string): Uint8Array {
 /** The mint rules, all here so every caller gets them. */
 export function generateToken(fields: {
   name: TokenName;
-  databases: DatabaseName[] | "*";
+  databases: DatabaseSelection;
   permissions: Permission[];
   expiresAt?: Temporal.Instant;
   createdBy?: TokenName;

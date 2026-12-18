@@ -37,7 +37,7 @@ test("mint a token, revoke it, drop the database", async ({ app, admin }) => {
   expect(await (await admin.get("/v1/databases")).json()).toEqual([]);
 });
 
-test("a token sees only its database", async ({ app, admin, upload }) => {
+test("a token sees only its database", async ({ app, admin, upload, database }) => {
   const setup = {
     attributes: { [ABS_DATE_TIME_ID]: VJSON_ABS_DATE_TIME, A: { type: "float32" } },
     virtual_channels: { hits: { attributes: [ABS_DATE_TIME_ID, "A"] } },
@@ -48,10 +48,16 @@ test("a token sees only its database", async ({ app, admin, upload }) => {
   const minted = await admin.post("/v1/tokens", {
     name: "other-uploader",
     databases: ["other"],
-    permissions: ["database:write"],
+    permissions: ["database:read", "database:write"],
   });
   expect(minted.status).toBe(201);
   const other = createClient(app, (await minted.json()).secret);
+
+  expect(await (await admin.get("/v1/databases")).json()).toMatchObject([
+    { name: database },
+    { name: "other" },
+  ]);
+  expect(await (await other.get("/v1/databases")).json()).toMatchObject([{ name: "other" }]);
 
   expect(await (await other.get(`${VJSON}/setup`)).json()).toEqual({
     attributes: {},

@@ -78,29 +78,15 @@ test("refuses DELETE to an admin on another database", async () => {
 describe("GET /", () => {
   const createdAt = Temporal.Instant.from("2025-01-01T00:00:00.000123Z");
 
-  beforeEach(() => {
+  test("returns the databases", async () => {
     vi.mocked(mockStorage.listDatabases).mockResolvedValue([
       { name: DATABASE, createdAt },
       { name: OTHER, createdAt },
     ]);
-  });
-
-  test("returns every database to an admin", async () => {
     const res = await app.request("/", { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual([
       { name: "plant-a", createdAt: "2025-01-01T00:00:00.000123Z" },
-      { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
-    ]);
-  });
-
-  test("returns only the token's databases to a reader", async () => {
-    vi.mocked(mockStorage.resolveToken).mockResolvedValue(
-      createTestToken(["database:read"], [OTHER]),
-    );
-    const res = await app.request("/", { headers: AUTH_HEADER });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([
       { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
     ]);
   });

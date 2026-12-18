@@ -1,5 +1,4 @@
 import { z } from "@hono/zod-openapi";
-import { hasDatabase } from "#auth.ts";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
@@ -104,9 +103,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      const databases = (await storage.listDatabases()).filter((db) =>
-        hasDatabase(c.var.token, db.name),
-      );
+      const databases = await storage.listDatabases(c.var.token.databases);
       return c.json(z.encode(DatabaseListSchema, databases), 200);
     },
   );

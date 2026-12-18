@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import { generateToken, type TokenName } from "#auth.ts";
 import { DuplicateDatabaseError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import { columnFrom } from "#test-utils.ts";
-import type { AttributeName, DatabaseName, Table, TableName } from "#types.ts";
+import type { AttributeName, DatabaseName, DatabaseSelection, Table, TableName } from "#types.ts";
 import { createSqlClient, type SqlClient } from "./client.ts";
 import {
   createDatabase,
@@ -32,8 +32,14 @@ import { write } from "./write.ts";
 const SENSORS = "sensors" as TableName;
 const TEMP1 = "TEMP1" as AttributeName;
 
-test("created database appears in list", async ({ sql, database }) => {
-  expect((await listDatabases(sql)).map((d) => d.name)).toEqual([database]);
+test.for<[string, string[] | "*", string[]]>([
+  ["every database", "*", ["a", "b", "c"]],
+  ["only the named ones", ["c", "a", "unknown"], ["a", "c"]],
+  ["none for no names", [], []],
+])("lists %s", async ([, selection, expected], { sql }) => {
+  for (const name of ["a", "b", "c"]) await createDatabase(sql, name as DatabaseName);
+  const listed = await listDatabases(sql, selection as DatabaseSelection);
+  expect(listed.map((d) => d.name)).toEqual(expected);
 });
 
 test("create returns the row Postgres minted", async ({ sql }) => {
@@ -51,7 +57,7 @@ test("a second database of the same name is rejected", async ({ sql, database })
 test("deleted database absent from list", async ({ sql }) => {
   const { name } = await createDatabase(sql, "to-delete" as DatabaseName);
   await deleteDatabase(sql, name);
-  expect(await listDatabases(sql)).toEqual([]);
+  expect(await listDatabases(sql, "*")).toEqual([]);
   await expect(deleteDatabase(sql, name)).rejects.toThrow(UnknownDatabaseError);
 });
 
@@ -132,7 +138,7 @@ test("reset clears tables and attributes", async ({ sql, database }) => {
 
   expect(await readSchema(sql, database)).toEqual({ tables: [], attributes: [] });
   // database and tokens survive
-  expect((await listDatabases(sql)).map((d) => d.name)).toEqual([database]);
+  expect((await listDatabases(sql, "*")).map((d) => d.name)).toEqual([database]);
   expect((await listTokens(sql)).map((k) => k.name)).toEqual([created.token.name]);
 });
 
