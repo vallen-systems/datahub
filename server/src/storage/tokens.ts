@@ -45,7 +45,7 @@ function columns(sql: Sql) {
     name, prefix, permissions, created_at, expires_at, last_used_at, created_by, all_databases,
     ARRAY(
       SELECT d.name FROM token_databases td JOIN databases d ON d.id = td.database_id
-      WHERE td.token_id = tokens.id ORDER BY d.name COLLATE "C"
+      WHERE td.token_id = tokens.id ORDER BY d.name
     ) AS databases
   `;
 }
@@ -54,7 +54,7 @@ export async function listTokens(sql: Sql): Promise<Token[]> {
   const rows = await sql<TokenRow[]>`
     SELECT ${columns(sql)}
     FROM tokens
-    ORDER BY created_at
+    ORDER BY name
   `;
   return rows.map(parseRow);
 }

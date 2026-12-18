@@ -23,7 +23,7 @@ export async function listDatabases(sql: Sql): Promise<Database[]> {
   return sql<Database[]>`
     SELECT name, created_at AS "createdAt"
     FROM databases
-    ORDER BY created_at
+    ORDER BY name
   `;
 }
 
