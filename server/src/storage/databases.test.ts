@@ -33,13 +33,17 @@ const SENSORS = "sensors" as TableName;
 const TEMP1 = "TEMP1" as AttributeName;
 
 test.for<[string, string[] | "*", string[]]>([
-  ["every database", "*", ["a", "b", "c"]],
   ["only the named ones", ["c", "a", "unknown"], ["a", "c"]],
   ["none for no names", [], []],
 ])("lists %s", async ([, selection, expected], { sql }) => {
   for (const name of ["a", "b", "c"]) await createDatabase(sql, name as DatabaseName);
   const listed = await listDatabases(sql, selection as DatabaseSelection);
   expect(listed.map((d) => d.name)).toEqual(expected);
+});
+
+test("databases list in byte order", async ({ sql, database }) => {
+  for (const name of ["a_b", "B", "a-b"]) await createDatabase(sql, name as DatabaseName);
+  expect((await listDatabases(sql, "*")).map((d) => d.name)).toEqual(["B", "a-b", "a_b", database]);
 });
 
 test("create returns the row Postgres minted", async ({ sql }) => {

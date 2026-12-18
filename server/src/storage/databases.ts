@@ -24,7 +24,7 @@ export async function listDatabases(sql: Sql, names: DatabaseSelection): Promise
     SELECT name, created_at AS "createdAt"
     FROM databases
     ${names === "*" ? sql`` : sql`WHERE name = ANY (${names}::text[])`}
-    ORDER BY created_at
+    ORDER BY name
   `;
 }
 

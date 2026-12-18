@@ -38,6 +38,16 @@ test("createdBy round-trips, absent when unset", async ({ sql, database }) => {
   expect(keys.find((k) => k.name === plain.token.name)!.createdBy).toBeUndefined();
 });
 
+test("tokens list in byte order", async ({ sql, database }) => {
+  for (const n of ["a_b", "B", "a-b"]) {
+    await createToken(
+      sql,
+      generateToken({ databases: [database], name: name(n), permissions: ["database:read"] }),
+    );
+  }
+  expect((await listTokens(sql)).map((k) => k.name)).toEqual(["B", "a-b", "a_b"]);
+});
+
 test("the returned createdAt is the stored one", async ({ sql, database }) => {
   const created = await createToken(
     sql,

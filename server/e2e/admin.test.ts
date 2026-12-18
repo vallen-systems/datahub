@@ -54,8 +54,8 @@ test("a token sees only its database", async ({ app, admin, upload, database }) 
   const other = createClient(app, (await minted.json()).secret);
 
   expect(await (await admin.get("/v1/databases")).json()).toMatchObject([
-    { name: database },
     { name: "other" },
+    { name: database },
   ]);
   expect(await (await other.get("/v1/databases")).json()).toMatchObject([{ name: "other" }]);
 

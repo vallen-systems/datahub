@@ -47,16 +47,18 @@ test("a later write reuses a stored set, whatever its key order", async ({ sql, 
   expect(await tagSetsOf(sql, database, TABLE)).toEqual([{ sensor: "s1", line: "a" }, TAGLESS]);
 });
 
-test("tags list each column's distinct values, sorted as text", async ({ sql, database }) => {
+test("tags list each column's distinct values in byte order", async ({ sql, database }) => {
   await writeSets(sql, database, [
     TAGLESS,
     { sensor: "s10" },
     { sensor: "s2" },
     { sensor: "s2", line: "a" },
+    { sensor: "S3" },
+    { sensor: "s-1" },
     { line: "b" },
   ]);
   expect(await listTags(sql, database, TABLE)).toEqual({
-    sensor: ["s10", "s2"],
+    sensor: ["S3", "s-1", "s10", "s2"],
     line: ["a", "b"],
   });
 });

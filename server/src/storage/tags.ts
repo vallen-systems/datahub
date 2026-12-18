@@ -149,7 +149,7 @@ export async function matchTagSets(
 }
 
 /**
- * Each tag column with its distinct values, sorted as text. Driven from `databases`, so an unknown
+ * Each tag column with its distinct values in byte order. Driven from `databases`, so an unknown
  * database yields no row, an unknown table one with `id` NULL, a table without tags one with key NULL.
  */
 export async function listTags(
@@ -158,7 +158,7 @@ export async function listTags(
   table: TableName,
 ): Promise<Record<ColumnName, string[]>> {
   const rows = await sql<{ id: TableId | null; key: ColumnName | null; vals: string[] }[]>`
-    SELECT t.id, e.key, array_agg(DISTINCT e.value ORDER BY e.value) AS vals
+    SELECT t.id, e.key, array_agg(DISTINCT e.value COLLATE "C" ORDER BY e.value COLLATE "C") AS vals
     FROM databases d
     LEFT JOIN tables t ON t.database_id = d.id AND t.name = ${table}
     LEFT JOIN tag_sets ts ON ts.table_id = t.id

@@ -22,13 +22,13 @@ CREATE TYPE column_type AS ENUM (
 
 CREATE TABLE databases (
     id         int8 GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name       text NOT NULL UNIQUE,
+    name       text COLLATE "C" NOT NULL UNIQUE,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE tokens (
     id            int8 GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name          text NOT NULL UNIQUE,
+    name          text COLLATE "C" NOT NULL UNIQUE,
     prefix        text NOT NULL,
     hash          bytea NOT NULL UNIQUE,
     permissions   text[] NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE token_databases (
 CREATE TABLE tables (
     id          int8 GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     database_id int8 NOT NULL REFERENCES databases (id) ON DELETE CASCADE,
-    name        text NOT NULL,
+    name        text COLLATE "C" NOT NULL,
     title       text,
     description text,
     properties  text[],
@@ -59,7 +59,7 @@ CREATE TABLE tables (
 CREATE TABLE attributes (
     id          int8 GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     database_id int8 NOT NULL REFERENCES databases (id) ON DELETE CASCADE,
-    name        text NOT NULL,
+    name        text COLLATE "C" NOT NULL,
     type        column_type NOT NULL,
     unit        text,
     description text,
@@ -72,7 +72,7 @@ CREATE TABLE columns (
     table_id         int8 NOT NULL REFERENCES tables (id) ON DELETE CASCADE,
     -- NULL: ad hoc column.
     attribute_id     int8 REFERENCES attributes (id) ON DELETE RESTRICT,
-    name             text NOT NULL,
+    name             text COLLATE "C" NOT NULL,
     kind             column_kind NOT NULL,
     type             column_type NOT NULL,
     unit             text,
