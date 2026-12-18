@@ -3,10 +3,11 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { SpanKind } from "@opentelemetry/api";
 import { beforeEach, expect, test, vi } from "vitest";
 import { hashToken } from "#auth.ts";
+import { InvalidCursorError } from "#errors.ts";
 import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Storage } from "#storage/index.ts";
 import { recordSpans } from "#test-utils/spans.ts";
-import type { DatabaseName } from "#types.ts";
+import type { Cursor, DatabaseName } from "#types.ts";
 import { createApp } from "./app.ts";
 
 const CREATED_AT = Temporal.Instant.from("2026-01-01T00:00:00Z");
@@ -17,9 +18,14 @@ const createDatabase = vi.fn<Storage["createDatabase"]>(async (name) => ({
   createdAt: CREATED_AT,
 }));
 const deleteTable = vi.fn<Storage["deleteTable"]>();
+const listTokens = vi.fn<Storage["listTokens"]>(async () => ({
+  items: [],
+  nextCursor: "next" as Cursor,
+}));
 const mockStorage = {
   createDatabase,
   deleteTable,
+  listTokens,
   listDatabases: vi.fn<Storage["listDatabases"]>(async () => [
     { name: "plant-a" as DatabaseName, createdAt: CREATED_AT },
   ]),
@@ -98,6 +104,26 @@ test("calls a tool with a body, validated against the input schema", async () =>
   const result = await callTool("createDatabase", { body: { name: "plant-c" } });
   expect(result.isError).toBe(false);
   expect(createDatabase).toHaveBeenCalledWith("plant-c");
+});
+
+test("calls a tool with query parameters", async () => {
+  const { tools } = await (await connect()).listTools();
+  const schema = tools.find((t) => t.name === "listTokens")!.inputSchema;
+  expect(schema.properties?.limit).toMatchObject({ type: "integer", maximum: 1000 });
+
+  const result = await callTool("listTokens", { limit: 5, cursor: "abc" });
+  expect(listTokens).toHaveBeenCalledWith({ limit: 5, cursor: "abc" });
+  expect(result.structuredContent).toEqual({ items: [], nextCursor: "next" });
+
+  await callTool("listTokens");
+  expect(listTokens).toHaveBeenLastCalledWith({ limit: 100 });
+});
+
+test("surfaces a bad cursor as a tool error", async () => {
+  listTokens.mockRejectedValueOnce(new InvalidCursorError("abc"));
+  const result = await callTool("listTokens", { cursor: "abc" });
+  expect(result.isError).toBe(true);
+  expect(result.structuredContent).toMatchObject({ status: 400, detail: "Invalid cursor: abc" });
 });
 
 // A replay is no second request: one INTERNAL span under the /mcp call's SERVER span.

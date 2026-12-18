@@ -1,9 +1,15 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { PROVISIONED_TOKEN_NAME, type Token, type TokenName } from "#auth.ts";
-import { DuplicateTokenError, UnknownTokenError, UnknownDatabaseError } from "#errors.ts";
+import {
+  DuplicateTokenError,
+  InvalidCursorError,
+  UnknownTokenError,
+  UnknownDatabaseError,
+} from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
+import { MAX_PAGE_LIMIT } from "#http/page.schema.ts";
 import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
-import type { DatabaseName } from "#types.ts";
+import type { Cursor, DatabaseName } from "#types.ts";
 import type { CreateTokenResponseInput } from "./index.schema.ts";
 import { createTokensRoute, type TokensPort } from "./index.ts";
 
@@ -99,23 +105,49 @@ describe("GET /self", () => {
 });
 
 describe("GET /", () => {
-  test("returns serialized tokens, no hash", async () => {
-    vi.mocked(mockStorage.listTokens).mockResolvedValue([
-      { ...DEVICE_TOKEN, hash: new Uint8Array(32) } as Token,
-      GRAFANA_TOKEN,
-    ]);
+  test("returns a page of serialized tokens, no hash", async () => {
+    vi.mocked(mockStorage.listTokens).mockResolvedValue({
+      items: [{ ...DEVICE_TOKEN, hash: new Uint8Array(32) } as Token, GRAFANA_TOKEN],
+      nextCursor: "next" as Cursor,
+    });
 
     const res = await app.request("/", { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toHaveLength(2);
-    expect(body[0]).toMatchObject({
+    expect(body.nextCursor).toBe("next");
+    expect(body.items).toHaveLength(2);
+    expect(body.items[0]).toMatchObject({
       databases: ["plant-a"],
       prefix: "dh_aaaaa",
       permissions: ["database:write"],
     });
-    expect(body[0]).not.toHaveProperty("hash");
-    expect(body[1].databases).toBe("*");
+    expect(body.items[0]).not.toHaveProperty("hash");
+    expect(body.items[1].databases).toBe("*");
+    expect(mockStorage.listTokens).toHaveBeenCalledWith({ limit: 100 });
+  });
+
+  test("passes limit and cursor to storage", async () => {
+    vi.mocked(mockStorage.listTokens).mockResolvedValue({ items: [] });
+    const res = await app.request("/?limit=5&cursor=abc", { headers: AUTH_HEADER });
+    expect(await res.json()).toEqual({ items: [] });
+    expect(mockStorage.listTokens).toHaveBeenCalledWith({ limit: 5, cursor: "abc" });
+  });
+
+  test.each([
+    ["limit", `limit=${MAX_PAGE_LIMIT + 1}`],
+    ["cursor", "cursor="],
+  ])("?%s out of bounds is a 400", async (field, query) => {
+    const res = await app.request(`/?${query}`, { headers: AUTH_HEADER });
+    expect(res.status).toBe(400);
+    expect((await res.json()).errors[0].field).toBe(field);
+    expect(mockStorage.listTokens).not.toHaveBeenCalled();
+  });
+
+  test("an invalid cursor is a 400", async () => {
+    vi.mocked(mockStorage.listTokens).mockRejectedValue(new InvalidCursorError("abc"));
+    const res = await app.request("/?cursor=abc", { headers: AUTH_HEADER });
+    expect(res.status).toBe(400);
+    expect((await res.json()).detail).toBe("Invalid cursor: abc");
   });
 });
 

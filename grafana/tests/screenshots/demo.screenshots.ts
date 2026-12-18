@@ -139,7 +139,9 @@ test('demo journey', async ({ page, playwright }) => {
 
   await test.step('start from nothing', async () => {
     // E2E's seed too: its next run recreates it.
-    const tokens: Array<{ name: string; permissions: string[] }> = await (await datahub.get('/v1/tokens')).json();
+    const { items: tokens }: { items: Array<{ name: string; permissions: string[] }> } = await (
+      await datahub.get('/v1/tokens?limit=1000')
+    ).json();
     for (const { name } of tokens.filter((t) => !t.permissions.includes('admin'))) {
       expect((await datahub.delete(`/v1/tokens/${name}`)).status()).toBe(204);
     }

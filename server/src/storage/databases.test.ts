@@ -143,7 +143,9 @@ test("reset clears tables and attributes", async ({ sql, database }) => {
   expect(await readSchema(sql, database)).toEqual({ tables: [], attributes: [] });
   // database and tokens survive
   expect((await listDatabases(sql, "*")).map((d) => d.name)).toEqual([database]);
-  expect((await listTokens(sql)).map((k) => k.name)).toEqual([created.token.name]);
+  expect((await listTokens(sql, { limit: 100 })).items.map((k) => k.name)).toEqual([
+    created.token.name,
+  ]);
 });
 
 const TS1 = Temporal.Instant.from("2020-01-01T12:00:00Z");

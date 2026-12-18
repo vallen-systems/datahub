@@ -5,7 +5,7 @@ import {
   UnknownDatabaseError,
   UnknownTokenError,
 } from "#errors.ts";
-import type { DatabaseName } from "#types.ts";
+import type { DatabaseName, ListOptions, Page } from "#types.ts";
 import {
   isUniqueViolation,
   single,
@@ -13,6 +13,7 @@ import {
   type SqlClient,
   type TransactionSql,
 } from "./client.ts";
+import { afterCursor, toPage } from "./cursor.ts";
 
 type TokenRow = {
   name: TokenName;
@@ -50,13 +51,15 @@ function columns(sql: Sql) {
   `;
 }
 
-export async function listTokens(sql: Sql): Promise<Token[]> {
+export async function listTokens(sql: Sql, options: ListOptions): Promise<Page<Token>> {
   const rows = await sql<TokenRow[]>`
     SELECT ${columns(sql)}
     FROM tokens
+    WHERE ${afterCursor(sql, sql`name`, options.cursor)}
     ORDER BY name
+    LIMIT ${options.limit + 1}
   `;
-  return rows.map(parseRow);
+  return toPage(rows.map(parseRow), options, (token) => token.name);
 }
 
 /**

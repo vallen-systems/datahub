@@ -51,6 +51,16 @@ The InfluxDB endpoints return the error body of InfluxDB 1.x or 2.x, except for 
 - After `413`, split the batch into two halves and send each half.
 - A `2xx` response does not always mean that the server stored all data. vJSON returns a result for each virtual channel.
 
+## Pagination
+
+List operations return a page: `{ items, nextCursor? }`. The `items` are in byte order of their name.
+
+- `limit` sets the page size: 1 to 1000, default 100. Above 1000, the server returns `400`.
+- To get the next page, send the same request with `cursor` set to `nextCursor`. Stop when the page has no `nextCursor`.
+- A page before the last can hold fewer than `limit` items. Do not treat a short page as the end.
+- Treat `cursor` as opaque: do not build, parse or store it. An invalid cursor returns `400`.
+- Pages are not a snapshot. No item is repeated or skipped, but an item created behind the cursor appears only in the next walk.
+
 ## Limits
 
 - **Body**: 1 MiB, before and after decompression. Compress large bodies with `Content-Encoding: gzip` or `deflate` (zlib).

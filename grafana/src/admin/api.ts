@@ -3,12 +3,14 @@ import { getAppEvents, getBackendSrv, isFetchError } from '@grafana/runtime';
 import type { BadgeColor } from '@grafana/ui';
 import { lastValueFrom } from 'rxjs';
 import type { Permission } from '@server/auth';
+import type { Page } from '@server/types';
 import type { DatabaseInput, TableInput } from '@server/http/routes/databases/index.schema';
 import type {
   CreateTokenRequestInput,
   CreateTokenResponseInput,
   TokenInput,
 } from '@server/http/routes/tokens/index.schema';
+import { fetchAllPages, MAX_PAGE_LIMIT } from '../pagination';
 
 export type { Permission };
 export type Database = DatabaseInput;
@@ -61,21 +63,27 @@ export class AdminApi {
 
   currentToken = () => this.call<Token>('GET', 'tokens/self');
   listDatabases = () => this.call<Database[]>('GET', 'databases');
-  createDatabase = (name: string) => this.call<Database>('POST', 'databases', { name });
+  createDatabase = (name: string) => this.call<Database>('POST', 'databases', { data: { name } });
   deleteDatabase = (name: string) => this.call('DELETE', `databases/${encodeURIComponent(name)}`);
   listTables = (database: string) => this.call<Table[]>('GET', `databases/${encodeURIComponent(database)}/tables`);
   deleteTable = (database: string, table: string) =>
     this.call('DELETE', `databases/${encodeURIComponent(database)}/tables/${encodeURIComponent(table)}`);
-  listTokens = () => this.call<Token[]>('GET', 'tokens');
-  createToken = (token: CreateTokenRequestInput) => this.call<CreatedToken>('POST', 'tokens', token);
+  listTokens = () =>
+    fetchAllPages((cursor) => this.call<Page<Token>>('GET', 'tokens', { params: { limit: MAX_PAGE_LIMIT, cursor } }));
+  createToken = (token: CreateTokenRequestInput) => this.call<CreatedToken>('POST', 'tokens', { data: token });
   deleteToken = (name: string) => this.call('DELETE', `tokens/${encodeURIComponent(name)}`);
 
-  private async call<T>(method: string, path: string, data?: unknown): Promise<T> {
+  private async call<T>(
+    method: string,
+    path: string,
+    { data, params = {} }: { data?: unknown; params?: Record<string, string | number | undefined> } = {}
+  ): Promise<T> {
     const res = await lastValueFrom(
       getBackendSrv().fetch<T>({
         method,
         url: `/api/datasources/uid/${this.uid}/resources/${path}`,
         data,
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined)),
         showErrorAlert: false,
         showSuccessAlert: false,
       })

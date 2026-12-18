@@ -22,8 +22,9 @@ export const ListOptionsSchema = z.object({
 export function pageOf<T extends z.ZodType>(item: T) {
   return z.object({
     items: z.array(item),
-    nextCursor: CursorSchema.optional().describe(
-      "Pass as `cursor` for the next page; absent on the last.",
-    ),
+    nextCursor: z
+      .string()
+      .optional()
+      .describe("Pass as `cursor` for the next page; absent on the last."),
   });
 }

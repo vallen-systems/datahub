@@ -5,7 +5,9 @@ import type {
   Database,
   DatabaseName,
   DatabaseSelection,
+  ListOptions,
   Milliseconds,
+  Page,
   Table,
   TableName,
 } from "#types.ts";
@@ -82,8 +84,8 @@ export class Storage {
     return this.leased((sql) => databases.deleteDatabase(sql, database));
   }
 
-  listTokens(): Promise<Token[]> {
-    return this.shared((sql) => tokens.listTokens(sql));
+  listTokens(options: ListOptions): Promise<Page<Token>> {
+    return this.shared((sql) => tokens.listTokens(sql, options));
   }
 
   createToken(hashed: HashedToken): Promise<Token> {
