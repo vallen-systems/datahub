@@ -1,7 +1,7 @@
 import { DataSourceWithBackend } from '@grafana/runtime';
 import type { CoreApp, DataSourceInstanceSettings, ScopedVars } from '@grafana/data';
 import type { Page } from '@server/types';
-import { fetchAllPages, MAX_PAGE_LIMIT } from '../pagination';
+import { fetchAllPages, TABLE_PAGE_LIMIT } from '../pagination';
 import type { Config, Database, PanelQuery, Table } from './types';
 import { emptySpec, isSpecRunnable } from './spec';
 import { interpolateSpec } from './variables';
@@ -20,7 +20,7 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
   }
 
   fetchTables(database: string): Promise<Table[]> {
-    return this.fetchList(`databases/${encodeURIComponent(database)}/tables`);
+    return this.fetchList(`databases/${encodeURIComponent(database)}/tables`, TABLE_PAGE_LIMIT);
   }
 
   fetchTags(database: string, table: string): Promise<Record<string, string[]>> {
@@ -45,10 +45,7 @@ export class DataSource extends DataSourceWithBackend<PanelQuery, Config> {
     return queries.map((query) => interpolateSpec(query, scopedVars));
   }
 
-  private fetchList<T>(path: string): Promise<T[]> {
-    // No `cursor` key on the first page: `toUrlParams` would send `cursor=`.
-    return fetchAllPages((cursor) =>
-      this.getResource<Page<T>>(path, { limit: MAX_PAGE_LIMIT, ...(cursor && { cursor }) })
-    );
+  private fetchList<T>(path: string, limit?: number): Promise<T[]> {
+    return fetchAllPages((params) => this.getResource<Page<T>>(path, params), limit);
   }
 }

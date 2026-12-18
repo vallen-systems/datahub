@@ -48,7 +48,7 @@ func TestCheckHealth(t *testing.T) {
 		wantStatus  backend.HealthStatus
 		wantMessage string
 	}{
-		{"databases", `{"items":[{"name":"a","createdAt":"2025-01-01T00:00:00Z"}]}`, 200, backend.HealthStatusOk, "Connected"},
+		{"databases", `[{"name":"a","createdAt":"2025-01-01T00:00:00Z"}]`, 200, backend.HealthStatusOk, "Connected"},
 		{"unauthorized", `{"status":401,"title":"Unauthorized","detail":"Invalid token"}`, 401, backend.HealthStatusError, "Invalid token"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
