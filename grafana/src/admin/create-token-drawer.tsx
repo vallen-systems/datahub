@@ -15,18 +15,11 @@ import {
   MultiCombobox,
   Stack,
 } from '@grafana/ui';
-import {
-  type AdminApi,
-  DATABASE_PERMISSIONS,
-  errorMessage,
-  nameError as validateName,
-  PERMISSIONS,
-  type Permission,
-  type CreatedToken,
-} from './api';
+import type { CreatedToken, DatahubClient } from '../client';
+import { DATABASE_PERMISSIONS, errorMessage, nameError as validateName, PERMISSIONS, type Permission } from './api';
 
 type Props = {
-  api: AdminApi;
+  client: DatahubClient;
   databases: string[];
   initialDatabase?: string;
   existing: string[];
@@ -70,7 +63,7 @@ function SecretModal({ token, onClose }: { token: CreatedToken; onClose: () => v
   );
 }
 
-export function CreateTokenDrawer({ api, databases, initialDatabase, existing, onClose, onDone }: Props) {
+export function CreateTokenDrawer({ client, databases, initialDatabase, existing, onClose, onDone }: Props) {
   const [created, setCreated] = useState<CreatedToken>();
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string[]>(initialDatabase ? [initialDatabase] : []);
@@ -107,7 +100,7 @@ export function CreateTokenDrawer({ api, databases, initialDatabase, existing, o
     setError(undefined);
     try {
       setCreated(
-        await api.createToken({
+        await client.createToken({
           name,
           ...(admin
             ? { permissions: ['admin'], databases: '*' }

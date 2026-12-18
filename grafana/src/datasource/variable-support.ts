@@ -34,26 +34,27 @@ export class VariableSupport extends CustomVariableSupport<DataSource, VariableQ
     // Stored queries may lack queryType.
     switch (query.queryType ?? this.getDefaultQuery().queryType) {
       case 'databases': {
-        return this.datasource.fetchDatabases();
+        return (await this.datasource.client.fetchDatabases()).map((d) => d.name);
       }
       case 'tables': {
         if (!database) {
           return [];
         }
-        return (await this.datasource.fetchTables(database)).map((t) => t.name);
+        return (await this.datasource.client.fetchTables(database)).map((t) => t.name);
       }
       case 'columns': {
         if (!database || !table) {
           return [];
         }
-        const columns = (await this.datasource.fetchTables(database)).find((t) => t.name === table)?.columns ?? [];
+        const columns =
+          (await this.datasource.client.fetchTables(database)).find((t) => t.name === table)?.columns ?? [];
         return columns.filter((c) => !query.columnKind || c.kind === query.columnKind).map((c) => c.name);
       }
       case 'tagValues': {
         if (!database || !table || !column) {
           return [];
         }
-        return (await this.datasource.fetchTags(database, table))[column] ?? [];
+        return (await this.datasource.client.fetchTags(database, table))[column] ?? [];
       }
       default: {
         return [];

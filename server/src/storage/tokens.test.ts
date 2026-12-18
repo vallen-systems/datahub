@@ -14,10 +14,14 @@ import {
   UnknownDatabaseError,
 } from "#errors.ts";
 import type { DatabaseName, DatabaseSelection } from "#types.ts";
-import { test } from "./test-utils/index.ts";
+import type { Sql } from "./client.ts";
+import { fetchAllPages, test } from "./test-utils/index.ts";
 import { createToken, deleteToken, listTokens, resolveToken, upsertToken } from "./tokens.ts";
 
 const name = (s: string) => s as TokenName;
+
+/** `limit: 2`, so a few tokens span pages. */
+const allTokens = (sql: Sql) => fetchAllPages((cursor) => listTokens(sql, { limit: 2, cursor }));
 
 test("createdBy round-trips, absent when unset", async ({ sql, database }) => {
   const minted = generateToken({
@@ -33,7 +37,7 @@ test("createdBy round-trips, absent when unset", async ({ sql, database }) => {
   });
   await createToken(sql, minted);
   await createToken(sql, plain);
-  const keys = await listTokens(sql);
+  const keys = await allTokens(sql);
   expect(keys.find((k) => k.name === minted.token.name)!.createdBy).toBe("creator");
   expect(keys.find((k) => k.name === plain.token.name)!.createdBy).toBeUndefined();
 });
@@ -45,7 +49,7 @@ test("tokens list in byte order", async ({ sql, database }) => {
       generateToken({ databases: [database], name: name(n), permissions: ["database:read"] }),
     );
   }
-  expect((await listTokens(sql)).map((k) => k.name)).toEqual(["B", "a-b", "a_b"]);
+  expect((await allTokens(sql)).map((k) => k.name)).toEqual(["B", "a-b", "a_b"]);
 });
 
 test("the returned createdAt is the stored one", async ({ sql, database }) => {
@@ -53,7 +57,7 @@ test("the returned createdAt is the stored one", async ({ sql, database }) => {
     sql,
     generateToken({ databases: [database], name: name("stamped"), permissions: ["database:read"] }),
   );
-  const [listed] = await listTokens(sql);
+  const [listed] = await allTokens(sql);
   expect(created.createdAt).toEqual(listed!.createdAt);
 });
 
@@ -80,7 +84,7 @@ test("deleted key absent from list", async ({ sql, database }) => {
   });
   await createToken(sql, created);
   await deleteToken(sql, created.token.name);
-  expect(await listTokens(sql)).toEqual([]);
+  expect(await allTokens(sql)).toEqual([]);
   await expect(deleteToken(sql, created.token.name)).rejects.toThrow(UnknownTokenError);
 });
 
@@ -138,7 +142,7 @@ test("resolve stamps last_used_at once per throttle window", async ({ sql, datab
   });
   await createToken(sql, created);
 
-  const lastUsedOf = async () => (await listTokens(sql))[0]!.lastUsedAt;
+  const lastUsedOf = async () => (await allTokens(sql))[0]!.lastUsedAt;
 
   await resolveToken(sql, created.hash);
   const first = await lastUsedOf();
@@ -205,7 +209,7 @@ test("a fresh seed is written with the full provisioned shape", async ({ sql }) 
 // Rotation is the whole recovery story — new value, restart. The old value must die without
 // taking the row's history with it, which a reinsert on every boot would reset.
 test("a new value rotates the key and keeps its history", async ({ sql }) => {
-  const provisioned = async () => (await listTokens(sql))[0]!;
+  const provisioned = async () => (await allTokens(sql))[0]!;
   await upsertToken(sql, createProvisionedToken("rotate-old"));
   await resolveToken(sql, hashToken("rotate-old")); // stamps last_used_at
   const before = await provisioned();
@@ -241,7 +245,7 @@ test("upsert replaces the named databases", async ({ sql, database }) => {
     );
   await upsert([database]);
   await upsert([]);
-  expect(await listTokens(sql)).toMatchObject([{ name: "named", databases: [] }]);
+  expect(await allTokens(sql)).toMatchObject([{ name: "named", databases: [] }]);
   await expect(upsert(["missing" as DatabaseName])).rejects.toThrow(UnknownDatabaseError);
 });
 

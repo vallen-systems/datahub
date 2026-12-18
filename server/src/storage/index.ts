@@ -5,7 +5,9 @@ import type {
   Database,
   DatabaseName,
   DatabaseSelection,
+  ListOptions,
   Milliseconds,
+  Page,
   Table,
   TableName,
 } from "#types.ts";
@@ -58,8 +60,8 @@ export class Storage {
     this.leased = guard(pools.leased);
   }
 
-  listDatabases(names: DatabaseSelection): Promise<Database[]> {
-    return this.shared((sql) => databases.listDatabases(sql, names));
+  listDatabases(names: DatabaseSelection, options: ListOptions): Promise<Page<Database>> {
+    return this.shared((sql) => databases.listDatabases(sql, names, options));
   }
 
   createDatabase(name: DatabaseName): Promise<Database> {
@@ -82,8 +84,8 @@ export class Storage {
     return this.leased((sql) => databases.deleteDatabase(sql, database));
   }
 
-  listTokens(): Promise<Token[]> {
-    return this.shared((sql) => tokens.listTokens(sql));
+  listTokens(options: ListOptions): Promise<Page<Token>> {
+    return this.shared((sql) => tokens.listTokens(sql, options));
   }
 
   createToken(hashed: HashedToken): Promise<Token> {
@@ -106,8 +108,8 @@ export class Storage {
     return this.shared((sql) => tables.readSchema(sql, database));
   }
 
-  listTables(database: DatabaseName): Promise<Table[]> {
-    return this.shared((sql) => tables.listTables(sql, database));
+  listTables(database: DatabaseName, options: ListOptions): Promise<Page<Table>> {
+    return this.shared((sql) => tables.listTables(sql, database, options));
   }
 
   /** Run `prepare` on the whole schema and store its plan, in one transaction. */

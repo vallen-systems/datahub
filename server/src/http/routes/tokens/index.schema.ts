@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { type Permission, PERMISSIONS } from "#auth.ts";
 import { InstantSchema } from "#http/instant.schema.ts";
 import { DatabaseNameSchema, TokenNameSchema } from "#http/name.schema.ts";
+import { pageOf } from "#http/page.schema.ts";
 
 /** Plain text: Scalar and the docs site show it verbatim. */
 const PERMISSION_DESCRIPTIONS = {
@@ -77,8 +78,7 @@ export const TokenSchema = z
 
 export type TokenInput = z.input<typeof TokenSchema>;
 
-/** Unnamed on purpose: an array component would only add a hop over the item's `$ref`. */
-export const TokenListSchema = z.array(TokenSchema);
+export const ListTokensResponseSchema = pageOf(TokenSchema);
 
 /** The one response that carries a secret. `allOf` over `Token` in the document. */
 export const CreateTokenResponseSchema = TokenSchema.extend({

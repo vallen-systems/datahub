@@ -1,5 +1,12 @@
 import { DuplicateDatabaseError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
-import type { Database, DatabaseName, DatabaseSelection, TableName } from "#types.ts";
+import type {
+  Database,
+  DatabaseName,
+  DatabaseSelection,
+  ListOptions,
+  Page,
+  TableName,
+} from "#types.ts";
 import {
   isUniqueViolation,
   single,
@@ -7,6 +14,7 @@ import {
   type SqlClient,
   type TransactionSql,
 } from "./client.ts";
+import { keyset, toPage } from "./cursor.ts";
 import type { ColumnId } from "./types.ts";
 
 /** The row id behind a name, as a scalar subquery: NULL, matching nothing, for an unknown name. */
@@ -19,13 +27,21 @@ export async function requireDatabase(sql: Sql, name: DatabaseName): Promise<voi
   if (!db) throw new UnknownDatabaseError(name);
 }
 
-export async function listDatabases(sql: Sql, names: DatabaseSelection): Promise<Database[]> {
-  return sql<Database[]>`
+export async function listDatabases(
+  sql: Sql,
+  names: DatabaseSelection,
+  options: ListOptions,
+): Promise<Page<Database>> {
+  const { after, limit } = keyset(sql, sql`name`, options);
+  const rows = await sql<Database[]>`
     SELECT name, created_at AS "createdAt"
     FROM databases
-    ${names === "*" ? sql`` : sql`WHERE name = ANY (${names}::text[])`}
+    WHERE ${after}
+    ${names === "*" ? sql`` : sql`AND name = ANY (${names}::text[])`}
     ORDER BY name
+    ${limit}
   `;
+  return toPage(rows, options.limit, (database) => database.name);
 }
 
 export async function createDatabase(sql: Sql, name: DatabaseName): Promise<Database> {

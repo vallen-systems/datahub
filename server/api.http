@@ -81,8 +81,8 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/v1/tokens/self
 Authorization: Bearer {{adminToken}}
 
-### List all tokens
-GET {{baseUrl}}/v1/tokens
+### List tokens, the first page (follow nextCursor with &cursor=...)
+GET {{baseUrl}}/v1/tokens?limit=100
 Authorization: Bearer {{adminToken}}
 
 ### Create a token for one database — the vjson routes accept these

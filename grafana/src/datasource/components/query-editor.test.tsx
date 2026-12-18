@@ -8,9 +8,11 @@ import type { Dimension, Grid, PanelQuery } from '../types';
 
 function makeDataSource(): DataSource {
   return {
-    fetchDatabases: jest.fn().mockResolvedValue([]),
-    fetchTables: jest.fn().mockResolvedValue([]),
-    fetchTags: jest.fn().mockResolvedValue({}),
+    client: {
+      fetchDatabases: jest.fn().mockResolvedValue([]),
+      fetchTables: jest.fn().mockResolvedValue([]),
+      fetchTags: jest.fn().mockResolvedValue({}),
+    },
   } as unknown as DataSource;
 }
 
@@ -52,7 +54,7 @@ describe('QueryEditor', () => {
 
   test("reads a saved query's columns from the table listing", async () => {
     const datasource = makeDataSource();
-    (datasource.fetchTables as jest.Mock).mockResolvedValue([
+    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
       { name: 'engine', title: 'Engine', columns: [{ name: 'TEMP', kind: 'field', type: 'float64' }] },
     ]);
     const { getByRole } = render(
@@ -64,10 +66,10 @@ describe('QueryEditor', () => {
   describe('filters', () => {
     const renderFiltered = async (filters?: { sensor: string }) => {
       const datasource = makeDataSource();
-      (datasource.fetchTables as jest.Mock).mockResolvedValue([
+      (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
         { name: 'engine', title: 'Engine', columns: [{ name: 'sensor', kind: 'tag', type: 'string' }] },
       ]);
-      (datasource.fetchTags as jest.Mock).mockImplementation(async (db, table) =>
+      (datasource.client.fetchTags as jest.Mock).mockImplementation(async (db, table) =>
         db === 'plant-1' && table === 'engine' ? { sensor: ['s1', 's2'] } : {}
       );
       const onChange = jest.fn();
@@ -96,7 +98,7 @@ describe('QueryEditor', () => {
   test.each(['RPM', '$fields', '$tag'])('appends avg of %s picked in the trailing combobox', async (picked) => {
     stubVariables({ fields: ['RPM', 'TEMP'], tag: 'sensor' });
     const datasource = makeDataSource();
-    (datasource.fetchTables as jest.Mock).mockResolvedValue([
+    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
       {
         name: 'engine',
         title: 'Engine',
@@ -138,7 +140,7 @@ describe('QueryEditor', () => {
     const SENSOR = { name: 'sensor', kind: 'tag', type: 'string' };
     const pickTable = async (query: PanelQuery, table: string) => {
       const datasource = makeDataSource();
-      (datasource.fetchTables as jest.Mock).mockResolvedValue([
+      (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
         { name: 'engine', title: 'Engine', columns: [SENSOR, { name: 'TEMP', kind: 'field', type: 'float64' }] },
         { name: 'pump', title: 'Pump', columns: [SENSOR, { name: 'RPM', kind: 'field', type: 'float64' }] },
       ]);
@@ -202,7 +204,7 @@ describe('QueryEditor', () => {
   test('adds a variable dimension with the kind of the column it resolves to', async () => {
     stubVariables(VARIABLES);
     const datasource = makeDataSource();
-    (datasource.fetchTables as jest.Mock).mockResolvedValue([
+    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
       { name: 'engine', title: 'Engine', columns: [{ name: 'sensor', kind: 'tag', type: 'string' }] },
     ]);
     const onChange = jest.fn();
@@ -216,7 +218,7 @@ describe('QueryEditor', () => {
 
   test("shows the server's problem detail when the tables fail to load", async () => {
     const datasource = makeDataSource();
-    (datasource.fetchTables as jest.Mock).mockRejectedValue({
+    (datasource.client.fetchTables as jest.Mock).mockRejectedValue({
       status: 502,
       statusText: 'Bad Gateway',
       data: { detail: 'server unreachable' },

@@ -15,27 +15,34 @@ function shape(parameters: ParametersSchema) {
   return parameters.shape;
 }
 
-/** Path parameters at the top level; the JSON body, if any, under `body`. */
+/** Path and query parameters at the top level; the JSON body, if any, under `body`. */
 function inputSchema({ request }: RouteConfig) {
-  assert(!request?.query, "MCP tools take no query parameters");
+  const params = shape(request?.params);
+  const query = shape(request?.query);
+  const overlap = Object.keys(params).filter((name) => Object.hasOwn(query, name));
+  assert(overlap.length === 0, `Path and query parameters overlap: ${overlap.join(", ")}`);
   const media = request?.body?.content["application/json"];
   const body = media && "schema" in media ? media.schema : undefined;
-  return z.object({ ...shape(request?.params), ...(body instanceof z.ZodType ? { body } : {}) });
+  return z.object({ ...params, ...query, ...(body instanceof z.ZodType ? { body } : {}) });
 }
 
 /** Replays the call as an HTTP request against `app`, under the caller's token. */
 async function call<E extends Env>(
   app: OpenAPIHono<E>,
-  { method, path }: RouteConfig,
+  { method, path, request }: RouteConfig,
   { body, ...params }: Record<string, unknown>,
   incoming: Headers | undefined,
 ): Promise<CallToolResult> {
   const authorization = incoming?.get("authorization");
   assert(authorization, "auth() sets it");
+  const query = shape(request?.query);
+  const search = new URLSearchParams();
   let url = path;
-  for (const [name, value] of Object.entries(params)) {
-    url = url.replace(`{${name}}`, encodeURIComponent(String(value)));
+  for (const [name, value] of Object.entries(params).filter(([, v]) => v !== undefined)) {
+    if (Object.hasOwn(query, name)) search.set(name, String(value));
+    else url = url.replace(`{${name}}`, encodeURIComponent(String(value)));
   }
+  if (search.size > 0) url += `?${search}`;
   const headers: Record<string, string> = { authorization };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await app.request(url, {
@@ -49,7 +56,7 @@ async function call<E extends Env>(
   return {
     isError: !res.ok,
     content: text ? [{ type: "text", text }] : [],
-    // structuredContent must be an object; arrays stay text-only.
+    // MCP requires an object: an array body stays text-only.
     ...(json && typeof json === "object" && !Array.isArray(json)
       ? { structuredContent: json }
       : {}),

@@ -34,7 +34,7 @@ test("mint a token, revoke it, drop the database", async ({ app, admin }) => {
   expect((await uploader.get("/v1/tokens/self")).status).toBe(401);
 
   expect((await admin.delete("/v1/databases/e2e")).status).toBe(204);
-  expect(await (await admin.get("/v1/databases")).json()).toEqual([]);
+  expect(await (await admin.get("/v1/databases")).json()).toEqual({ items: [] });
 });
 
 test("a token sees only its database", async ({ app, admin, upload, database }) => {
@@ -53,11 +53,12 @@ test("a token sees only its database", async ({ app, admin, upload, database }) 
   expect(minted.status).toBe(201);
   const other = createClient(app, (await minted.json()).secret);
 
-  expect(await (await admin.get("/v1/databases")).json()).toMatchObject([
-    { name: "other" },
-    { name: database },
-  ]);
-  expect(await (await other.get("/v1/databases")).json()).toMatchObject([{ name: "other" }]);
+  expect(await (await admin.get("/v1/databases")).json()).toMatchObject({
+    items: [{ name: "other" }, { name: database }],
+  });
+  expect(await (await other.get("/v1/databases")).json()).toMatchObject({
+    items: [{ name: "other" }],
+  });
 
   expect(await (await other.get(`${VJSON}/setup`)).json()).toEqual({
     attributes: {},

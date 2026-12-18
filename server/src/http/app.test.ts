@@ -17,7 +17,7 @@ const mockStorage = {
     createdAt: Temporal.Now.instant(),
   })),
   createToken: vi.fn<Storage["createToken"]>(),
-  listDatabases: vi.fn<Storage["listDatabases"]>(async () => []),
+  listDatabases: vi.fn<Storage["listDatabases"]>(async () => ({ items: [] })),
   getSchema: vi.fn<Storage["getSchema"]>(async () => ({ tables: [], attributes: [] })),
   resolveToken,
 } as unknown as Storage;

@@ -16,7 +16,8 @@ import {
 } from '@grafana/ui';
 import { AdminPage, type Admin } from './admin-page';
 import { DeleteDatabaseModal, DeleteTableModal } from './delete-modal';
-import { errorMessage, errorStatus, notifySuccess, type Table } from './api';
+import type { Table } from '../client';
+import { errorMessage, errorStatus, notifySuccess } from './api';
 import { DATABASES_URL, newTokenUrl } from './urls';
 
 const count = (table: Table, kind: 'field' | 'tag') => table.columns.filter((c) => c.kind === kind).length;
@@ -57,8 +58,8 @@ function Columns({ table }: { table: Table }) {
   );
 }
 
-function Tables({ api, database, onFound }: Admin & { database: string; onFound: (found: boolean) => void }) {
-  const tables = useAsyncRetry(() => api.listTables(database), [api, database]);
+function Tables({ client, database, onFound }: Admin & { database: string; onFound: (found: boolean) => void }) {
+  const tables = useAsyncRetry(() => client.fetchTables(database), [client, database]);
   const notFound = errorStatus(tables.error) === 404;
   useEffect(() => onFound(!notFound), [notFound, onFound]);
   const [search, setSearch] = useState('');
@@ -104,7 +105,7 @@ function Tables({ api, database, onFound }: Admin & { database: string; onFound:
         <DeleteTableModal
           name={deleting.name}
           onDelete={async () => {
-            await api.deleteTable(database, deleting.name);
+            await client.deleteTable(database, deleting.name);
             notifySuccess(`Table ${deleting.name} deleted`);
             setDeleting(undefined);
             tables.retry();
@@ -140,7 +141,7 @@ export default function DatabasePage() {
             <DeleteDatabaseModal
               name={database}
               onDelete={async () => {
-                await admin.api.deleteDatabase(database);
+                await admin.client.deleteDatabase(database);
                 notifySuccess(`Database ${database} deleted`);
                 void navigate(DATABASES_URL);
               }}

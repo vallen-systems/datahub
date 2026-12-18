@@ -9,9 +9,9 @@ import type {
   Table,
   TableName,
 } from "#types.ts";
-import { isUniqueViolation } from "./client.ts";
+import { isUniqueViolation, type Sql } from "./client.ts";
 import { listTables, readSchema } from "./tables.ts";
-import { createTable, test } from "./test-utils/index.ts";
+import { createTable, fetchAllPages, test } from "./test-utils/index.ts";
 import { write } from "./write.ts";
 
 const SENSORS = "sensors" as TableName;
@@ -21,6 +21,10 @@ const VOLTAGE = "VOLTAGE" as AttributeName;
 const ADHOC = field("adhoc");
 const SITE = tag("site");
 const VALUE = field("value");
+
+/** `limit: 2`, so a few tables span pages. */
+const listAll = (sql: Sql, database: DatabaseName) =>
+  fetchAllPages((cursor) => listTables(sql, database, { limit: 2, cursor }));
 
 test("attributes list in name order, every field kept", async ({ sql, database }) => {
   const minimal: Attribute = { name: TEMP1, type: "float32" };
@@ -37,8 +41,9 @@ test("attributes list in name order, every field kept", async ({ sql, database }
 
 // The third column shows the name is stored verbatim, not derived from the attribute.
 test("create and list in byte order", async ({ sql, database }) => {
-  // Created last, listed first: uppercase sorts before lowercase.
+  // Created last, listed first: uppercase sorts before lowercase, and `_` between them.
   const other: Table = { name: "Z" as TableName, columns: [] };
+  const underscored: Table = { name: "a_b" as TableName, columns: [] };
   const sensors: Table = {
     name: SENSORS,
     title: "Temperature sensor",
@@ -51,16 +56,17 @@ test("create and list in byte order", async ({ sql, database }) => {
     ],
   };
   await createTable(sql, database, sensors);
+  await createTable(sql, database, underscored);
   await createTable(sql, database, other);
-  expect(await listTables(sql, database)).toEqual([other, sensors]);
+  expect(await listAll(sql, database)).toEqual([other, underscored, sensors]);
 });
 
 test("list is empty for a database without tables, an error for an unknown one", async ({
   sql,
   database,
 }) => {
-  expect(await listTables(sql, database)).toEqual([]);
-  await expect(listTables(sql, "nope" as DatabaseName)).rejects.toThrow(
+  expect(await listTables(sql, database, { limit: 1 })).toEqual({ items: [] });
+  await expect(listTables(sql, "nope" as DatabaseName, { limit: 1 })).rejects.toThrow(
     new UnknownDatabaseError("nope"),
   );
 });

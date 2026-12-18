@@ -1,4 +1,5 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
+import { encodeCursor } from "#cursor.ts";
 import {
   ColumnKindError,
   DuplicateDatabaseError,
@@ -78,17 +79,31 @@ test("refuses DELETE to an admin on another database", async () => {
 describe("GET /", () => {
   const createdAt = Temporal.Instant.from("2025-01-01T00:00:00.000123Z");
 
-  test("returns the databases", async () => {
-    vi.mocked(mockStorage.listDatabases).mockResolvedValue([
-      { name: DATABASE, createdAt },
-      { name: OTHER, createdAt },
-    ]);
-    const res = await app.request("/", { headers: AUTH_HEADER });
+  test("returns a page of the token's databases", async () => {
+    vi.mocked(mockStorage.resolveToken).mockResolvedValue(
+      createTestToken(["database:read"], [DATABASE, OTHER]),
+    );
+    vi.mocked(mockStorage.listDatabases).mockResolvedValue({
+      items: [
+        { name: DATABASE, createdAt },
+        { name: OTHER, createdAt },
+      ],
+      nextCursor: encodeCursor(OTHER),
+    });
+    const cursor = encodeCursor("a");
+    const res = await app.request(`/?limit=2&cursor=${cursor}`, { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([
-      { name: "plant-a", createdAt: "2025-01-01T00:00:00.000123Z" },
-      { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
-    ]);
+    expect(await res.json()).toEqual({
+      items: [
+        { name: "plant-a", createdAt: "2025-01-01T00:00:00.000123Z" },
+        { name: "plant-b", createdAt: "2025-01-01T00:00:00.000123Z" },
+      ],
+      nextCursor: encodeCursor(OTHER),
+    });
+    expect(mockStorage.listDatabases).toHaveBeenCalledWith([DATABASE, OTHER], {
+      limit: 2,
+      cursor,
+    });
   });
 });
 
@@ -111,28 +126,30 @@ describe("GET /:database/tables", () => {
         },
       ],
     };
-    vi.mocked(mockStorage.listTables).mockResolvedValue([table]);
+    vi.mocked(mockStorage.listTables).mockResolvedValue({ items: [table] });
 
-    const res = await app.request(`/${DATABASE}/tables`, { headers: AUTH_HEADER });
+    const res = await app.request(`/${DATABASE}/tables?limit=1`, { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([
-      {
-        name: "sensors",
-        title: "Sensors",
-        columns: [
-          { kind: "tag", name: "site", type: "string" },
-          {
-            kind: "field",
-            name: "min(TEMP)",
-            type: "float32",
-            unit: "°C",
-            description: "Temperature",
-            preAggregateFn: "min",
-          },
-        ],
-      },
-    ]);
-    expect(mockStorage.listTables).toHaveBeenCalledWith(DATABASE);
+    expect(await res.json()).toEqual({
+      items: [
+        {
+          name: "sensors",
+          title: "Sensors",
+          columns: [
+            { kind: "tag", name: "site", type: "string" },
+            {
+              kind: "field",
+              name: "min(TEMP)",
+              type: "float32",
+              unit: "°C",
+              description: "Temperature",
+              preAggregateFn: "min",
+            },
+          ],
+        },
+      ],
+    });
+    expect(mockStorage.listTables).toHaveBeenCalledWith(DATABASE, { limit: 1 });
   });
 });
 

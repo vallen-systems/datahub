@@ -3,9 +3,11 @@ import { test as baseTest, inject, vi } from "vitest";
 import { field } from "#test-utils.ts";
 import type {
   ColumnName,
+  Cursor,
   DatabaseName,
   EpochMicroseconds,
   Milliseconds,
+  Page,
   Table,
   TableName,
   TagSet,
@@ -206,4 +208,18 @@ export async function tagSetsOf(
     WHERE d.name = ${database} AND t.name = ${table} ORDER BY ts.id
   `;
   return rows.map((row) => row.tags);
+}
+
+/** Every item of a list, following `nextCursor` from the first page. */
+export async function fetchAllPages<T>(
+  fetchPage: (cursor?: Cursor) => Promise<Page<T>>,
+): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: Cursor | undefined;
+  do {
+    const page = await fetchPage(cursor);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== undefined);
+  return items;
 }

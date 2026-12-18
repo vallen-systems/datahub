@@ -3,6 +3,7 @@ import { AGGREGATE_FNS, type AggregateFn } from "#aggregation.ts";
 import { AggregateFnSchema } from "#http/aggregation.schema.ts";
 import { InstantSchema } from "#http/instant.schema.ts";
 import { DatabaseNameSchema, RequestedDatabaseNameSchema } from "#http/name.schema.ts";
+import { pageOf } from "#http/page.schema.ts";
 import { FIELD_TYPES, type ColumnName, type Microseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
 
@@ -31,8 +32,7 @@ export const DatabaseSchema = z
 
 export type DatabaseInput = z.input<typeof DatabaseSchema>;
 
-/** Unnamed on purpose: an array component would only add a hop over the item's `$ref`. */
-export const DatabaseListSchema = z.array(DatabaseSchema);
+export const ListDatabasesResponseSchema = pageOf(DatabaseSchema);
 
 export const ColumnSchema = z
   .object({
@@ -60,7 +60,7 @@ export const TableSchema = z
 
 export type TableInput = z.input<typeof TableSchema>;
 
-export const TableListSchema = z.array(TableSchema);
+export const ListTablesResponseSchema = pageOf(TableSchema);
 
 const SelectEntrySchema = z.string().min(1).brand<"ColumnName">();
 

@@ -3,6 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { SpanKind } from "@opentelemetry/api";
 import { beforeEach, expect, test, vi } from "vitest";
 import { hashToken } from "#auth.ts";
+import { encodeCursor } from "#cursor.ts";
 import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
 import type { Storage } from "#storage/index.ts";
 import { recordSpans } from "#test-utils/spans.ts";
@@ -17,12 +18,15 @@ const createDatabase = vi.fn<Storage["createDatabase"]>(async (name) => ({
   createdAt: CREATED_AT,
 }));
 const deleteTable = vi.fn<Storage["deleteTable"]>();
+const NEXT = encodeCursor("b");
+const listTokens = vi.fn<Storage["listTokens"]>(async () => ({ items: [], nextCursor: NEXT }));
 const mockStorage = {
   createDatabase,
   deleteTable,
-  listDatabases: vi.fn<Storage["listDatabases"]>(async () => [
-    { name: "plant-a" as DatabaseName, createdAt: CREATED_AT },
-  ]),
+  listTokens,
+  listDatabases: vi.fn<Storage["listDatabases"]>(async () => ({
+    items: [{ name: "plant-a" as DatabaseName, createdAt: CREATED_AT }],
+  })),
   resolveToken,
 } as unknown as Storage;
 
@@ -77,9 +81,9 @@ test("lists the x-mcp operations with their annotations", async () => {
 test("calls a tool without arguments", async () => {
   const result = await callTool("listDatabases");
   expect(result.isError).toBe(false);
-  expect(JSON.parse(text(result))).toEqual([
-    { name: "plant-a", createdAt: "2026-01-01T00:00:00Z" },
-  ]);
+  expect(result.structuredContent).toEqual({
+    items: [{ name: "plant-a", createdAt: "2026-01-01T00:00:00Z" }],
+  });
 });
 
 test("calls a tool with path parameters", async () => {
@@ -98,6 +102,27 @@ test("calls a tool with a body, validated against the input schema", async () =>
   const result = await callTool("createDatabase", { body: { name: "plant-c" } });
   expect(result.isError).toBe(false);
   expect(createDatabase).toHaveBeenCalledWith("plant-c");
+});
+
+test("calls a tool with query parameters", async () => {
+  const { tools } = await (await connect()).listTools();
+  const schema = tools.find((t) => t.name === "listTokens")!.inputSchema;
+  expect(schema.properties?.limit).toMatchObject({ type: "integer", maximum: 1000 });
+
+  const cursor = encodeCursor("a");
+  const result = await callTool("listTokens", { limit: 5, cursor });
+  expect(listTokens).toHaveBeenCalledWith({ limit: 5, cursor });
+  expect(result.structuredContent).toEqual({ items: [], nextCursor: NEXT });
+
+  await callTool("listTokens");
+  expect(listTokens).toHaveBeenLastCalledWith({ limit: 100 });
+});
+
+test("rejects a bad cursor against the input schema", async () => {
+  const result = await callTool("listTokens", { cursor: "!!!" });
+  expect(result.isError).toBe(true);
+  expect(text(result)).toMatch(/Input validation/);
+  expect(listTokens).not.toHaveBeenCalled();
 });
 
 // A replay is no second request: one INTERNAL span under the /mcp call's SERVER span.

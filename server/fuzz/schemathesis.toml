@@ -42,3 +42,8 @@ checks.positive_data_acceptance.enabled = false
 [[operations]]
 include-operation-id = "getCurrentToken"
 checks.allow_header_conformance.enabled = false
+
+# A cursor must be a `nextCursor` this API returned; not expressible as JSON Schema.
+[[operations]]
+include-operation-id = ["listTokens", "listDatabases", "listTables"]
+checks.positive_data_acceptance.enabled = false

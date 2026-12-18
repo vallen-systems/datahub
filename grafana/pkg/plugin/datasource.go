@@ -90,7 +90,7 @@ func (d *DataSource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequ
 		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: msg}, nil
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.baseURL+apiBase+"/databases", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.baseURL+apiBase+"/databases?limit=1", nil)
 	if err != nil {
 		return unhealthy(err.Error())
 	}

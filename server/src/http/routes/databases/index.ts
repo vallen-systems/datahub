@@ -14,19 +14,20 @@ import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired, problemContent } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
+import { ListOptionsSchema } from "#http/page.schema.ts";
 import type { StoragePort } from "#storage/index.ts";
 import type { Milliseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
 import { csv, json } from "./encoders.ts";
 import {
   CreateDatabaseRequestSchema,
-  DatabaseListSchema,
   DatabaseParamsSchema,
   DatabaseSchema,
   DataCsvSchema,
   DataRowsSchema,
   ExportRequestSchema,
-  TableListSchema,
+  ListDatabasesResponseSchema,
+  ListTablesResponseSchema,
   TableParamsSchema,
 } from "./index.schema.ts";
 
@@ -97,14 +98,15 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listDatabases",
       tags: ["databases"],
       summary: "List the databases",
+      request: { query: ListOptionsSchema },
       responses: {
-        200: jsonContent(DatabaseListSchema, "The token's databases."),
+        200: jsonContent(ListDatabasesResponseSchema, "A page of the token's databases."),
       },
       [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      const databases = await storage.listDatabases(c.var.token.databases);
-      return c.json(z.encode(DatabaseListSchema, databases), 200);
+      const page = await storage.listDatabases(c.var.token.databases, c.req.valid("query"));
+      return c.json(z.encode(ListDatabasesResponseSchema, page), 200);
     },
   );
 
@@ -141,9 +143,9 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTables",
       tags: ["databases"],
       summary: "List the tables",
-      request: { params: DatabaseParamsSchema },
+      request: { params: DatabaseParamsSchema, query: ListOptionsSchema },
       responses: {
-        200: jsonContent(TableListSchema, "The tables and their columns."),
+        200: jsonContent(ListTablesResponseSchema, "A page of the tables and their columns."),
         404: UNKNOWN_DATABASE,
       },
       [MCP_TOOL]: { readOnlyHint: true },
@@ -151,7 +153,8 @@ export function createDatabasesRoute(storage: DatabasesPort) {
     async (c) => {
       const database = requireDatabase(c, c.req.valid("param").database);
       try {
-        return c.json(z.encode(TableListSchema, await storage.listTables(database)), 200);
+        const page = await storage.listTables(database, c.req.valid("query"));
+        return c.json(z.encode(ListTablesResponseSchema, page), 200);
       } catch (err) {
         throw asHttpError(err, { 404: [UnknownDatabaseError] });
       }

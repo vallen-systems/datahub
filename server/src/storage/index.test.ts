@@ -45,7 +45,7 @@ test("a busy shared pool queues plain queries instead of pipelining them", async
   await expect.poll(() => shared.stats.connections).toBe(2);
   const sleeps = Promise.all([shared`SELECT pg_sleep(0.5)`, shared`SELECT pg_sleep(0.5)`]);
 
-  await expect(new Storage(pools).listDatabases("*")).rejects.toMatchObject({
+  await expect(new Storage(pools).listDatabases("*", { limit: 1 })).rejects.toMatchObject({
     name: "UnavailableError",
     cause: { code: "QUEUE_TIMEOUT" },
   });
@@ -55,7 +55,9 @@ test("a busy shared pool queues plain queries instead of pipelining them", async
 test("an ended pool surfaces as UnavailableError", async () => {
   const sql = createSqlClient("postgres://user:pass@localhost:1/db");
   await sql.end();
-  await expect(new Storage({ shared: sql, leased: sql }).listDatabases("*")).rejects.toMatchObject({
+  await expect(
+    new Storage({ shared: sql, leased: sql }).listDatabases("*", { limit: 1 }),
+  ).rejects.toMatchObject({
     name: "UnavailableError",
     cause: { code: "CONNECTION_ENDED" },
   });
