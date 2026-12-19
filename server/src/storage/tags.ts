@@ -4,12 +4,16 @@ import {
   TAGLESS,
   type ColumnName,
   type DatabaseName,
+  type ListOptions,
+  type Page,
   type TableName,
   type TagSet,
 } from "#types.ts";
 import type { Sql } from "./client.ts";
+import { keyset, toPage } from "./cursor.ts";
 import { databaseId } from "./databases.ts";
 import type { TagFilter } from "./query/types.ts";
+import { requireColumn, requireTable } from "./tables.ts";
 import type { TableId, TagSetId } from "./types.ts";
 
 export type TagSetRow = { id: TagSetId; tags: TagSet };
@@ -170,4 +174,33 @@ export async function listTags(
   if (!first) throw new UnknownDatabaseError(database);
   if (first.id === null) throw new UnknownTableError(table);
   return Object.fromEntries(rows.flatMap((row) => (row.key === null ? [] : [[row.key, row.vals]])));
+}
+
+/**
+ * The distinct values of the tag column in byte order. Resolved first: a page filter would drop a
+ * sentinel row telling the errors apart.
+ */
+export async function listTagValues(
+  sql: Sql,
+  database: DatabaseName,
+  table: TableName,
+  column: ColumnName,
+  options: ListOptions,
+): Promise<Page<string>> {
+  const resolved = await requireTable(sql, database, table);
+  requireColumn(resolved, table, column, "tag");
+  const value = sql`(tags->>${column}) COLLATE "C"`;
+  const { after, limit } = keyset(sql, value, options);
+  const rows = await sql<{ value: string }[]>`
+    SELECT DISTINCT ${value} AS value
+    FROM tag_sets
+    WHERE table_id = ${resolved.tableId} AND tags ? ${column} AND ${after}
+    ORDER BY 1
+    ${limit}
+  `;
+  return toPage(
+    rows.map((row) => row.value),
+    options.limit,
+    (v) => v,
+  );
 }

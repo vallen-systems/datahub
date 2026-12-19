@@ -21,10 +21,11 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/v1/databases/{{database}}/tables
 Authorization: Bearer {{adminToken}}
 
-### List a table's tag columns and their values
+### List a tag's values
 # @prompt database
 # @prompt table
-GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/tags
+# @prompt column
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/tags/{{column}}/values?limit=100
 Authorization: Bearer {{adminToken}}
 
 ### Export a table's data

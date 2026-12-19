@@ -1,11 +1,29 @@
 import { expect } from "vitest";
-import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import {
+  ColumnKindError,
+  UnknownColumnError,
+  UnknownDatabaseError,
+  UnknownTableError,
+} from "#errors.ts";
 import { field, tag } from "#test-utils.ts";
-import { TAGLESS, type DatabaseName, type TableName, type TagSet } from "#types.ts";
+import {
+  TAGLESS,
+  type ColumnName,
+  type DatabaseName,
+  type TableName,
+  type TagSet,
+} from "#types.ts";
 import type { SqlClient } from "./client.ts";
 import type { TagFilter } from "./query/types.ts";
-import { encodeTagSets, listTags, matchTagSets } from "./tags.ts";
-import { batchOf, createTable, tagSetsOf, test, writeData } from "./test-utils/index.ts";
+import { encodeTagSets, listTags, listTagValues, matchTagSets } from "./tags.ts";
+import {
+  batchOf,
+  createTable,
+  fetchAllPages,
+  tagSetsOf,
+  test,
+  writeData,
+} from "./test-utils/index.ts";
 
 const TABLE = "sensors" as TableName;
 
@@ -72,6 +90,42 @@ test("tags of a table without sets are empty; of an unknown table or database, a
   await expect(listTags(sql, database, "x" as TableName)).rejects.toThrow(UnknownTableError);
   await expect(listTags(sql, "x" as DatabaseName, TABLE)).rejects.toThrow(UnknownDatabaseError);
 });
+
+test("a tag's values list distinct in byte order across pages", async ({ sql, database }) => {
+  await writeSets(sql, database, [
+    TAGLESS,
+    { sensor: "s10" },
+    { sensor: "s2" },
+    { sensor: "s2", line: "a" },
+    { sensor: "S3" },
+    { sensor: "s-1" },
+    { line: "b" },
+  ]);
+  const values = await fetchAllPages((cursor) =>
+    listTagValues(sql, database, TABLE, "sensor" as ColumnName, { limit: 2, cursor }),
+  );
+  expect(values).toEqual(["S3", "s-1", "s10", "s2"]);
+});
+
+test.for([
+  ["an unknown database", "x", TABLE, "sensor", UnknownDatabaseError],
+  ["an unknown table", undefined, "x", "sensor", UnknownTableError],
+  ["an unknown column", undefined, TABLE, "x", UnknownColumnError],
+  ["a field column", undefined, TABLE, "value", ColumnKindError],
+] as const)(
+  "listing the values of %s throws",
+  async ([, db, table, column, error], { sql, database }) => {
+    await writeSets(sql, database, [{ sensor: "s1" }]);
+    const list = listTagValues(
+      sql,
+      (db ?? database) as DatabaseName,
+      table as TableName,
+      column as ColumnName,
+      { limit: 1 },
+    );
+    await expect(list).rejects.toThrow(error);
+  },
+);
 
 test("tag sets match a filter's containments, ANDed across keys", async ({ sql, database }) => {
   // Quotes, backslash and array syntax must survive the `::jsonb[]` round-trip.

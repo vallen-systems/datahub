@@ -94,6 +94,7 @@ describe("auth", () => {
     ["DELETE", "/upload/vjson/v1/dev/timeseriesdata"],
     ["GET", "/upload/vjson/v1/dev/recreate"],
     ["GET", "/v1/databases/x/tables/t/tags"],
+    ["GET", "/v1/databases/x/tables/t/tags/c/values"],
     ["POST", "/v1/grafana/query"],
     ["POST", "/influx/write"],
     ["POST", "/mcp"],
@@ -185,6 +186,7 @@ describe("database check", () => {
     ["GET", "/upload/vjson/v1/dev/recreate?database=other", undefined],
     ["GET", "/v1/databases/other/tables", undefined],
     ["GET", "/v1/databases/other/tables/t/tags", undefined],
+    ["GET", "/v1/databases/other/tables/t/tags/c/values", undefined],
     ["POST", "/v1/grafana/query", QUERY],
   ])("%s %s refuses a token naming another database", async (method, path, body) => {
     resolveToken.mockResolvedValueOnce(

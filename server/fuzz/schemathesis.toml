@@ -45,5 +45,5 @@ checks.allow_header_conformance.enabled = false
 
 # A cursor must be a `nextCursor` this API returned; not expressible as JSON Schema.
 [[operations]]
-include-operation-id = ["listTokens", "listDatabases", "listTables"]
+include-operation-id = ["listTokens", "listDatabases", "listTables", "listTagValues"]
 checks.positive_data_acceptance.enabled = false
