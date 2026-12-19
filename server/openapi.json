@@ -2617,7 +2617,7 @@
         }
       }
     },
-    "/v1/databases/{database}/tables/{table}/tags/{column}/values": {
+    "/v1/databases/{database}/tables/{table}/tags/{tag}/values": {
       "get": {
         "operationId": "listTagValues",
         "tags": [
@@ -2675,7 +2675,7 @@
             },
             "required": true,
             "description": "The name of the tag column.",
-            "name": "column",
+            "name": "tag",
             "in": "path"
           },
           {

@@ -20,7 +20,7 @@ import type { Milliseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
 import { csv, json } from "./encoders.ts";
 import {
-  ColumnParamsSchema,
+  TagParamsSchema,
   CreateDatabaseRequestSchema,
   DatabaseParamsSchema,
   DatabaseSchema,
@@ -227,13 +227,13 @@ export function createDatabasesRoute(storage: DatabasesPort) {
   router.openapi(
     createOperation(readDatabases, {
       method: "get",
-      path: "/{database}/tables/{table}/tags/{column}/values",
+      path: "/{database}/tables/{table}/tags/{tag}/values",
       operationId: "listTagValues",
       tags: ["databases"],
       summary: "List a tag's values",
       description:
         "The distinct values of one tag column, in byte order. A field column returns 404.",
-      request: { params: ColumnParamsSchema, query: ListOptionsSchema },
+      request: { params: TagParamsSchema, query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTagValuesResponseSchema, "A page of the tag's values."),
         404: UNKNOWN_TAG,
@@ -241,10 +241,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      const { database: requested, table, column } = c.req.valid("param");
+      const { database: requested, table, tag } = c.req.valid("param");
       const database = requireDatabase(c, requested);
       try {
-        const page = await storage.listTagValues(database, table, column, c.req.valid("query"));
+        const page = await storage.listTagValues(database, table, tag, c.req.valid("query"));
         return c.json(z.encode(ListTagValuesResponseSchema, page), 200);
       } catch (err) {
         throw asHttpError(err, {

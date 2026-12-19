@@ -177,7 +177,7 @@ describe("GET /:database/tables/:table/tags", () => {
   });
 });
 
-describe("GET /:database/tables/:table/tags/:column/values", () => {
+describe("GET /:database/tables/:table/tags/:tag/values", () => {
   const path = `/${DATABASE}/tables/sensors/tags/sensor/values`;
 
   test("returns a page of the tag's values", async () => {

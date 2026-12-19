@@ -24,8 +24,8 @@ Authorization: Bearer {{adminToken}}
 ### List a tag's values
 # @prompt database
 # @prompt table
-# @prompt column
-GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/tags/{{column}}/values?limit=100
+# @prompt tag
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}/tags/{{tag}}/values
 Authorization: Bearer {{adminToken}}
 
 ### Export a table's data

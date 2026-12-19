@@ -19,8 +19,8 @@ export const TableParamsSchema = DatabaseParamsSchema.extend({
   table: TableNameSchema.describe("The name of the table.").openapi({ examples: ["hits"] }),
 });
 
-export const ColumnParamsSchema = TableParamsSchema.extend({
-  column: ColumnNameSchema.describe("The name of the tag column.").openapi({ examples: ["CHAN"] }),
+export const TagParamsSchema = TableParamsSchema.extend({
+  tag: ColumnNameSchema.describe("The name of the tag column.").openapi({ examples: ["CHAN"] }),
 });
 
 export const CreateDatabaseRequestSchema = z
