@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import {
   TAGLESS,
   type ColumnName,
@@ -150,30 +149,6 @@ export async function matchTagSets(
   }
 
   return sql<TagSetRow[]>`SELECT id, tags FROM tag_sets WHERE ${where} ORDER BY id`;
-}
-
-/**
- * Each tag column with its distinct values in byte order. Driven from `databases`, so an unknown
- * database yields no row, an unknown table one with `id` NULL, a table without tags one with key NULL.
- */
-export async function listTags(
-  sql: Sql,
-  database: DatabaseName,
-  table: TableName,
-): Promise<Record<ColumnName, string[]>> {
-  const rows = await sql<{ id: TableId | null; key: ColumnName | null; vals: string[] }[]>`
-    SELECT t.id, e.key, array_agg(DISTINCT e.value COLLATE "C" ORDER BY e.value COLLATE "C") AS vals
-    FROM databases d
-    LEFT JOIN tables t ON t.database_id = d.id AND t.name = ${table}
-    LEFT JOIN tag_sets ts ON ts.table_id = t.id
-    LEFT JOIN LATERAL jsonb_each_text(ts.tags) AS e ON true
-    WHERE d.name = ${database}
-    GROUP BY t.id, e.key
-  `;
-  const [first] = rows;
-  if (!first) throw new UnknownDatabaseError(database);
-  if (first.id === null) throw new UnknownTableError(table);
-  return Object.fromEntries(rows.flatMap((row) => (row.key === null ? [] : [[row.key, row.vals]])));
 }
 
 /** The distinct values of the tag column in byte order. */

@@ -15,7 +15,7 @@ import {
 } from "#types.ts";
 import type { SqlClient } from "./client.ts";
 import type { TagFilter } from "./query/types.ts";
-import { encodeTagSets, listTags, listTagValues, matchTagSets } from "./tags.ts";
+import { encodeTagSets, listTagValues, matchTagSets } from "./tags.ts";
 import {
   batchOf,
   createTable,
@@ -63,32 +63,6 @@ test("a later write reuses a stored set, whatever its key order", async ({ sql, 
   const batch = batchOf(TABLE, [2, 2], { value: [1, 1] }, [{ line: "a", sensor: "s1" }, TAGLESS]);
   expect(await writeData(sql, database, batch)).toBe(2);
   expect(await tagSetsOf(sql, database, TABLE)).toEqual([{ sensor: "s1", line: "a" }, TAGLESS]);
-});
-
-test("tags list each column's distinct values in byte order", async ({ sql, database }) => {
-  await writeSets(sql, database, [
-    TAGLESS,
-    { sensor: "s10" },
-    { sensor: "s2" },
-    { sensor: "s2", line: "a" },
-    { sensor: "S3" },
-    { sensor: "s-1" },
-    { line: "b" },
-  ]);
-  expect(await listTags(sql, database, TABLE)).toEqual({
-    sensor: ["S3", "s-1", "s10", "s2"],
-    line: ["a", "b"],
-  });
-});
-
-test("tags of a table without sets are empty; of an unknown table or database, an error", async ({
-  sql,
-  database,
-}) => {
-  await createTable(sql, database, { name: TABLE, columns: [] });
-  expect(await listTags(sql, database, TABLE)).toEqual({});
-  await expect(listTags(sql, database, "x" as TableName)).rejects.toThrow(UnknownTableError);
-  await expect(listTags(sql, "x" as DatabaseName, TABLE)).rejects.toThrow(UnknownDatabaseError);
 });
 
 test("a tag's values list distinct in byte order across pages", async ({ sql, database }) => {

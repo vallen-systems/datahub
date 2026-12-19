@@ -40,7 +40,6 @@ export type DatabasesPort = AuthPort &
     | "deleteDatabase"
     | "deleteTable"
     | "listTables"
-    | "listTags"
     | "listTagValues"
     | "read"
   >;
@@ -199,28 +198,6 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         throw asHttpError(err, { 404: [UnknownDatabaseError, UnknownTableError] });
       }
       return c.body(null, 204);
-    },
-  );
-
-  router.openapi(
-    createOperation(readDatabases, {
-      method: "get",
-      path: "/{database}/tables/{table}/tags",
-      hide: true,
-      request: { params: TableParamsSchema },
-      responses: {
-        200: { description: "The table's tag columns, each with its distinct values." },
-        404: UNKNOWN_TABLE,
-      },
-    }),
-    async (c) => {
-      const { database: requested, table } = c.req.valid("param");
-      const database = requireDatabase(c, requested);
-      try {
-        return c.json(await storage.listTags(database, table), 200);
-      } catch (err) {
-        throw asHttpError(err, { 404: [UnknownDatabaseError, UnknownTableError] });
-      }
     },
   );
 

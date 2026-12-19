@@ -21,7 +21,7 @@ const fetchDatabases = jest
   .spyOn(datasource.client, 'fetchDatabases')
   .mockResolvedValue([{ name: 'plant-1' }, { name: 'plant-2' }] as Database[]);
 const fetchTables = jest.spyOn(datasource.client, 'fetchTables').mockResolvedValue(TABLES);
-const fetchTags = jest.spyOn(datasource.client, 'fetchTags').mockResolvedValue({ CHAN: ['1', '2'] });
+const fetchTagValues = jest.spyOn(datasource.client, 'fetchTagValues').mockResolvedValue(['1', '2']);
 const variables = new VariableSupport(datasource);
 
 async function run(query: Omit<VariableQuery, 'refId'>) {
@@ -50,7 +50,7 @@ test.each([
 
 test('resolves a variable before fetching', async () => {
   expect(await run({ queryType: 'tagValues', database: '$db', table: 'hits', column: 'CHAN' })).toEqual(['1', '2']);
-  expect(fetchTags).toHaveBeenCalledWith('plant-1', 'hits');
+  expect(fetchTagValues).toHaveBeenCalledWith('plant-1', 'hits', 'CHAN');
 });
 
 test.each([
@@ -64,7 +64,7 @@ test.each([
 ] as Array<Omit<VariableQuery, 'refId'>>)('lists nothing and fetches nothing for %j', async (query) => {
   expect(await run(query)).toEqual([]);
   expect(fetchTables).not.toHaveBeenCalled();
-  expect(fetchTags).not.toHaveBeenCalled();
+  expect(fetchTagValues).not.toHaveBeenCalled();
 });
 
 test('lists nothing for a string query', async () => {

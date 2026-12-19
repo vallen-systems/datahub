@@ -120,11 +120,6 @@ export class Storage {
     return this.leased((sql) => write(sql, database, prepare));
   }
 
-  /** Each tag column of the table with its distinct values. */
-  listTags(database: DatabaseName, table: TableName): Promise<Record<ColumnName, string[]>> {
-    return this.shared((sql) => tags.listTags(sql, database, table));
-  }
-
   listTagValues(
     database: DatabaseName,
     table: TableName,

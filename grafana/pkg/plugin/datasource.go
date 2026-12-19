@@ -111,7 +111,7 @@ func (d *DataSource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequ
 var publicResources = []struct{ method, pattern string }{
 	{http.MethodGet, "databases"},
 	{http.MethodGet, "databases/*/tables"},
-	{http.MethodGet, "databases/*/tables/*/tags"},
+	{http.MethodGet, "databases/*/tables/*/tags/*/values"},
 }
 
 // One path segment. Path arrives decoded, so this also refuses "..", "?", "#", "%", NUL and "".
