@@ -20,7 +20,7 @@ export const TableParamsSchema = DatabaseParamsSchema.extend({
 });
 
 export const ColumnParamsSchema = TableParamsSchema.extend({
-  column: ColumnNameSchema.describe("The name of the tag column."),
+  column: ColumnNameSchema.describe("The name of the tag column.").openapi({ examples: ["CHAN"] }),
 });
 
 export const CreateDatabaseRequestSchema = z

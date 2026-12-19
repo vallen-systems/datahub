@@ -2624,7 +2624,7 @@
           "databases"
         ],
         "summary": "List a tag's values",
-        "description": "The distinct values of one tag column, in byte order. A field column returns 404.\nTo get the next page, pass `nextCursor` as `cursor`.",
+        "description": "The distinct values of one tag column, in byte order. A field column returns 404.",
         "x-mcp": {
           "readOnlyHint": true
         },
@@ -2668,7 +2668,10 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "The name of the tag column."
+              "description": "The name of the tag column.",
+              "examples": [
+                "CHAN"
+              ]
             },
             "required": true,
             "description": "The name of the tag column.",
@@ -2785,7 +2788,7 @@
             }
           },
           "404": {
-            "description": "The database, table or tag column does not exist.",
+            "description": "The database, table or column does not exist, or the column is not a tag.",
             "content": {
               "application/problem+json": {
                 "examples": {
@@ -2809,16 +2812,16 @@
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "detail": "Unknown column: hits/RMSS",
-                      "message": "Unknown column: hits/RMSS"
+                      "detail": "Unknown column: sensors/RMSS",
+                      "message": "Unknown column: sensors/RMSS"
                     }
                   },
                   "not-a-tag": {
                     "value": {
                       "status": 404,
                       "title": "Not Found",
-                      "detail": "Not a tag: hits/A",
-                      "message": "Not a tag: hits/A"
+                      "detail": "Not a tag: sensors/A",
+                      "message": "Not a tag: sensors/A"
                     }
                   }
                 },

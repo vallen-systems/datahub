@@ -107,25 +107,19 @@ test("a tag's values list distinct in byte order across pages", async ({ sql, da
   expect(values).toEqual(["S3", "s-1", "s10", "s2"]);
 });
 
-test.for([
-  ["an unknown database", "x", TABLE, "sensor", UnknownDatabaseError],
-  ["an unknown table", undefined, "x", "sensor", UnknownTableError],
-  ["an unknown column", undefined, TABLE, "x", UnknownColumnError],
-  ["a field column", undefined, TABLE, "value", ColumnKindError],
-] as const)(
-  "listing the values of %s throws",
-  async ([, db, table, column, error], { sql, database }) => {
-    await writeSets(sql, database, [{ sensor: "s1" }]);
-    const list = listTagValues(
-      sql,
-      (db ?? database) as DatabaseName,
-      table as TableName,
-      column as ColumnName,
-      { limit: 1 },
-    );
-    await expect(list).rejects.toThrow(error);
-  },
-);
+test("a tag without values lists none; an unknown name or a field column throws", async ({
+  sql,
+  database,
+}) => {
+  await writeSets(sql, database, [{ sensor: "s1" }]);
+  const list = (db: DatabaseName, table: string, column: string) =>
+    listTagValues(sql, db, table as TableName, column as ColumnName, { limit: 1 });
+  expect(await list(database, TABLE, "line")).toEqual({ items: [] });
+  await expect(list("x" as DatabaseName, TABLE, "sensor")).rejects.toThrow(UnknownDatabaseError);
+  await expect(list(database, "x", "sensor")).rejects.toThrow(UnknownTableError);
+  await expect(list(database, TABLE, "x")).rejects.toThrow(UnknownColumnError);
+  await expect(list(database, TABLE, "value")).rejects.toThrow(ColumnKindError);
+});
 
 test("tag sets match a filter's containments, ANDed across keys", async ({ sql, database }) => {
   // Quotes, backslash and array syntax must survive the `::jsonb[]` round-trip.

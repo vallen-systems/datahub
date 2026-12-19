@@ -176,10 +176,7 @@ export async function listTags(
   return Object.fromEntries(rows.flatMap((row) => (row.key === null ? [] : [[row.key, row.vals]])));
 }
 
-/**
- * The distinct values of the tag column in byte order. Resolved first: a page filter would drop a
- * sentinel row telling the errors apart.
- */
+/** The distinct values of the tag column in byte order. */
 export async function listTagValues(
   sql: Sql,
   database: DatabaseName,

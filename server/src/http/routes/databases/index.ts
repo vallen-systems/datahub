@@ -54,12 +54,16 @@ const UNKNOWN_TABLE = problemContent(404, "The database or table does not exist.
   "unknown-table": { detail: "Unknown table: sensors" },
 });
 
-const UNKNOWN_TAG = problemContent(404, "The database, table or tag column does not exist.", {
-  "unknown-name": { detail: "Unknown database: plant-a" },
-  "unknown-table": { detail: "Unknown table: sensors" },
-  "unknown-column": { detail: "Unknown column: hits/RMSS" },
-  "not-a-tag": { detail: "Not a tag: hits/A" },
-});
+const UNKNOWN_TAG = problemContent(
+  404,
+  "The database, table or column does not exist, or the column is not a tag.",
+  {
+    "unknown-name": { detail: "Unknown database: plant-a" },
+    "unknown-table": { detail: "Unknown table: sensors" },
+    "unknown-column": { detail: "Unknown column: sensors/RMSS" },
+    "not-a-tag": { detail: "Not a tag: sensors/A" },
+  },
+);
 
 /** Per batch: a slow first batch answers 504, a later one fails the stream. */
 const EXPORT_TIMEOUT = 120_000 as Milliseconds;
@@ -227,10 +231,8 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTagValues",
       tags: ["databases"],
       summary: "List a tag's values",
-      description: dedent`
-        The distinct values of one tag column, in byte order. A field column returns 404.
-        To get the next page, pass \`nextCursor\` as \`cursor\`.
-      `,
+      description:
+        "The distinct values of one tag column, in byte order. A field column returns 404.",
       request: { params: ColumnParamsSchema, query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTagValuesResponseSchema, "A page of the tag's values."),
