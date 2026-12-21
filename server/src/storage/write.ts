@@ -19,7 +19,7 @@ import type {
 import type { SqlClient, TransactionSql } from "./client.ts";
 import { databaseId, lockDatabase, type LockMode } from "./databases.ts";
 import { readSchema, resolveTables, type ResolvedTable } from "./tables.ts";
-import { encodeTagSets, ensureTagSets } from "./tags.ts";
+import { encodeTagSets, ensureTagSets, type TableTagSet } from "./tags.ts";
 import type { ColumnId, Schema, TagSetId } from "./types.ts";
 
 export type WriteBatch = {
@@ -41,7 +41,12 @@ export type WritePlan = {
   addRows?: WriteBatch[];
 };
 
-export type WriteResult<P extends WritePlan> = { plan: P; addedRows: Map<TableName, number> };
+export type WriteResult<P extends WritePlan> = {
+  plan: P;
+  addedRows: Map<TableName, number>;
+  /** Tables whose new tag sets would exceed `MAX_TAG_SETS`; rows under those are not stored. */
+  wouldExceedTagSetLimit: Set<TableName>;
+};
 
 function changesSchema(plan: WritePlan): boolean {
   return (
@@ -136,13 +141,13 @@ async function insertRows(
   tx: TransactionSql,
   batches: WriteBatch[],
   tables: Map<TableName, ResolvedTable>,
-): Promise<Map<TableName, number>> {
+): Promise<Omit<WriteResult<WritePlan>, "plan">> {
   const addedRows = new Map<TableName, number>();
   const time: EpochMicroseconds[] = [];
   const value: number[] = [];
   const columnId: ColumnId[] = [];
   const setIndex: number[] = [];
-  const sets: TagSet[] = [];
+  const sets: TableTagSet[] = [];
   const setTables: TableName[] = [];
 
   for (const batch of batches) {
@@ -161,7 +166,7 @@ async function insertRows(
         let pos = setPos[local];
         if (pos === undefined) {
           pos = setPos[local] = sets.length;
-          sets.push(batchSets.sets[local]!);
+          sets.push({ tableId: table.tableId, tags: batchSets.sets[local]! });
           setTables.push(batch.table);
         }
         time.push(batch.time[i]!);
@@ -171,14 +176,15 @@ async function insertRows(
       }
     }
   }
-  if (time.length === 0) return addedRows;
+  const wouldExceedTagSetLimit = new Set<TableName>();
+  if (time.length === 0) return { addedRows, wouldExceedTagSetLimit };
 
-  const setIds = await ensureTagSets(
-    tx,
-    setTables.map((t) => tables.get(t)!.tableId),
-    sets,
-  );
-  const tableOf = new Map(setIds.map((id, i) => [id, setTables[i]]));
+  const setIds = await ensureTagSets(tx, sets);
+  const tableOf = new Map<TagSetId, TableName>();
+  for (const [i, id] of setIds.entries()) {
+    if (id === undefined) wouldExceedTagSetLimit.add(setTables[i]!);
+    else tableOf.set(id, setTables[i]!);
+  }
   // Writers insert in one key order, so shared keys make them wait, not deadlock.
   // Time first also orders chunk creation; ord keeps the first of in-batch duplicates.
   // A row is a time and a tag set, so one timestamp under two sets counts as two rows.
@@ -190,8 +196,10 @@ async function insertRows(
         ${time}::int8[],
         ${value}::float8[],
         ${columnId}::int8[],
-        ${setIndex.map((i) => setIds[i]!)}::int8[]
+        ${setIndex.map((i) => setIds[i] ?? null)}::int8[]
       ) WITH ORDINALITY AS u(t, v, c, s, ord)
+      -- NULL: a refused new set.
+      WHERE s IS NOT NULL
       ORDER BY t, s, c, ord
       ON CONFLICT DO NOTHING
       RETURNING time, tag_set_id
@@ -205,7 +213,7 @@ async function insertRows(
     assert(name !== undefined, `Rows inserted for unknown tag set ${row.tag_set_id}`);
     addedRows.set(name, addedRows.get(name)! + row.rows);
   }
-  return addedRows;
+  return { addedRows, wouldExceedTagSetLimit };
 }
 
 /** Callers hold the schema lock. */
@@ -315,6 +323,6 @@ export async function write<P extends WritePlan>(
       database,
       batches.map((b) => b.table),
     );
-    return { plan, addedRows: await insertRows(tx, batches, tables) };
+    return { plan, ...(await insertRows(tx, batches, tables)) };
   });
 }

@@ -220,6 +220,15 @@ describe("refused lines", () => {
     expect(fake.batches()).toEqual([{ table: "cpu", time: [2], tags: [{}], fields: { v: [2] } }]);
   });
 
+  test("a measurement exceeding its tag set limit comes before the ten listed lines", async () => {
+    fake.wouldExceedTagSetLimit = new Set(["cpu" as TableName]);
+    const res = await post(V1, ["cpu,pid=1 v=1 1000", ...Array(11).fill("bad")].join("\n"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(
+      /^partial write: measurement "cpu": new tag sets refused, would exceed its limit of 1000 tag sets; line 2: [^;]*;( line \d+: [^;]*;){8} line 11: [^;]*; 1 more lines refused$/,
+    );
+  });
+
   test("the 400 lists the first ten, counts the rest and says where reading stopped", async () => {
     const res = await post(V1, Array.from({ length: 150 }, () => "bad").join("\n"));
     expect((await res.json()).error).toMatch(

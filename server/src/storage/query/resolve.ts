@@ -131,7 +131,7 @@ export async function resolveQuery(
 
   let tagSets: TagSetRow[] = [];
   let everyTagSet = true;
-  // Without a filter and without a breakout nothing reads the list, and a table can hold 50 000.
+  // Without a filter and without a breakout nothing reads the list.
   if (filtered || tagDimensions.length > 0) {
     const matched = await matchTagSets(sql, query.database, query.table, query.filters.tags);
     // A set missing a breakout's key belongs to no group.

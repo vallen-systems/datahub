@@ -65,9 +65,7 @@ export const UploadDataResponseSchema = z
     z.union([
       z.object({ success: z.int().describe("Number of stored rows.") }),
       z.object({
-        error: z
-          .string()
-          .describe("Why the server stored no rows of this virtual channel. Correct the rows."),
+        error: z.string().describe("Why the server refused rows of this virtual channel."),
       }),
     ]),
   )

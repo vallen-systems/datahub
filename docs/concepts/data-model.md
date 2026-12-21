@@ -32,3 +32,18 @@ Keep the distinct tag values few: never unbounded ids such as serial or order nu
 ### Duplicates {#duplicates}
 
 Each field keeps one value per row. A second `temp` for Munich at 12:00 is ignored: the first stays. So writing the same data again stores nothing twice, except line protocol lines without a timestamp: the server gives them the time it receives them.
+
+## Limits {#limits}
+
+A table holds about 1000 tag sets. If a write's new tag sets would make a table exceed that, all of them are refused with their rows; rows under existing tag sets and other tables are stored.
+
+Usual causes:
+
+- A tag with unbounded values, e.g. `pid` from Telegraf's `procstat` input or `container_id` from its `docker` input.
+- Many sources in one database, e.g. 100 hosts with 16 cores each in Telegraf's `cpu` table.
+
+Fixes:
+
+- Drop the tag, e.g. with Telegraf's `tagexclude = ["pid"]`.
+- Split the sources into several databases.
+- Delete the table with all its data in the [admin pages](../guides/grafana/admin-pages.md#delete).
