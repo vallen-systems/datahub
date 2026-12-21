@@ -181,8 +181,7 @@ async function insertRows(
 
   const setIds = await ensureTagSets(
     tx,
-    setTables.map((t) => tables.get(t)!.tableId),
-    sets,
+    sets.map((tags, i) => ({ tableId: tables.get(setTables[i]!)!.tableId, tags })),
   );
   const tableOf = new Map<TagSetId, TableName>();
   for (const [i, id] of setIds.entries()) {
