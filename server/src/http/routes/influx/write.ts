@@ -290,7 +290,7 @@ export function createWriteRoute(storage: WritePort, version: InfluxVersion) {
         400: error(
           dedent`
             The server refused a line, a measurement's new tag sets, or a query parameter.
-            The message lists those measurements and the first ${MAX_LISTED} refused lines.
+            It lists the measurements whose new tag sets were refused, then the first ${MAX_LISTED} refused lines.
             After ${MAX_ERRORS} lines with syntax errors, the server stops reading.
           `,
           refused,

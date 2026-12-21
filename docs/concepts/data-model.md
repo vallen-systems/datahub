@@ -35,7 +35,7 @@ Each field keeps one value per row. A second `temp` for Munich at 12:00 is ignor
 
 ## Limits {#limits}
 
-A table holds about 1000 tag sets. If a write's new tag sets would take a table past that, rows under them are refused; rows under its existing tag sets and the rest of the write are stored.
+A table holds about 1000 tag sets. If a write's new tag sets would make a table exceed that, all of them are refused with their rows; rows under existing tag sets and other tables are stored.
 
 Usual causes:
 

@@ -37,6 +37,6 @@ With a client library, use the InfluxDB 2.x client of your language. Set the URL
 
 - **The server keeps the first value.** It does not overwrite a stored value (see [Errors](#description/errors)). In one request, too, it keeps the first of two lines with the same series, time and field. InfluxDB keeps the last.
 - **Microseconds.** Points in the same microsecond become one point; see [Limits](#description/limits).
-- **Partial writes.** `/influx/write` and `/influx/api/v2/write` store the valid lines and return `400` with a list of the refused lines and of the measurements whose new tag sets would exceed their limit. InfluxDB 2.x refuses the full batch on a syntax error and returns `422` on a type conflict.
+- **Partial writes.** `/influx/write` and `/influx/api/v2/write` store the valid lines and return `400` with a list of the refused lines and of the measurements whose new tag sets would exceed the [limit](#description/limits). InfluxDB 2.x refuses the full batch on a syntax error and returns `422` on a type conflict.
 - **No InfluxDB reads.** There is no `/query`, Flux or InfluxQL. Query with Grafana or export with [`GET /v1/databases/{database}/tables/{table}/data`](#tag/databases/GET/v1/databases/{database}/tables/{table}/data).
 - **No v3.** No `/api/v3/write_lp`. Telegraf: use `outputs.influxdb_v2`.
