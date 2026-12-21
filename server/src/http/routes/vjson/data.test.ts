@@ -138,6 +138,29 @@ describe("POST /", () => {
     expect(fake.batches()).toEqual([]);
   });
 
+  test("a channel exceeding its tag set limit gets an error with its stored row count", async () => {
+    fake.addedRows = new Map([
+      ["power" as TableName, 1],
+      ["sensors" as TableName, 0],
+    ]);
+    fake.wouldExceedTagSetLimit = new Set(["sensors" as TableName]);
+    const res = await postData({
+      data: [
+        ["sensors", TS1, 21.5],
+        ["power", TS1, 1],
+      ],
+    });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({
+      sensors: {
+        error:
+          'virtual channel "sensors" would exceed its limit of 1000 tag sets; ' +
+          "stored 0 rows under its existing tag sets",
+      },
+      power: { success: 1 },
+    });
+  });
+
   test("empty data array returns empty result", async () => {
     const res = await postData({ data: [] });
     expect(res.status).toBe(201);

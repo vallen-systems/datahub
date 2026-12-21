@@ -19,6 +19,7 @@ import {
 import type { SqlClient } from "./client.ts";
 import { lockDatabase } from "./databases.ts";
 import { readSchema } from "./tables.ts";
+import { MAX_TAG_SETS } from "./tags.ts";
 import {
   batchOf,
   countPoints,
@@ -364,12 +365,16 @@ test("writes into two tables listed in opposite orders don't deadlock", async ({
 
 // Each writer mints the same sets in both tables, in opposite table and row orders.
 test("new tag sets minted into two tables at once don't deadlock", async ({ sql, database }) => {
-  await setupTable(sql, database, OTHER);
-  await seedTables(sql, database, [SENSORS, OTHER]);
   const rounds = 3;
-  const perRound = 1000;
+  const perRound = MAX_TAG_SETS - 1; // The seed takes one.
   for (let round = 0; round < rounds; round++) {
-    const tags = Array.from({ length: perRound }, (_, i) => ({ a: `${round}-${i}` }));
+    // New tables each round, to stay within `MAX_TAG_SETS`.
+    const [first, second] = [`sensors${round}`, `other${round}`] as [TableName, TableName];
+    for (const name of [first, second]) {
+      await createTable(sql, database, { name, columns: COLUMNS });
+    }
+    await seedTables(sql, database, [first, second]);
+    const tags = Array.from({ length: perRound }, (_, i) => ({ a: `${i}` }));
     const times = tags.map(() => TS1);
     const values = tags.map((_, i) => i);
     const batch = (table: TableName, reversed: boolean) =>
@@ -377,20 +382,20 @@ test("new tag sets minted into two tables at once don't deadlock", async ({ sql,
         ? batchOf(table, times, { [ATTR1]: values.toReversed() }, tags.toReversed())
         : batchOf(table, times, { [ATTR1]: values }, tags);
     const outcomes = await Promise.all([
-      writeTables(sql, database, [batch(SENSORS, false), batch(OTHER, false)]),
-      writeTables(sql, database, [batch(OTHER, true), batch(SENSORS, true)]),
+      writeTables(sql, database, [batch(first, false), batch(second, false)]),
+      writeTables(sql, database, [batch(second, true), batch(first, true)]),
     ]);
     expect(outcomes).toEqual(
       expect.arrayContaining([
-        { sensors: perRound, other: perRound },
-        { sensors: 0, other: 0 },
+        { [first]: perRound, [second]: perRound },
+        { [first]: 0, [second]: 0 },
       ]),
     );
-  }
-  for (const table of [SENSORS, OTHER]) {
-    const sets = (await tagSetsOf(sql, database, table)).map((set) => JSON.stringify(set));
-    expect(sets).toHaveLength(rounds * perRound + 1);
-    expect(new Set(sets).size).toBe(sets.length);
+    for (const table of [first, second]) {
+      const sets = (await tagSetsOf(sql, database, table)).map((set) => JSON.stringify(set));
+      expect(sets).toHaveLength(perRound + 1);
+      expect(new Set(sets).size).toBe(sets.length);
+    }
   }
 });
 
@@ -423,6 +428,43 @@ test("a tag set no point landed under is not created", async ({ sql, database })
   const allNull = batchOf(SENSORS, [TS3], { [ATTR1]: [null] }, [{ a: "3" }]);
   expect(await writeData(sql, database, allNull)).toBe(0);
   expect(await tagSetsOf(sql, database, SENSORS)).toEqual([{ a: "1" }]);
+});
+
+test("rows needing new tag sets beyond the limit are refused, the others stored", async ({
+  sql,
+  database,
+}) => {
+  await setupTable(sql, database, OTHER);
+  const stored = Array.from({ length: MAX_TAG_SETS - 1 }, (_, i) => ({ a: `${i}` }));
+  const values = stored.map((_, i) => i);
+  await writeData(sql, database, batchOf(SENSORS, values, { [ATTR1]: values }, stored));
+
+  // Two new sets would exceed the limit by one: both are refused.
+  const newSets = [{ a: "0" }, { a: "new1" }, { a: "new2" }];
+  const { addedRows, wouldExceedTagSetLimit } = await write(
+    sql,
+    database,
+    fixed({
+      addRows: [
+        batchOf(SENSORS, [TS1, TS1, TS1], { [ATTR1]: [1, 2, 3] }, newSets),
+        batchOf(OTHER, [TS1], { [ATTR1]: [1] }, [{ a: "new" }]),
+      ],
+    }),
+  );
+  expect(wouldExceedTagSetLimit).toEqual(new Set([SENSORS]));
+  expect(addedRows).toEqual(
+    new Map([
+      [SENSORS, 1],
+      [OTHER, 1],
+    ]),
+  );
+  expect(await tagSetsOf(sql, database, SENSORS)).toHaveLength(MAX_TAG_SETS - 1);
+
+  // Exactly `MAX_TAG_SETS` is allowed.
+  const last = batchOf(SENSORS, [TS2], { [ATTR1]: [1] }, [{ a: "new1" }]);
+  expect(await writeData(sql, database, last)).toBe(1);
+  expect(await tagSetsOf(sql, database, SENSORS)).toHaveLength(MAX_TAG_SETS);
+  expect(await readRows(sql, database, SENSORS)).toHaveLength(MAX_TAG_SETS + 1);
 });
 
 test("stores microsecond timestamps", async ({ sql, database }) => {

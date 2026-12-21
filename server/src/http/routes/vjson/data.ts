@@ -4,7 +4,7 @@ import { requireDatabase, LEGACY_UPLOAD_HEADER, type AuthPort } from "#http/midd
 import { addLogFields } from "#http/middleware/logger.ts";
 import { jsonContent, jsonContentRequired } from "#http/openapi/content.ts";
 import { requireToken } from "#http/openapi/security.ts";
-import type { WriteBatch, Schema, StoragePort } from "#storage/index.ts";
+import { MAX_TAG_SETS, type WriteBatch, type Schema, type StoragePort } from "#storage/index.ts";
 import type { EpochMicroseconds, Table, TableName, TagSet } from "#types.ts";
 import { toEpochMicroseconds } from "#utils.ts";
 import { DatabaseQuerySchema } from "./common.schema.ts";
@@ -104,15 +104,22 @@ export function createDataRoute(storage: DataPort) {
       const result = Object.create(null) as UploadDataResponse;
       if (ids.length === 0) return c.json(result, 201);
 
-      const { plan: planned, addedRows } = await storage
+      const {
+        plan: planned,
+        addedRows,
+        wouldExceedTagSetLimit,
+      } = await storage
         .write(database, (s) => plan(s, channels))
         .catch((err: unknown) => {
           throw toHttpException(err);
         });
       for (const id of ids) {
-        const reported = planned.report.get(id);
+        const error = wouldExceedTagSetLimit.has(id)
+          ? `virtual channel "${id}" would exceed its limit of ${MAX_TAG_SETS} tag sets; ` +
+            `stored ${addedRows.get(id)!} rows under its existing tag sets`
+          : planned.report.get(id);
         // A channel left out of `report` has a batch, so a count.
-        result[id] = reported === undefined ? { success: addedRows.get(id)! } : { error: reported };
+        result[id] = error === undefined ? { success: addedRows.get(id)! } : { error };
       }
       addLogFields(c, { channels: result });
       return c.json(result, 201);

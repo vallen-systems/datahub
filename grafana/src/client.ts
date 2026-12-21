@@ -16,7 +16,7 @@ export type CreatedToken = CreateTokenResponseInput;
 
 /** Tables carry all their columns, and the Go proxy caps a resource response at 1 MiB. */
 const TABLE_PAGE_LIMIT = 100;
-/** A value can reach 2048 bytes (the server's tag set cap), and the Go proxy caps a resource response at 1 MiB. */
+/** A value can reach 2048 bytes (the server's tag set size cap), and the Go proxy caps a resource response at 1 MiB. */
 const TAG_VALUE_PAGE_LIMIT = 500;
 
 /** A resource path whose interpolated values are encoded as path segments. */

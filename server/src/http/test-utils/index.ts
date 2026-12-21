@@ -41,7 +41,8 @@ export type WriteFn = Storage["write"];
 
 /**
  * `write` as storage plans it, on the first of `schemas`, rereading the second (or the first
- * again); each `prepare` runs twice to check it is pure. It returns `addedRows` as set.
+ * again); each `prepare` runs twice to check it is pure. It returns `addedRows` and
+ * `wouldExceedTagSetLimit` as set.
  * Fields are read per call, so tests may reassign them; a set `error` rejects instead.
  */
 export function fakeWrite(schemas: Schema[]) {
@@ -49,6 +50,7 @@ export function fakeWrite(schemas: Schema[]) {
     schemas,
     error: undefined as Error | undefined,
     addedRows: new Map<TableName, number>(),
+    wouldExceedTagSetLimit: new Set<TableName>(),
     calls: [] as { database: DatabaseName; plan: WritePlan }[],
   };
   const write: WriteFn = async (database, prepare) => {
@@ -70,6 +72,7 @@ export function fakeWrite(schemas: Schema[]) {
     return {
       plan,
       addedRows: fake.addedRows,
+      wouldExceedTagSetLimit: fake.wouldExceedTagSetLimit,
     };
   };
   return Object.assign(fake, {

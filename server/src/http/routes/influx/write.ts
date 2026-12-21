@@ -1,15 +1,17 @@
 import { z } from "@hono/zod-openapi";
-import type { HonoRequest } from "hono";
+import type { Context, HonoRequest } from "hono";
 import { HTTPException } from "hono/http-exception";
 import assert from "node:assert/strict";
 import { UnknownDatabaseError } from "#errors.ts";
 import { createOperation, createRouter, RETRY_AFTER_HEADER } from "#http/factory.ts";
 import { requireDatabase, type AuthPort } from "#http/middleware/auth.ts";
+import { addLogFields } from "#http/middleware/logger.ts";
 import { isReservedColumnName, NAME_PATTERN } from "#http/name.schema.ts";
 import { requireToken } from "#http/openapi/security.ts";
 import {
   isTagSetTooLarge,
   MAX_TAG_SET_BYTES,
+  MAX_TAG_SETS,
   type WritePlan,
   type Schema,
   type StoragePort,
@@ -170,8 +172,9 @@ function plan(schema: Schema, tables: Map<TableName, LpRow[]>, refused: LpError[
   return { addTables, addTableColumns, addRows, report };
 }
 
-/** Parse and store the body in one transaction. 400 if a line was refused. */
+/** Parse and store the body in one transaction. 400 if a line or new tag sets were refused. */
 async function write(
+  c: Context,
   storage: WritePort,
   database: DatabaseName,
   text: string,
@@ -183,16 +186,24 @@ async function write(
   });
   const early = [...errors];
   const tables = Map.groupBy(keep(rows, early, rowProblem), (row) => row.measurement as TableName);
-  let refused = early;
+  let report = early;
+  let wouldExceedLimit = new Set<TableName>();
   if (tables.size > 0) {
     const result = await storage.write(database, (s) => plan(s, tables, early));
-    refused = result.plan.report;
+    report = result.plan.report;
+    wouldExceedLimit = result.wouldExceedTagSetLimit;
   }
-  if (refused.length === 0) return;
+  if (wouldExceedLimit.size > 0) addLogFields(c, { wouldExceedTagSetLimit: [...wouldExceedLimit] });
+  if (report.length === 0 && wouldExceedLimit.size === 0) return;
 
-  refused.sort((a, b) => a.line - b.line);
-  const listed = refused.slice(0, MAX_LISTED).map((e) => `line ${e.line}: ${e.message}`);
-  if (refused.length > MAX_LISTED) listed.push(`${refused.length - MAX_LISTED} more lines refused`);
+  report.sort((a, b) => a.line - b.line);
+  const listed = [...wouldExceedLimit].map(
+    (name) =>
+      `measurement ${JSON.stringify(name)}: new tag sets refused, ` +
+      `would exceed its limit of ${MAX_TAG_SETS} tag sets`,
+  );
+  listed.push(...report.slice(0, MAX_LISTED).map((e) => `line ${e.line}: ${e.message}`));
+  if (report.length > MAX_LISTED) listed.push(`${report.length - MAX_LISTED} more lines refused`);
   if (!complete) listed.push(`stopped reading after line ${errors.at(-1)!.line}`);
   // "partial write" makes Telegraf's v1 output drop the batch instead of retrying it.
   throw new HTTPException(400, { message: `partial write: ${listed.join("; ")}` });
@@ -278,8 +289,8 @@ export function createWriteRoute(storage: WritePort, version: InfluxVersion) {
         204: { description: "The server stored all lines." },
         400: error(
           dedent`
-            The server refused a line or a query parameter.
-            The message lists the first ${MAX_LISTED} refused lines.
+            The server refused a line, a measurement's new tag sets, or a query parameter.
+            The message lists those measurements and the first ${MAX_LISTED} refused lines.
             After ${MAX_ERRORS} lines with syntax errors, the server stops reading.
           `,
           refused,
@@ -297,7 +308,7 @@ export function createWriteRoute(storage: WritePort, version: InfluxVersion) {
       const { database, precision } = c.req.valid("query");
       const authorized = requireDatabase(c, database);
       try {
-        await write(storage, authorized, await readBody(c.req), precision);
+        await write(c, storage, authorized, await readBody(c.req), precision);
       } catch (err) {
         // Never "database not found": Telegraf's v1 output answers it with CREATE DATABASE, forever.
         if (err instanceof UnknownDatabaseError) {
