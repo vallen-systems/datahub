@@ -85,13 +85,22 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const tbl = resolve(table);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
-  const tags = useAsync(
-    () => (db && tbl ? datasource.client.fetchTags(db, tbl) : Promise.resolve<Record<string, string[]>>({})),
-    [datasource, db, tbl]
-  );
-  const error = databases.error ?? tables.error ?? tags.error;
   const columnsOf = (name?: string) => loaded(tables)?.find((t) => t.name === resolve(name))?.columns ?? [];
   const columns = columnsOf(table);
+  const tagColumns = columns.filter((c) => c.kind === 'tag').map((c) => c.name);
+  const tags = useAsync(
+    async () =>
+      db && tbl
+        ? Object.fromEntries(
+            await Promise.all(
+              tagColumns.map(async (c) => [c, await datasource.client.fetchTagValues(db, tbl, c)] as const)
+            )
+          )
+        : {},
+    // Column names can't hold ','.
+    [datasource, db, tbl, tagColumns.join(',')]
+  );
+  const error = databases.error ?? tables.error ?? tags.error;
   const dimensionColumns = withColumnVariables(columns, scopedVars);
   const dimensions = spec.dimensions ?? [];
   const grids = resolvedGrids(data, query.refId);

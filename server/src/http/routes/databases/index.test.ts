@@ -35,7 +35,7 @@ const mockStorage: DatabasesPort = {
   deleteDatabase: vi.fn<DatabasesPort["deleteDatabase"]>(),
   deleteTable: vi.fn<DatabasesPort["deleteTable"]>(),
   listTables: vi.fn<DatabasesPort["listTables"]>(),
-  listTags: vi.fn<DatabasesPort["listTags"]>(),
+  listTagValues: vi.fn<DatabasesPort["listTagValues"]>(),
   read: vi.fn<DatabasesPort["read"]>(),
   resolveToken: vi.fn<DatabasesPort["resolveToken"]>(),
 };
@@ -153,26 +153,31 @@ describe("GET /:database/tables", () => {
   });
 });
 
-describe("GET /:database/tables/:table/tags", () => {
-  const path = `/${DATABASE}/tables/sensors/tags`;
+describe("GET /:database/tables/:table/tags/:tag/values", () => {
+  const path = `/${DATABASE}/tables/sensors/tags/sensor/values`;
 
-  test("returns each tag column's values", async () => {
-    vi.mocked(mockStorage.listTags).mockResolvedValue({ ["sensor" as ColumnName]: ["s10", "s2"] });
+  test("returns a page of the tag's values", async () => {
+    const nextCursor = encodeCursor("s2");
+    vi.mocked(mockStorage.listTagValues).mockResolvedValue({ items: ["s10", "s2"], nextCursor });
 
-    const res = await app.request(path, { headers: AUTH_HEADER });
+    const res = await app.request(`${path}?limit=2`, { headers: AUTH_HEADER });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ sensor: ["s10", "s2"] });
-    expect(mockStorage.listTags).toHaveBeenCalledWith(DATABASE, "sensors");
+    expect(await res.json()).toEqual({ items: ["s10", "s2"], nextCursor });
+    expect(mockStorage.listTagValues).toHaveBeenCalledWith(DATABASE, "sensors", "sensor", {
+      limit: 2,
+    });
   });
 
   test.each([
-    [new UnknownTableError("sensors"), "Unknown table: sensors"],
-    [new UnknownDatabaseError(DATABASE), `Unknown database: ${DATABASE}`],
-  ])("returns 404 for %s", async (err, message) => {
-    vi.mocked(mockStorage.listTags).mockRejectedValue(err);
+    new UnknownDatabaseError(DATABASE),
+    new UnknownTableError("sensors"),
+    new UnknownColumnError("sensors", "sensor"),
+    new ColumnKindError("sensors", "sensor", "tag"),
+  ])("returns 404 for %s", async (err) => {
+    vi.mocked(mockStorage.listTagValues).mockRejectedValue(err);
     const res = await app.request(path, { headers: AUTH_HEADER });
     expect(res.status).toBe(404);
-    expect(await res.json()).toMatchObject({ message });
+    expect(await res.json()).toMatchObject({ message: err.message });
   });
 });
 

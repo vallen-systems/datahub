@@ -16,6 +16,8 @@ export type CreatedToken = CreateTokenResponseInput;
 
 /** Tables carry all their columns, and the Go proxy caps a resource response at 1 MiB. */
 const TABLE_PAGE_LIMIT = 100;
+/** A value can reach 2048 bytes (the server's tag set cap), and the Go proxy caps a resource response at 1 MiB. */
+const TAG_VALUE_PAGE_LIMIT = 500;
 
 /** A resource path whose interpolated values are encoded as path segments. */
 const path = (strings: TemplateStringsArray, ...values: string[]) =>
@@ -34,8 +36,8 @@ export class DatahubClient {
   fetchCurrentToken = () => this.call<Token>('GET', path`tokens/self`);
   fetchDatabases = () => this.fetchList<Database>(path`databases`);
   fetchTables = (database: string) => this.fetchList<Table>(path`databases/${database}/tables`, TABLE_PAGE_LIMIT);
-  fetchTags = (database: string, table: string) =>
-    this.call<Record<string, string[]>>('GET', path`databases/${database}/tables/${table}/tags`);
+  fetchTagValues = (database: string, table: string, tag: string) =>
+    this.fetchList<string>(path`databases/${database}/tables/${table}/tags/${tag}/values`, TAG_VALUE_PAGE_LIMIT);
   fetchTokens = () => this.fetchList<Token>(path`tokens`);
   createDatabase = (name: string) => this.call<Database>('POST', path`databases`, { name });
   createToken = (token: CreateTokenRequestInput) => this.call<CreatedToken>('POST', path`tokens`, token);

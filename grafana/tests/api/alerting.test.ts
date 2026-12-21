@@ -4,12 +4,18 @@ import type { APIRequestContext } from '@playwright/test';
 import type { PanelQuery, QuerySpec } from '../../src/datasource/types';
 import { DATASOURCE, RANGE, SEED } from '../constants';
 
-/** Alert queries take seconds before now: the seed's window, a second of slack on each side. */
+const SLACK = 3600;
+
+/**
+ * Alert queries take seconds before now: the seed's window plus `SLACK` on each side. Grafana resolves the range
+ * against its own clock, which may differ from the host's; `e2e` holds only the seed, so a wide window changes nothing
+ * and stays far under the 43200 default data points.
+ */
 function relativeTimeRange() {
   const now = Date.now();
   return {
-    from: Math.ceil((now - Number(RANGE.from)) / 1000) + 1,
-    to: Math.floor((now - Number(RANGE.to)) / 1000) - 1,
+    from: Math.ceil((now - Number(RANGE.from)) / 1000) + SLACK,
+    to: Math.floor((now - Number(RANGE.to)) / 1000) - SLACK,
   };
 }
 

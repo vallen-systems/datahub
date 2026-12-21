@@ -11,7 +11,7 @@ function makeDataSource(): DataSource {
     client: {
       fetchDatabases: jest.fn().mockResolvedValue([]),
       fetchTables: jest.fn().mockResolvedValue([]),
-      fetchTags: jest.fn().mockResolvedValue({}),
+      fetchTagValues: jest.fn().mockResolvedValue([]),
     },
   } as unknown as DataSource;
 }
@@ -67,10 +67,18 @@ describe('QueryEditor', () => {
     const renderFiltered = async (filters?: { sensor: string }) => {
       const datasource = makeDataSource();
       (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
-        { name: 'engine', title: 'Engine', columns: [{ name: 'sensor', kind: 'tag', type: 'string' }] },
+        {
+          name: 'engine',
+          title: 'Engine',
+          columns: [
+            { name: 'line', kind: 'tag', type: 'string' },
+            { name: 'sensor', kind: 'tag', type: 'string' },
+          ],
+        },
       ]);
-      (datasource.client.fetchTags as jest.Mock).mockImplementation(async (db, table) =>
-        db === 'plant-1' && table === 'engine' ? { sensor: ['s1', 's2'] } : {}
+      const values: Record<string, string[]> = { line: ['a'], sensor: ['s1', 's2'] };
+      (datasource.client.fetchTagValues as jest.Mock).mockImplementation(async (db, table, tag) =>
+        db === 'plant-1' && table === 'engine' ? values[tag] : []
       );
       const onChange = jest.fn();
       const query = { ...QUERY, spec: { ...QUERY.spec, filters: filters && { tags: filters } } };

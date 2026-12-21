@@ -1,11 +1,29 @@
 import { expect } from "vitest";
-import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import {
+  ColumnKindError,
+  UnknownColumnError,
+  UnknownDatabaseError,
+  UnknownTableError,
+} from "#errors.ts";
 import { field, tag } from "#test-utils.ts";
-import { TAGLESS, type DatabaseName, type TableName, type TagSet } from "#types.ts";
+import {
+  TAGLESS,
+  type ColumnName,
+  type DatabaseName,
+  type TableName,
+  type TagSet,
+} from "#types.ts";
 import type { SqlClient } from "./client.ts";
 import type { TagFilter } from "./query/types.ts";
-import { encodeTagSets, listTags, matchTagSets } from "./tags.ts";
-import { batchOf, createTable, tagSetsOf, test, writeData } from "./test-utils/index.ts";
+import { encodeTagSets, listTagValues, matchTagSets } from "./tags.ts";
+import {
+  batchOf,
+  createTable,
+  fetchAllPages,
+  tagSetsOf,
+  test,
+  writeData,
+} from "./test-utils/index.ts";
 
 const TABLE = "sensors" as TableName;
 
@@ -47,7 +65,7 @@ test("a later write reuses a stored set, whatever its key order", async ({ sql, 
   expect(await tagSetsOf(sql, database, TABLE)).toEqual([{ sensor: "s1", line: "a" }, TAGLESS]);
 });
 
-test("tags list each column's distinct values in byte order", async ({ sql, database }) => {
+test("a tag's values list distinct in byte order across pages", async ({ sql, database }) => {
   await writeSets(sql, database, [
     TAGLESS,
     { sensor: "s10" },
@@ -57,20 +75,24 @@ test("tags list each column's distinct values in byte order", async ({ sql, data
     { sensor: "s-1" },
     { line: "b" },
   ]);
-  expect(await listTags(sql, database, TABLE)).toEqual({
-    sensor: ["S3", "s-1", "s10", "s2"],
-    line: ["a", "b"],
-  });
+  const values = await fetchAllPages((cursor) =>
+    listTagValues(sql, database, TABLE, "sensor" as ColumnName, { limit: 2, cursor }),
+  );
+  expect(values).toEqual(["S3", "s-1", "s10", "s2"]);
 });
 
-test("tags of a table without sets are empty; of an unknown table or database, an error", async ({
+test("a tag without values lists none; an unknown name or a field column throws", async ({
   sql,
   database,
 }) => {
-  await createTable(sql, database, { name: TABLE, columns: [] });
-  expect(await listTags(sql, database, TABLE)).toEqual({});
-  await expect(listTags(sql, database, "x" as TableName)).rejects.toThrow(UnknownTableError);
-  await expect(listTags(sql, "x" as DatabaseName, TABLE)).rejects.toThrow(UnknownDatabaseError);
+  await writeSets(sql, database, [{ sensor: "s1" }]);
+  const list = (db: DatabaseName, table: string, column: string) =>
+    listTagValues(sql, db, table as TableName, column as ColumnName, { limit: 1 });
+  expect(await list(database, TABLE, "line")).toEqual({ items: [] });
+  await expect(list("x" as DatabaseName, TABLE, "sensor")).rejects.toThrow(UnknownDatabaseError);
+  await expect(list(database, "x", "sensor")).rejects.toThrow(UnknownTableError);
+  await expect(list(database, TABLE, "x")).rejects.toThrow(UnknownColumnError);
+  await expect(list(database, TABLE, "value")).rejects.toThrow(ColumnKindError);
 });
 
 test("tag sets match a filter's containments, ANDed across keys", async ({ sql, database }) => {

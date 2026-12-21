@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
-import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import {
   TAGLESS,
   type ColumnName,
   type DatabaseName,
+  type ListOptions,
+  type Page,
   type TableName,
   type TagSet,
 } from "#types.ts";
 import type { Sql } from "./client.ts";
+import { keyset, toPage } from "./cursor.ts";
 import { databaseId } from "./databases.ts";
 import type { TagFilter } from "./query/types.ts";
+import { requireColumn, requireTable } from "./tables.ts";
 import type { TableId, TagSetId } from "./types.ts";
 
 export type TagSetRow = { id: TagSetId; tags: TagSet };
@@ -148,26 +151,28 @@ export async function matchTagSets(
   return sql<TagSetRow[]>`SELECT id, tags FROM tag_sets WHERE ${where} ORDER BY id`;
 }
 
-/**
- * Each tag column with its distinct values in byte order. Driven from `databases`, so an unknown
- * database yields no row, an unknown table one with `id` NULL, a table without tags one with key NULL.
- */
-export async function listTags(
+/** The distinct values of the tag column in byte order. */
+export async function listTagValues(
   sql: Sql,
   database: DatabaseName,
   table: TableName,
-): Promise<Record<ColumnName, string[]>> {
-  const rows = await sql<{ id: TableId | null; key: ColumnName | null; vals: string[] }[]>`
-    SELECT t.id, e.key, array_agg(DISTINCT e.value COLLATE "C" ORDER BY e.value COLLATE "C") AS vals
-    FROM databases d
-    LEFT JOIN tables t ON t.database_id = d.id AND t.name = ${table}
-    LEFT JOIN tag_sets ts ON ts.table_id = t.id
-    LEFT JOIN LATERAL jsonb_each_text(ts.tags) AS e ON true
-    WHERE d.name = ${database}
-    GROUP BY t.id, e.key
+  column: ColumnName,
+  options: ListOptions,
+): Promise<Page<string>> {
+  const resolved = await requireTable(sql, database, table);
+  requireColumn(resolved, table, column, "tag");
+  const value = sql`(tags->>${column}) COLLATE "C"`;
+  const { after, limit } = keyset(sql, value, options);
+  const rows = await sql<{ value: string }[]>`
+    SELECT DISTINCT ${value} AS value
+    FROM tag_sets
+    WHERE table_id = ${resolved.tableId} AND tags ? ${column} AND ${after}
+    ORDER BY 1
+    ${limit}
   `;
-  const [first] = rows;
-  if (!first) throw new UnknownDatabaseError(database);
-  if (first.id === null) throw new UnknownTableError(table);
-  return Object.fromEntries(rows.flatMap((row) => (row.key === null ? [] : [[row.key, row.vals]])));
+  return toPage(
+    rows.map((row) => row.value),
+    options.limit,
+    (v) => v,
+  );
 }

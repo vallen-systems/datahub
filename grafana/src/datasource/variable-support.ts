@@ -54,7 +54,7 @@ export class VariableSupport extends CustomVariableSupport<DataSource, VariableQ
         if (!database || !table || !column) {
           return [];
         }
-        return (await this.datasource.client.fetchTags(database, table))[column] ?? [];
+        return this.datasource.client.fetchTagValues(database, table, column);
       }
       default: {
         return [];

@@ -2617,6 +2617,252 @@
         }
       }
     },
+    "/v1/databases/{database}/tables/{table}/tags/{tag}/values": {
+      "get": {
+        "operationId": "listTagValues",
+        "tags": [
+          "databases"
+        ],
+        "summary": "List a tag's values",
+        "description": "The distinct values of one tag column, in byte order. A field column returns 404.",
+        "x-mcp": {
+          "readOnlyHint": true
+        },
+        "security": [
+          {
+            "Bearer": [
+              "database:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "The name of the database.",
+              "examples": [
+                "plant-a"
+              ]
+            },
+            "required": true,
+            "description": "The name of the database.",
+            "name": "database",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the table.",
+              "examples": [
+                "hits"
+              ]
+            },
+            "required": true,
+            "description": "The name of the table.",
+            "name": "table",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of the tag column.",
+              "examples": [
+                "CHAN"
+              ]
+            },
+            "required": true,
+            "description": "The name of the tag column.",
+            "name": "tag",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "description": "The maximum number of items to return."
+            },
+            "required": false,
+            "description": "The maximum number of items to return.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `nextCursor` of the previous page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the previous page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the tag's values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "description": "Pass as `cursor` for the next page; absent on the last."
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation in the path parameters or query.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or not valid.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Missing token",
+                      "message": "Missing token"
+                    }
+                  },
+                  "invalid-token": {
+                    "value": {
+                      "status": 401,
+                      "title": "Unauthorized",
+                      "detail": "Invalid token",
+                      "message": "Invalid token"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not have `database:read` permission or access to the database.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "missing-permission": {
+                    "value": {
+                      "status": 403,
+                      "title": "Forbidden",
+                      "detail": "Token lacks \"database:read\" permission",
+                      "message": "Token lacks \"database:read\" permission"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The database, table or column does not exist, or the column is not a tag.",
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "unknown-name": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown database: plant-a",
+                      "message": "Unknown database: plant-a"
+                    }
+                  },
+                  "unknown-table": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown table: sensors",
+                      "message": "Unknown table: sensors"
+                    }
+                  },
+                  "unknown-column": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Unknown column: sensors/RMSS",
+                      "message": "Unknown column: sensors/RMSS"
+                    }
+                  },
+                  "not-a-tag": {
+                    "value": {
+                      "status": 404,
+                      "title": "Not Found",
+                      "detail": "Not a tag: sensors/A",
+                      "message": "Not a tag: sensors/A"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot read or write data now. It changed nothing.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before you send the request again.",
+                "schema": {
+                  "type": "integer",
+                  "example": 5
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "examples": {
+                  "default": {
+                    "value": {
+                      "status": 503,
+                      "title": "Service Unavailable",
+                      "detail": "Temporarily unavailable",
+                      "message": "Temporarily unavailable"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/databases/{database}/tables/{table}/data": {
       "get": {
         "operationId": "exportData",

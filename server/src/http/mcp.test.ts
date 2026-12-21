@@ -71,6 +71,7 @@ test("lists the x-mcp operations with their annotations", async () => {
     "deleteDatabase",
     "listTables",
     "deleteTable",
+    "listTagValues",
   ]);
   expect(tools.find((t) => t.name === "createDatabase")?.annotations).toEqual({
     destructiveHint: false,
@@ -138,7 +139,12 @@ test("a tool call is one trace", async () => {
 test("lists only the tools the token permits", async () => {
   resolveToken.mockResolvedValue(createTestToken(["database:read"], "*"));
   const { tools } = await (await connect()).listTools();
-  expect(tools.map((t) => t.name)).toEqual(["getCurrentToken", "listDatabases", "listTables"]);
+  expect(tools.map((t) => t.name)).toEqual([
+    "getCurrentToken",
+    "listDatabases",
+    "listTables",
+    "listTagValues",
+  ]);
 });
 
 test("surfaces the forwarded token's 403 as a tool error", async () => {

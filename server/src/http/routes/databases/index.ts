@@ -20,6 +20,7 @@ import type { Milliseconds } from "#types.ts";
 import { dedent } from "#utils.ts";
 import { csv, json } from "./encoders.ts";
 import {
+  TagParamsSchema,
   CreateDatabaseRequestSchema,
   DatabaseParamsSchema,
   DatabaseSchema,
@@ -28,6 +29,7 @@ import {
   ExportRequestSchema,
   ListDatabasesResponseSchema,
   ListTablesResponseSchema,
+  ListTagValuesResponseSchema,
   TableParamsSchema,
 } from "./index.schema.ts";
 
@@ -38,7 +40,7 @@ export type DatabasesPort = AuthPort &
     | "deleteDatabase"
     | "deleteTable"
     | "listTables"
-    | "listTags"
+    | "listTagValues"
     | "read"
   >;
 
@@ -50,6 +52,17 @@ const UNKNOWN_TABLE = problemContent(404, "The database or table does not exist.
   "unknown-name": { detail: "Unknown database: plant-a" },
   "unknown-table": { detail: "Unknown table: sensors" },
 });
+
+const UNKNOWN_TAG = problemContent(
+  404,
+  "The database, table or column does not exist, or the column is not a tag.",
+  {
+    "unknown-name": { detail: "Unknown database: plant-a" },
+    "unknown-table": { detail: "Unknown table: sensors" },
+    "unknown-column": { detail: "Unknown column: sensors/RMSS" },
+    "not-a-tag": { detail: "Not a tag: sensors/A" },
+  },
+);
 
 /** Per batch: a slow first batch answers 504, a later one fails the stream. */
 const EXPORT_TIMEOUT = 120_000 as Milliseconds;
@@ -191,21 +204,29 @@ export function createDatabasesRoute(storage: DatabasesPort) {
   router.openapi(
     createOperation(readDatabases, {
       method: "get",
-      path: "/{database}/tables/{table}/tags",
-      hide: true,
-      request: { params: TableParamsSchema },
+      path: "/{database}/tables/{table}/tags/{tag}/values",
+      operationId: "listTagValues",
+      tags: ["databases"],
+      summary: "List a tag's values",
+      description:
+        "The distinct values of one tag column, in byte order. A field column returns 404.",
+      request: { params: TagParamsSchema, query: ListOptionsSchema },
       responses: {
-        200: { description: "The table's tag columns, each with its distinct values." },
-        404: UNKNOWN_TABLE,
+        200: jsonContent(ListTagValuesResponseSchema, "A page of the tag's values."),
+        404: UNKNOWN_TAG,
       },
+      [MCP_TOOL]: { readOnlyHint: true },
     }),
     async (c) => {
-      const { database: requested, table } = c.req.valid("param");
+      const { database: requested, table, tag } = c.req.valid("param");
       const database = requireDatabase(c, requested);
       try {
-        return c.json(await storage.listTags(database, table), 200);
+        const page = await storage.listTagValues(database, table, tag, c.req.valid("query"));
+        return c.json(z.encode(ListTagValuesResponseSchema, page), 200);
       } catch (err) {
-        throw asHttpError(err, { 404: [UnknownDatabaseError, UnknownTableError] });
+        throw asHttpError(err, {
+          404: [UnknownDatabaseError, UnknownTableError, UnknownColumnError, ColumnKindError],
+        });
       }
     },
   );

@@ -9,12 +9,18 @@ import { dedent } from "#utils.ts";
 
 export const TableNameSchema = z.string().min(1).brand<"TableName">();
 
+export const ColumnNameSchema = z.string().min(1).brand<"ColumnName">();
+
 export const DatabaseParamsSchema = z.object({
   database: RequestedDatabaseNameSchema.openapi({ examples: ["plant-a"] }),
 });
 
 export const TableParamsSchema = DatabaseParamsSchema.extend({
   table: TableNameSchema.describe("The name of the table.").openapi({ examples: ["hits"] }),
+});
+
+export const TagParamsSchema = TableParamsSchema.extend({
+  tag: ColumnNameSchema.describe("The name of the tag column.").openapi({ examples: ["CHAN"] }),
 });
 
 export const CreateDatabaseRequestSchema = z
@@ -62,7 +68,7 @@ export type TableInput = z.input<typeof TableSchema>;
 
 export const ListTablesResponseSchema = pageOf(TableSchema);
 
-const SelectEntrySchema = z.string().min(1).brand<"ColumnName">();
+export const ListTagValuesResponseSchema = pageOf(z.string());
 
 const SelectSchema = z
   .preprocess(
@@ -72,7 +78,7 @@ const SelectSchema = z
       return Array.isArray(entries) ? entries.flatMap((s: string) => s.split(",")) : entries;
     },
     z
-      .array(SelectEntrySchema)
+      .array(ColumnNameSchema)
       .openapi({ uniqueItems: true })
       .refine((names) => new Set(names).size === names.length, {
         message: "must not repeat an entry",
