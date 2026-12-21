@@ -16,7 +16,7 @@ import { requireColumn, requireTable } from "./tables.ts";
 import type { TableId, TagSetId } from "./types.ts";
 
 export type TagSetRow = { id: TagSetId; tags: TagSet };
-type TableTagSet = { tableId: TableId; tags: TagSet };
+export type TableTagSet = { tableId: TableId; tags: TagSet };
 
 /**
  * The `UNIQUE (table_id, tags)` btree refuses entries over 2704 B. Measured as JSON text, the
@@ -114,12 +114,13 @@ export async function ensureTagSets(
   sets: TableTagSet[],
 ): Promise<(TagSetId | undefined)[]> {
   const ids = await resolveTagSets(sql, sets);
-  const unresolved = sets.filter((_, i) => ids[i] === undefined);
+  const unresolved = ids.flatMap((id, i) => (id === undefined ? [i] : []));
   if (unresolved.length === 0) return ids;
-  const refused = await wouldExceedLimit(sql, unresolved);
-  const missing = sets.flatMap((set, i) =>
-    ids[i] === undefined && !refused.has(set.tableId) ? [i] : [],
+  const refused = await wouldExceedLimit(
+    sql,
+    unresolved.map((i) => sets[i]!),
   );
+  const missing = unresolved.filter((i) => !refused.has(sets[i]!.tableId));
   if (missing.length === 0) return ids;
 
   // `DO NOTHING` still waits on a conflicting row's writer, so two batches minting the same sets

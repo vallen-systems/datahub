@@ -19,7 +19,7 @@ import type {
 import type { SqlClient, TransactionSql } from "./client.ts";
 import { databaseId, lockDatabase, type LockMode } from "./databases.ts";
 import { readSchema, resolveTables, type ResolvedTable } from "./tables.ts";
-import { encodeTagSets, ensureTagSets } from "./tags.ts";
+import { encodeTagSets, ensureTagSets, type TableTagSet } from "./tags.ts";
 import type { ColumnId, Schema, TagSetId } from "./types.ts";
 
 export type WriteBatch = {
@@ -147,7 +147,7 @@ async function insertRows(
   const value: number[] = [];
   const columnId: ColumnId[] = [];
   const setIndex: number[] = [];
-  const sets: TagSet[] = [];
+  const sets: TableTagSet[] = [];
   const setTables: TableName[] = [];
 
   for (const batch of batches) {
@@ -166,7 +166,7 @@ async function insertRows(
         let pos = setPos[local];
         if (pos === undefined) {
           pos = setPos[local] = sets.length;
-          sets.push(batchSets.sets[local]!);
+          sets.push({ tableId: table.tableId, tags: batchSets.sets[local]! });
           setTables.push(batch.table);
         }
         time.push(batch.time[i]!);
@@ -179,10 +179,7 @@ async function insertRows(
   const wouldExceedTagSetLimit = new Set<TableName>();
   if (time.length === 0) return { addedRows, wouldExceedTagSetLimit };
 
-  const setIds = await ensureTagSets(
-    tx,
-    sets.map((tags, i) => ({ tableId: tables.get(setTables[i]!)!.tableId, tags })),
-  );
+  const setIds = await ensureTagSets(tx, sets);
   const tableOf = new Map<TagSetId, TableName>();
   for (const [i, id] of setIds.entries()) {
     if (id === undefined) wouldExceedTagSetLimit.add(setTables[i]!);
