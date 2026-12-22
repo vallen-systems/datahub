@@ -9,8 +9,8 @@ import type {
   Milliseconds,
   Page,
   Table,
-  TableSummary,
   TableName,
+  TableSummary,
 } from "#types.ts";
 import { isTransientError, type Sql, type SqlClient } from "./client.ts";
 import * as databases from "./databases.ts";

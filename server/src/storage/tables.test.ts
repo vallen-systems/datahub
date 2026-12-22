@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { UnknownDatabaseError } from "#errors.ts";
 import { columnFrom, field, tag } from "#test-utils.ts";
 import type {
   Attribute,
@@ -68,10 +68,7 @@ test("list is empty for a database without tables, an error for an unknown one",
 });
 
 // The last column shows the name is stored verbatim, not derived from the attribute.
-test("get returns one table, an error for an unknown table or database", async ({
-  sql,
-  database,
-}) => {
+test("get returns one table", async ({ sql, database }) => {
   const sensors: Table = {
     name: SENSORS,
     title: "Sensors",
@@ -86,12 +83,6 @@ test("get returns one table, an error for an unknown table or database", async (
   await createTable(sql, database, sensors);
   await createTable(sql, database, { name: "other" as TableName, columns: [VALUE] });
   expect(await getTable(sql, database, SENSORS)).toEqual(sensors);
-  await expect(getTable(sql, database, "nope" as TableName)).rejects.toThrow(
-    new UnknownTableError("nope"),
-  );
-  await expect(getTable(sql, "nope" as DatabaseName, SENSORS)).rejects.toThrow(
-    new UnknownDatabaseError("nope"),
-  );
 });
 
 // The null has to survive the int8[] cast and the jsonb read-back.

@@ -80,22 +80,26 @@ function toColumn(row: ColumnRow): Column {
       };
 }
 
+function toSummary(row: Pick<TableRow, "name" | "title" | "description">): TableSummary {
+  return {
+    name: row.name,
+    title: row.title ?? undefined,
+    description: row.description ?? undefined,
+  };
+}
+
 function toResolved(row: TableRow): ResolvedTable {
   const columns = row.columns.map((c) => ({ column: toColumn(c), columnId: c.id }));
   return {
     tableId: row.id,
     table: {
-      name: row.name,
-      title: row.title ?? undefined,
-      description: row.description ?? undefined,
+      ...toSummary(row),
       properties: row.properties ?? undefined,
       columns: columns.map(({ column }) => column),
     },
     columns: new Map(columns.map((c) => [c.column.name, c])),
   };
 }
-
-const toTable = (row: TableRow): Table => toResolved(row).table;
 
 function toAttribute(row: AttributeRow): Attribute {
   return {
@@ -168,7 +172,7 @@ export async function readSchema(sql: Sql, database: DatabaseName): Promise<Sche
     selectAttributes(sql, database),
   ]);
   return {
-    tables: tableRows.map(toTable),
+    tables: tableRows.map((row) => toResolved(row).table),
     attributes: attributeRows.map(toAttribute),
   };
 }
@@ -188,15 +192,7 @@ export async function listTables(
     ${limit}
   `;
   if (rows.length === 0) await requireDatabase(sql, database);
-  return toPage(
-    rows.map((row) => ({
-      name: row.name,
-      title: row.title ?? undefined,
-      description: row.description ?? undefined,
-    })),
-    options.limit,
-    (table) => table.name,
-  );
+  return toPage(rows.map(toSummary), options.limit, (table) => table.name);
 }
 
 /** Those of `tables` that exist, by name. */
