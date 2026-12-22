@@ -1,9 +1,10 @@
-import React, { useId } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import useAsync, { type AsyncState } from 'react-use/lib/useAsync';
+import useAsyncFn from 'react-use/lib/useAsyncFn';
 import type { PanelData, QueryEditorProps } from '@grafana/data';
 import { getTemplateSrv, isFetchError } from '@grafana/runtime';
 import { Alert, Box, Button, Combobox, Dropdown, Field, Icon, Menu, Stack, Text, Tooltip } from '@grafana/ui';
-import { useTableColumns } from '../../table-columns';
+import { fetchTableColumns, useTableColumns } from '../../table-columns';
 import type { DataSource } from '../datasource';
 import { alertNotice } from '../format';
 import {
@@ -101,7 +102,6 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
     // Column names can't hold ','.
     [datasource, db, tbl, tagColumns.join(',')]
   );
-  const error = databases.error ?? tables.error ?? tableColumns.error ?? tags.error;
   const dimensionColumns = withColumnVariables(columns, scopedVars);
   const dimensions = spec.dimensions ?? [];
   const grids = resolvedGrids(data, query.refId);
@@ -129,16 +129,29 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const applyPreset = (preset: Preset) =>
     update({ spec: preset.spec, view: preset.format && { format: preset.format } });
 
-  const pickTable = (name: string) => {
-    const to = loaded(tables)?.find((t) => t.name === resolve(name))?.columns ?? [];
-    const next = withTable(spec, name, withColumnVariables(to, scopedVars));
-    // Aggregations are required: seed a new query so the pick alone runs.
-    // A query the switch emptied stays empty, so the dropped work shows.
-    const seed = spec.aggregations.length === 0 && presetsFor(next, to).find((p) => p.label === 'Timeseries')?.spec;
-    update({
-      spec: seed ? { ...seed, dimensions: next.dimensions?.length ? next.dimensions : seed.dimensions } : next,
-    });
-  };
+  const latest = useRef(query);
+  useLayoutEffect(() => {
+    latest.current = query;
+  });
+  const [picking, pickTable] = useAsyncFn(
+    async (name: string) => {
+      const target = resolve(name);
+      const to = db && target ? await fetchTableColumns(datasource.client, db, target) : [];
+      // An edit made while the columns loaded wins over the pick.
+      if (latest.current !== query) {
+        return;
+      }
+      const next = withTable(spec, name, withColumnVariables(to, scopedVars));
+      // Aggregations are required: seed a new query so the pick alone runs.
+      // A query the switch emptied stays empty, so the dropped work shows.
+      const seed = spec.aggregations.length === 0 && presetsFor(next, to).find((p) => p.label === 'Timeseries')?.spec;
+      update({
+        spec: seed ? { ...seed, dimensions: next.dimensions?.length ? next.dimensions : seed.dimensions } : next,
+      });
+    },
+    [datasource, db, query, scopedVars, onChange, onRunQuery]
+  );
+  const error = databases.error ?? tables.error ?? picking.error ?? tableColumns.error ?? tags.error;
 
   return (
     <>
@@ -191,9 +204,9 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                   })),
                   ...variableOptions({ single: true }),
                 ]}
-                loading={tables.loading}
+                loading={tables.loading || picking.loading}
                 value={table ?? null}
-                onChange={(opt) => pickTable(opt.value)}
+                onChange={(opt) => void pickTable(opt.value)}
                 placeholder="Select table"
                 disabled={!database}
               />

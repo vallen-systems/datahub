@@ -7,15 +7,15 @@ import type { Config, PanelQuery } from './types';
 const datasource = new DataSource({ name: 'hub', uid: 'hub', jsonData: {} } as DataSourceInstanceSettings<Config>);
 
 test('the client requests through the resource URL with the data source headers', async () => {
-  const fetch = jest.fn().mockReturnValue(of({ data: { items: [] } }));
+  const fetch = jest.fn().mockReturnValue(of({ data: {} }));
   setBackendSrv({ fetch } as unknown as BackendSrv);
   jest.spyOn(datasource, 'buildResourcesDatasourceUrl').mockImplementation((path) => `/resources/${path}`);
 
-  await datasource.client.fetchTables('a/b');
+  await datasource.client.fetchTable('a/b', 'c d');
 
   expect(fetch).toHaveBeenCalledWith(
     expect.objectContaining({
-      url: '/resources/databases/a%2Fb/tables',
+      url: '/resources/databases/a%2Fb/tables/c%20d',
       headers: expect.objectContaining({ 'X-Datasource-Uid': 'hub' }),
     })
   );

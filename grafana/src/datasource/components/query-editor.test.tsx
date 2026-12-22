@@ -2,15 +2,24 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryEditor } from './query-editor';
 import { DimensionRow } from './dimension-row';
+import type { Table } from '../../client';
 import type { DataSource } from '../datasource';
 import { stubVariables } from '../variables.stub';
 import type { Dimension, Grid, PanelQuery } from '../types';
 
-function makeDataSource(): DataSource {
+/** A data source whose database holds these tables. */
+function makeDataSource(tables: Table[] = []): DataSource {
   return {
     client: {
       fetchDatabases: jest.fn().mockResolvedValue([]),
-      fetchTables: jest.fn().mockResolvedValue([]),
+      fetchTables: jest.fn().mockResolvedValue(tables.map(({ columns: _columns, ...summary }) => summary)),
+      fetchTable: jest.fn().mockImplementation(async (_db: string, name: string) => {
+        const table = tables.find((t) => t.name === name);
+        if (!table) {
+          throw new Error(`Unknown table: ${name}`);
+        }
+        return table;
+      }),
       fetchTagValues: jest.fn().mockResolvedValue([]),
     },
   } as unknown as DataSource;
@@ -52,9 +61,8 @@ describe('QueryEditor', () => {
     expect(screen.getByRole('button', { name: /Presets/ })).toBeInTheDocument();
   });
 
-  test("reads a saved query's columns from the table listing", async () => {
-    const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+  test("reads a saved query's columns from its table", async () => {
+    const datasource = makeDataSource([
       { name: 'engine', title: 'Engine', columns: [{ name: 'TEMP', kind: 'field', type: 'float64' }] },
     ]);
     const { getByRole } = render(
@@ -65,8 +73,7 @@ describe('QueryEditor', () => {
 
   describe('filters', () => {
     const renderFiltered = async (filters?: { sensor: string }) => {
-      const datasource = makeDataSource();
-      (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+      const datasource = makeDataSource([
         {
           name: 'engine',
           title: 'Engine',
@@ -105,8 +112,7 @@ describe('QueryEditor', () => {
 
   test.each(['RPM', '$fields', '$tag'])('appends avg of %s picked in the trailing combobox', async (picked) => {
     stubVariables({ fields: ['RPM', 'TEMP'], tag: 'sensor' });
-    const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+    const datasource = makeDataSource([
       {
         name: 'engine',
         title: 'Engine',
@@ -145,10 +151,9 @@ describe('QueryEditor', () => {
   });
 
   describe('picking a table', () => {
-    const SENSOR = { name: 'sensor', kind: 'tag', type: 'string' };
+    const SENSOR = { name: 'sensor', kind: 'tag', type: 'string' } as const;
     const pickTable = async (query: PanelQuery, table: string) => {
-      const datasource = makeDataSource();
-      (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+      const datasource = makeDataSource([
         { name: 'engine', title: 'Engine', columns: [SENSOR, { name: 'TEMP', kind: 'field', type: 'float64' }] },
         { name: 'pump', title: 'Pump', columns: [SENSOR, { name: 'RPM', kind: 'field', type: 'float64' }] },
       ]);
@@ -197,6 +202,22 @@ describe('QueryEditor', () => {
       expect((await pickTable(grouped, 'pump')).dimensions).toEqual([{ kind: 'tag', column: '$tag' }]);
     });
 
+    test('drops a pick when the query changed while the columns loaded', async () => {
+      const datasource = makeDataSource([{ name: 'pump', columns: [] }]);
+      let resolveTable!: (table: Table) => void;
+      (datasource.client.fetchTable as jest.Mock).mockReturnValue(new Promise((done) => (resolveTable = done)));
+      const onChange = jest.fn();
+      const editor = (query: PanelQuery) => (
+        <QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />
+      );
+      const { rerender } = await act(async () => render(editor(QUERY)));
+      choose(screen.getByRole('combobox', { name: 'Table' }), 'pump');
+      await waitFor(() => expect(datasource.client.fetchTable).toHaveBeenCalledWith('plant-1', 'pump'));
+      rerender(editor({ ...QUERY, spec: { ...QUERY.spec, aggregations: [] } }));
+      await act(async () => resolveTable({ name: 'pump', columns: [] }));
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
     test('keeps the dimensions a seeded query carries over', async () => {
       const grouped: PanelQuery = {
         refId: 'A',
@@ -211,8 +232,7 @@ describe('QueryEditor', () => {
 
   test('adds a variable dimension with the kind of the column it resolves to', async () => {
     stubVariables(VARIABLES);
-    const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+    const datasource = makeDataSource([
       { name: 'engine', title: 'Engine', columns: [{ name: 'sensor', kind: 'tag', type: 'string' }] },
     ]);
     const onChange = jest.fn();
@@ -224,17 +244,17 @@ describe('QueryEditor', () => {
     expect(onChange.mock.calls[0][0].spec.dimensions).toEqual([{ kind: 'time' }, { kind: 'tag', column: '$tag' }]);
   });
 
-  test("shows the server's problem detail when the tables fail to load", async () => {
+  test("shows the server's problem detail when the table fails to load", async () => {
     const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockRejectedValue({
-      status: 502,
-      statusText: 'Bad Gateway',
-      data: { detail: 'server unreachable' },
+    (datasource.client.fetchTable as jest.Mock).mockRejectedValue({
+      status: 404,
+      statusText: 'Not Found',
+      data: { detail: 'Unknown table: engine' },
     });
     const { findByText } = render(
       <QueryEditor datasource={datasource} query={QUERY} onChange={jest.fn()} onRunQuery={jest.fn()} />
     );
-    expect(await findByText('server unreachable')).toBeInTheDocument();
+    expect(await findByText('Unknown table: engine')).toBeInTheDocument();
   });
 });
 

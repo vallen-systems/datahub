@@ -12,7 +12,7 @@ Under **Databases**, click **New database**, enter a name and click **Create**. 
 
 ### Browse tables
 
-Click a database to list its tables, with their title and number of tags and fields. Tables appear once a client uploads. Expand a table for its columns: kind (tag or field), type, unit, pre-aggregation and description. Use these names in the [query editor](./data-source.md).
+Click a database to list its tables with their titles. Tables appear once a client uploads. Expand a table for its columns: kind (tag or field), type, unit, pre-aggregation and description. Use these names in the [query editor](./data-source.md).
 
 ![DataHub database demo with tables 1, 2 and 3; table 2 has the tag CHAN and the fields DSET, A, E and CNTS](../../images/grafana-admin-database-tables.png)
 

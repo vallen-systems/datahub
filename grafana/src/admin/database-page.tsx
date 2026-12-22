@@ -16,12 +16,10 @@ import {
 } from '@grafana/ui';
 import { AdminPage, type Admin } from './admin-page';
 import { DeleteDatabaseModal, DeleteTableModal } from './delete-modal';
-import type { Table } from '../client';
+import type { Table, TableSummary } from '../client';
 import { useTableColumns } from '../table-columns';
 import { errorMessage, errorStatus, notifySuccess } from './api';
 import { DATABASES_URL, newTokenUrl } from './urls';
-
-const count = (table: Table, kind: 'field' | 'tag') => table.columns.filter((c) => c.kind === kind).length;
 
 const COLUMN_COLUMNS: ComponentProps<typeof InteractiveTable<Table['columns'][number]>>['columns'] = [
   { id: 'name', header: 'Column' },
@@ -32,15 +30,15 @@ const COLUMN_COLUMNS: ComponentProps<typeof InteractiveTable<Table['columns'][nu
   { id: 'description', header: 'Description' },
 ];
 
-const tableColumns = (onDelete: (t: Table) => void): ComponentProps<typeof InteractiveTable<Table>>['columns'] => [
+const tableColumns = (
+  onDelete: (t: TableSummary) => void
+): ComponentProps<typeof InteractiveTable<TableSummary>>['columns'] => [
   { id: 'name', header: 'Name', sortType: 'string' },
   {
     id: 'title',
     header: 'Title',
     sortType: (a, b) => (a.original.title ?? '').localeCompare(b.original.title ?? ''),
   },
-  { id: 'tags', header: 'Tags', cell: ({ row }) => count(row.original, 'tag') },
-  { id: 'fields', header: 'Fields', cell: ({ row }) => count(row.original, 'field') },
   {
     id: 'actions',
     disableGrow: true,
@@ -50,7 +48,7 @@ const tableColumns = (onDelete: (t: Table) => void): ComponentProps<typeof Inter
   },
 ];
 
-function Columns({ client, database, table }: Pick<Admin, 'client'> & { database: string; table: Table }) {
+function Columns({ client, database, table }: Pick<Admin, 'client'> & { database: string; table: TableSummary }) {
   const columns = useTableColumns(client, database, table.name);
   return (
     <Stack direction="column" gap={1}>
@@ -71,7 +69,7 @@ function Tables({ client, database, onFound }: Admin & { database: string; onFou
   const notFound = errorStatus(tables.error) === 404;
   useEffect(() => onFound(!notFound), [notFound, onFound]);
   const [search, setSearch] = useState('');
-  const [deleting, setDeleting] = useState<Table>();
+  const [deleting, setDeleting] = useState<TableSummary>();
   const columns = useMemo(() => tableColumns(setDeleting), []);
 
   if (notFound) {

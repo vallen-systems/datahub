@@ -1,9 +1,9 @@
 import useAsync from 'react-use/lib/useAsync';
 import type { DatahubClient } from './client';
 
-/** A table's columns; none for a table the listing lacks. */
+/** A table's columns. */
 export const fetchTableColumns = async (client: DatahubClient, database: string, table: string) =>
-  (await client.fetchTables(database)).find((t) => t.name === table)?.columns ?? [];
+  (await client.fetchTable(database, table)).columns;
 
 /** A table's columns, none until both names are known. */
 export const useTableColumns = (client: DatahubClient, database?: string, table?: string) =>
