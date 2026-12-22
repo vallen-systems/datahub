@@ -112,6 +112,10 @@ export class Storage {
     return this.shared((sql) => tables.listTables(sql, database, options));
   }
 
+  getTable(database: DatabaseName, table: TableName): Promise<Table> {
+    return this.shared((sql) => tables.getTable(sql, database, table));
+  }
+
   /** Run `prepare` on the whole schema and store its plan, in one transaction. */
   write<P extends WritePlan>(
     database: DatabaseName,

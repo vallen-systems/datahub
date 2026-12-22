@@ -213,3 +213,8 @@ export async function requireTable(
   await requireDatabase(sql, database);
   throw new UnknownTableError(table);
 }
+
+/** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
+export async function getTable(sql: Sql, database: DatabaseName, table: TableName): Promise<Table> {
+  return (await requireTable(sql, database, table)).table;
+}

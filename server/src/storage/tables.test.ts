@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { UnknownDatabaseError } from "#errors.ts";
+import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import { columnFrom, field, tag } from "#test-utils.ts";
 import type {
   Attribute,
@@ -10,7 +10,7 @@ import type {
   TableName,
 } from "#types.ts";
 import { isUniqueViolation, type Sql } from "./client.ts";
-import { listTables, readSchema } from "./tables.ts";
+import { getTable, listTables, readSchema } from "./tables.ts";
 import { createTable, fetchAllPages, test } from "./test-utils/index.ts";
 import { write } from "./write.ts";
 
@@ -67,6 +67,22 @@ test("list is empty for a database without tables, an error for an unknown one",
 }) => {
   expect(await listTables(sql, database, { limit: 1 })).toEqual({ items: [] });
   await expect(listTables(sql, "nope" as DatabaseName, { limit: 1 })).rejects.toThrow(
+    new UnknownDatabaseError("nope"),
+  );
+});
+
+test("get returns one table, an error for an unknown table or database", async ({
+  sql,
+  database,
+}) => {
+  const sensors: Table = { name: SENSORS, title: "Sensors", columns: [SITE, columnFrom(TEMP1)] };
+  await createTable(sql, database, sensors);
+  await createTable(sql, database, { name: "other" as TableName, columns: [VALUE] });
+  expect(await getTable(sql, database, SENSORS)).toEqual(sensors);
+  await expect(getTable(sql, database, "nope" as TableName)).rejects.toThrow(
+    new UnknownTableError("nope"),
+  );
+  await expect(getTable(sql, "nope" as DatabaseName, SENSORS)).rejects.toThrow(
     new UnknownDatabaseError("nope"),
   );
 });

@@ -31,6 +31,7 @@ import {
   ListTablesResponseSchema,
   ListTagValuesResponseSchema,
   TableParamsSchema,
+  TableSchema,
 } from "./index.schema.ts";
 
 export type DatabasesPort = AuthPort &
@@ -39,6 +40,7 @@ export type DatabasesPort = AuthPort &
     | "createDatabase"
     | "deleteDatabase"
     | "deleteTable"
+    | "getTable"
     | "listTables"
     | "listTagValues"
     | "read"
@@ -170,6 +172,31 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         return c.json(z.encode(ListTablesResponseSchema, page), 200);
       } catch (err) {
         throw asHttpError(err, { 404: [UnknownDatabaseError] });
+      }
+    },
+  );
+
+  router.openapi(
+    createOperation(readDatabases, {
+      method: "get",
+      path: "/{database}/tables/{table}",
+      operationId: "getTable",
+      tags: ["databases"],
+      summary: "Get a table",
+      request: { params: TableParamsSchema },
+      responses: {
+        200: jsonContent(TableSchema, "The table and its columns."),
+        404: UNKNOWN_TABLE,
+      },
+      [MCP_TOOL]: { readOnlyHint: true },
+    }),
+    async (c) => {
+      const { database: requested, table } = c.req.valid("param");
+      const database = requireDatabase(c, requested);
+      try {
+        return c.json(z.encode(TableSchema, await storage.getTable(database, table)), 200);
+      } catch (err) {
+        throw asHttpError(err, { 404: [UnknownDatabaseError, UnknownTableError] });
       }
     },
   );

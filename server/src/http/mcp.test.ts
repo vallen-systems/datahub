@@ -70,6 +70,7 @@ test("lists the x-mcp operations with their annotations", async () => {
     "listDatabases",
     "deleteDatabase",
     "listTables",
+    "getTable",
     "deleteTable",
     "listTagValues",
   ]);
@@ -143,6 +144,7 @@ test("lists only the tools the token permits", async () => {
     "getCurrentToken",
     "listDatabases",
     "listTables",
+    "getTable",
     "listTagValues",
   ]);
 });
