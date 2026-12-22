@@ -61,30 +61,6 @@ export class Storage {
     this.leased = guard(pools.leased);
   }
 
-  listDatabases(names: DatabaseSelection, options: ListOptions): Promise<Page<Database>> {
-    return this.shared((sql) => databases.listDatabases(sql, names, options));
-  }
-
-  createDatabase(name: DatabaseName): Promise<Database> {
-    return this.shared((sql) => databases.createDatabase(sql, name));
-  }
-
-  deleteData(database: DatabaseName): Promise<void> {
-    return this.leased((sql) => databases.deleteData(sql, database));
-  }
-
-  deleteTable(database: DatabaseName, table: TableName): Promise<void> {
-    return this.leased((sql) => databases.deleteTable(sql, database, table));
-  }
-
-  resetDatabase(database: DatabaseName): Promise<void> {
-    return this.leased((sql) => databases.resetDatabase(sql, database));
-  }
-
-  deleteDatabase(database: DatabaseName): Promise<void> {
-    return this.leased((sql) => databases.deleteDatabase(sql, database));
-  }
-
   listTokens(options: ListOptions): Promise<Page<Token>> {
     return this.shared((sql) => tokens.listTokens(sql, options));
   }
@@ -105,6 +81,26 @@ export class Storage {
     return this.shared((sql) => tokens.resolveToken(sql, tokenHash));
   }
 
+  listDatabases(names: DatabaseSelection, options: ListOptions): Promise<Page<Database>> {
+    return this.shared((sql) => databases.listDatabases(sql, names, options));
+  }
+
+  createDatabase(name: DatabaseName): Promise<Database> {
+    return this.shared((sql) => databases.createDatabase(sql, name));
+  }
+
+  deleteData(database: DatabaseName): Promise<void> {
+    return this.leased((sql) => databases.deleteData(sql, database));
+  }
+
+  resetDatabase(database: DatabaseName): Promise<void> {
+    return this.leased((sql) => databases.resetDatabase(sql, database));
+  }
+
+  deleteDatabase(database: DatabaseName): Promise<void> {
+    return this.leased((sql) => databases.deleteDatabase(sql, database));
+  }
+
   getSchema(database: DatabaseName): Promise<Schema> {
     return this.shared((sql) => tables.readSchema(sql, database));
   }
@@ -117,12 +113,8 @@ export class Storage {
     return this.shared((sql) => tables.getTable(sql, database, table));
   }
 
-  /** Run `prepare` on the whole schema and store its plan, in one transaction. */
-  write<P extends WritePlan>(
-    database: DatabaseName,
-    prepare: (schema: Schema) => P,
-  ): Promise<WriteResult<P>> {
-    return this.leased((sql) => write(sql, database, prepare));
+  deleteTable(database: DatabaseName, table: TableName): Promise<void> {
+    return this.leased((sql) => databases.deleteTable(sql, database, table));
   }
 
   listTagValues(
@@ -134,11 +126,12 @@ export class Storage {
     return this.shared((sql) => tags.listTagValues(sql, database, table, column, options));
   }
 
-  query(
-    query: Query,
-    options: { timeout: Milliseconds; signal?: AbortSignal },
-  ): Promise<QueryResult> {
-    return this.leased((sql) => runQuery(sql, query, options));
+  /** Run `prepare` on the whole schema and store its plan, in one transaction. */
+  write<P extends WritePlan>(
+    database: DatabaseName,
+    prepare: (schema: Schema) => P,
+  ): Promise<WriteResult<P>> {
+    return this.leased((sql) => write(sql, database, prepare));
   }
 
   read(
@@ -146,6 +139,13 @@ export class Storage {
     options: { timeout: Milliseconds; signal?: AbortSignal; probe?: boolean },
   ): Promise<ReadResult> {
     return this.leased((sql) => read(sql, query, options));
+  }
+
+  query(
+    query: Query,
+    options: { timeout: Milliseconds; signal?: AbortSignal },
+  ): Promise<QueryResult> {
+    return this.leased((sql) => runQuery(sql, query, options));
   }
 }
 
