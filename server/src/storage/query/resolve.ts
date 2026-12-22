@@ -133,7 +133,7 @@ export async function resolveQuery(
   let everyTagSet = true;
   // Without a filter and without a breakout nothing reads the list.
   if (filtered || tagDimensions.length > 0) {
-    const matched = await matchTagSets(sql, query.database, query.table, query.filters.tags);
+    const matched = await matchTagSets(sql, table.tableId, query.filters.tags);
     // A set missing a breakout's key belongs to no group.
     tagSets = matched.filter((set) =>
       tagDimensions.every((dim) => Object.hasOwn(set.tags, dim.column)),

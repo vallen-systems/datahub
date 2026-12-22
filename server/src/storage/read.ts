@@ -9,7 +9,6 @@ import type {
   Microseconds,
   Milliseconds,
   TableName,
-  TagSet,
 } from "#types.ts";
 import {
   isStatementTimeout,
@@ -21,6 +20,7 @@ import {
 import type { Aggregation, TimeRange } from "./query/types.ts";
 import { aggregateExpr, epochMicrosExpr, timeBucketExpr } from "./sql.ts";
 import { requireColumn, requireTable, type ResolvedTable } from "./tables.ts";
+import { matchTagSets } from "./tags.ts";
 import type { ColumnId, TagSetId } from "./types.ts";
 
 type ReadTarget = { database: DatabaseName; table: TableName; range: TimeRange };
@@ -176,9 +176,7 @@ async function readBatches(
       ? await aggregatedScan(sql, table, query)
       : await rawScan(sql, table, query);
 
-  const tagSets = await sql<{ id: TagSetId; tags: TagSet }[]>`
-    SELECT id, tags FROM tag_sets WHERE table_id = ${table.tableId}
-  `;
+  const tagSets = await matchTagSets(sql, table.tableId, {});
   const tagValues = new Map(
     tagSets.map((set) => [set.id, tags.map(({ column }) => set.tags[column.name] ?? null)]),
   );

@@ -10,7 +10,6 @@ import {
 } from "#types.ts";
 import type { Sql } from "./client.ts";
 import { keyset, toPage } from "./cursor.ts";
-import { databaseId } from "./databases.ts";
 import type { TagFilter } from "./query/types.ts";
 import { requireColumn, requireTable } from "./tables.ts";
 import type { TableId, TagSetId } from "./types.ts";
@@ -163,13 +162,10 @@ export async function ensureTagSets(
  */
 export async function matchTagSets(
   sql: Sql,
-  database: DatabaseName,
-  table: TableName,
+  tableId: TableId,
   filter: TagFilter,
 ): Promise<TagSetRow[]> {
-  let where = sql`table_id = (
-    SELECT id FROM tables WHERE database_id = ${databaseId(sql, database)} AND name = ${table}
-  )`;
+  let where = sql`table_id = ${tableId}`;
   for (const [key, value] of Object.entries(filter)) {
     const sets = [value].flat().map((one) => ({ [key]: one }));
     where = sql`${where} AND tags @> ANY(${sets.map((set) => sql.json(set))}::jsonb[])`;

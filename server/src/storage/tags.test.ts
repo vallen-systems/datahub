@@ -15,6 +15,7 @@ import {
 } from "#types.ts";
 import type { SqlClient } from "./client.ts";
 import type { TagFilter } from "./query/types.ts";
+import { requireTable } from "./tables.ts";
 import { encodeTagSets, listTagValues, matchTagSets } from "./tags.ts";
 import {
   batchOf,
@@ -106,8 +107,9 @@ test("tag sets match a filter's containments, ANDed across keys", async ({ sql, 
     TAGLESS,
   ];
   await writeSets(sql, database, sets);
+  const { tableId } = await requireTable(sql, database, TABLE);
   const match = async (filter: TagFilter) =>
-    (await matchTagSets(sql, database, TABLE, filter)).map((set) => set.tags);
+    (await matchTagSets(sql, tableId, filter)).map((set) => set.tags);
 
   expect(await match({})).toEqual(sets);
   // A key the filter does not name stays free.
