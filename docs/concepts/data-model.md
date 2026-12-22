@@ -35,15 +35,21 @@ Each field keeps one value per row. A second `temp` for Munich at 12:00 is ignor
 
 ## Limits {#limits}
 
-A table holds about 1000 tag sets. If a write's new tag sets would make a table exceed that, all of them are refused with their rows; rows under existing tag sets and other tables are stored.
+A database holds up to 1000 tables, and a table up to 256 columns, tags and fields together. Line protocol lines that would add a table or column past that are refused with a `400`; other lines are stored. A vJSON setup or command that would is refused whole, with a `422`.
+
+A table also holds about 1000 tag sets. If a write's new tag sets would make a table exceed that, all of them are refused with their rows; rows under existing tag sets and other tables are stored.
+
+If a release lowers a limit, stored data stays as is; only new tables, columns or tag sets past it are refused.
 
 Usual causes:
 
 - A tag with unbounded values, e.g. `pid` from Telegraf's `procstat` input or `container_id` from its `docker` input.
 - Many sources in one database, e.g. 100 hosts with 16 cores each in Telegraf's `cpu` table.
+- Telegraf's `prometheus` input. With `metric_version = 1` each metric becomes a table, with `2` a column.
 
 Fixes:
 
 - Drop the tag, e.g. with Telegraf's `tagexclude = ["pid"]`.
+- Keep only the metrics you need, with Telegraf's `namepass` (tables) or `fieldpass` (columns).
 - Split the sources into several databases.
 - Delete the table with all its data in the [admin pages](../guides/grafana/admin-pages.md#delete).

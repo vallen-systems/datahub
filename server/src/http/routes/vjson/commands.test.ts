@@ -1,8 +1,8 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { createBaseApp } from "#http/factory.ts";
 import { AUTH_HEADER, createTestToken, fakeWrite, SILENT_LOGGER } from "#http/test-utils/index.ts";
-import type { Schema } from "#storage/index.ts";
-import { columnFrom } from "#test-utils.ts";
+import { MAX_COLUMNS, MAX_TABLES, type Schema } from "#storage/index.ts";
+import { columnFrom, field } from "#test-utils.ts";
 import type { Attribute, AttributeName, Table, TableName, DatabaseName } from "#types.ts";
 import { createCommandsRoute, type CommandsPort } from "./commands.ts";
 import { DELTA_T_COLUMN } from "./constants.ts";
@@ -199,6 +199,33 @@ describe("POST /", () => {
       });
       expect(res.status).toBe(409);
       expect((await res.json()).detail).toBe("No setup; create it before sending commands");
+    });
+
+    test.each([
+      [
+        "virtual channels",
+        Array.from({ length: MAX_TABLES }, (_, i): Table => ({
+          name: `t${i}` as TableName,
+          columns: [],
+        })),
+        { cmdName: "addVirtualChannel", virtualChannelId: "power", attributes: ["AbsDateTime"] },
+        'Database "plant-a" would exceed its limit of 1000 virtual channels',
+      ],
+      [
+        "attributes of a virtual channel",
+        [{ ...SENSORS, columns: Array.from({ length: MAX_COLUMNS }, (_, i) => field(`f${i}`)) }],
+        {
+          cmdName: "addVirtualChannelAttributes",
+          virtualChannelId: "sensors",
+          attributes: ["TEMP1"],
+        },
+        'Virtual channel "sensors" would exceed its limit of 256 attributes',
+      ],
+    ])("commands exceeding the limit of %s return 422", async (_, tables, command, detail) => {
+      fake.schemas = [schemaOf(...tables)];
+      const res = await postCommands({ commands: [command] });
+      expect(res.status).toBe(422);
+      expect((await res.json()).detail).toBe(detail);
     });
 
     test("an unknown command name returns 400", async () => {

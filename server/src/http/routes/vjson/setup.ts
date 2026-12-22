@@ -60,8 +60,13 @@ export function createSetupRoute(storage: SetupPort) {
         404: UNKNOWN_DATABASE,
         422: problemContent(
           422,
-          "A virtual channel uses an undeclared attribute, or an attribute other than `AbsDateTime` has the type `dateTime`.",
-          problemExamples("unknown-attribute", "unsupported-type"),
+          "A virtual channel uses an undeclared attribute, an attribute other than `AbsDateTime` has the type `dateTime`, or the setup would exceed the limit of virtual channels or of attributes per virtual channel.",
+          problemExamples(
+            "unknown-attribute",
+            "unsupported-type",
+            "virtual-channel-limit",
+            "virtual-channel-attribute-limit",
+          ),
         ),
       },
     }),

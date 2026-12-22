@@ -64,6 +64,7 @@ export function fakeWrite(schemas: Schema[]) {
       return plan;
     };
     const plan = await planWrite(
+      database,
       fake.schemas[0]!,
       async () => fake.schemas[1] ?? fake.schemas[0]!,
       pure,

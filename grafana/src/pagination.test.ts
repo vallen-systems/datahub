@@ -7,6 +7,6 @@ test('follows nextCursor across pages, with no cursor key on the first', async (
     .mockResolvedValueOnce({ items: [1, 2], nextCursor: 'Mg' as Cursor })
     .mockResolvedValueOnce({ items: [3] });
 
-  expect(await fetchAllPages(fetchPage, 2)).toEqual([1, 2, 3]);
-  expect(fetchPage.mock.calls).toEqual([[{ limit: 2 }], [{ limit: 2, cursor: 'Mg' }]]);
+  expect(await fetchAllPages(fetchPage)).toEqual([1, 2, 3]);
+  expect(fetchPage.mock.calls).toEqual([[{ limit: 1000 }], [{ limit: 1000, cursor: 'Mg' }]]);
 });

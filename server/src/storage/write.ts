@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  ColumnLimitError,
   DuplicateAttributeError,
   DuplicateColumnError,
   DuplicateTableError,
+  TableLimitError,
   UnknownAttributeError,
   UnknownTableError,
 } from "#errors.ts";
@@ -55,11 +57,17 @@ function changesSchema(plan: WritePlan): boolean {
   );
 }
 
+/** Per database: keeps the catalog and the Grafana table picker small. */
+export const MAX_TABLES = 1_000;
+
+/** Per table, tags and fields: with `MAX_TAG_SETS`, bounds the series per table. */
+export const MAX_COLUMNS = 256;
+
 /**
- * Pure: the problems of `plan` against `schema`. Duplicate and unknown names are the named errors;
- * anything else is a route bug, left to plain Errors and the database's constraints.
+ * Pure: the problems of `plan` against `schema`. Duplicate and unknown names and exceeded limits are
+ * the named errors; anything else is a route bug, left to plain Errors and the database's constraints.
  */
-export function checkPlan(schema: Schema, plan: WritePlan): void {
+export function checkPlan(database: DatabaseName, schema: Schema, plan: WritePlan): void {
   const attributes = new Set<string>(schema.attributes.map((a) => a.name));
   const tables = new Map(
     schema.tables.map((t) => [t.name as string, new Map(t.columns.map((c) => [c.name, c]))]),
@@ -73,6 +81,9 @@ export function checkPlan(schema: Schema, plan: WritePlan): void {
       }
       names.set(column.name, column);
     }
+    if (columns.length > 0 && names.size > MAX_COLUMNS) {
+      throw new ColumnLimitError(table, MAX_COLUMNS);
+    }
   };
 
   for (const { name } of plan.addAttributes ?? []) {
@@ -82,6 +93,7 @@ export function checkPlan(schema: Schema, plan: WritePlan): void {
   for (const { name, columns } of plan.addTables ?? []) {
     if (tables.has(name)) throw new DuplicateTableError(name);
     tables.set(name, new Map());
+    if (tables.size > MAX_TABLES) throw new TableLimitError(database, MAX_TABLES);
     addColumns(name, columns);
   }
   for (const [name, columns] of plan.addTableColumns ?? []) {
@@ -123,6 +135,7 @@ export function checkPlan(schema: Schema, plan: WritePlan): void {
  * schema is made again on `reread()`, which the caller takes under the schema lock.
  */
 export async function planWrite<P extends WritePlan>(
+  database: DatabaseName,
   schema: Schema,
   reread: () => Promise<Schema>,
   prepare: (schema: Schema) => P,
@@ -132,7 +145,7 @@ export async function planWrite<P extends WritePlan>(
     schema = await reread();
     plan = prepare(schema);
   }
-  checkPlan(schema, plan);
+  checkPlan(database, schema, plan);
   return plan;
 }
 
@@ -314,7 +327,7 @@ export async function write<P extends WritePlan>(
 
     // A stale first read is safe: the schema only grows, as deletes wait on the write lock.
     // Nothing is inserted before the schema lock, so waiting on it can't deadlock.
-    const plan = await planWrite(await read("write"), () => read("schema"), prepare);
+    const plan = await planWrite(database, await read("write"), () => read("schema"), prepare);
 
     await insertSchema(tx, database, plan);
     const batches = plan.addRows ?? [];

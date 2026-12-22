@@ -25,7 +25,7 @@ import { write, type WritePlan, type WriteResult } from "./write.ts";
 export type { WritePlan, WriteBatch } from "./write.ts";
 export type { Schema } from "./types.ts";
 export type { ReadResult, ReadRow } from "./read.ts";
-export { planWrite } from "./write.ts";
+export { MAX_COLUMNS, MAX_TABLES, planWrite } from "./write.ts";
 export { isTagSetTooLarge, MAX_TAG_SET_BYTES, MAX_TAG_SETS } from "./tags.ts";
 export type * from "./query/types.ts";
 export { edgeDecimals, gridEdge } from "./query/grid.ts";
