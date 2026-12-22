@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 import useAsync from 'react-use/lib/useAsync';
 import type { QueryEditorProps } from '@grafana/data';
 import { Combobox, Field, RadioButtonGroup, Stack } from '@grafana/ui';
-import { useTableColumns } from '../../table-columns';
+import { useColumns } from '../../use-columns';
 import type { DataSource } from '../datasource';
 import type { Column, Config, PanelQuery, VariableQuery } from '../types';
 import { resolveName, variableOptions } from '../variables';
@@ -37,7 +37,7 @@ export function VariableQueryEditor({ datasource, query, onChange }: Props) {
   const tbl = resolveName(table);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
-  const columns = useTableColumns(datasource.client, db, tbl);
+  const columns = useColumns(datasource.client, db, tbl);
   const tagColumns = loaded(columns)?.filter((c) => c.kind === 'tag');
   const id = useId();
 

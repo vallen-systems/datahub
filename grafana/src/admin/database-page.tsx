@@ -17,7 +17,7 @@ import {
 import { AdminPage, type Admin } from './admin-page';
 import { DeleteDatabaseModal, DeleteTableModal } from './delete-modal';
 import type { Table, TableSummary } from '../client';
-import { useTableColumns } from '../table-columns';
+import { useColumns } from '../use-columns';
 import { errorMessage, errorStatus, notifySuccess } from './api';
 import { DATABASES_URL, newTokenUrl } from './urls';
 
@@ -49,7 +49,7 @@ const tableColumns = (
 ];
 
 function Columns({ client, database, table }: Pick<Admin, 'client'> & { database: string; table: TableSummary }) {
-  const columns = useTableColumns(client, database, table.name);
+  const columns = useColumns(client, database, table.name);
   return (
     <Stack direction="column" gap={1}>
       {table.description && <Text color="secondary">{table.description}</Text>}

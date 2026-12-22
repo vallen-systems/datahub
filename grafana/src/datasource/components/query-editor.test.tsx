@@ -4,6 +4,7 @@ import { QueryEditor } from './query-editor';
 import { DimensionRow } from './dimension-row';
 import type { Table } from '../../client';
 import type { DataSource } from '../datasource';
+import { emptySpec } from '../spec';
 import { stubVariables } from '../variables.stub';
 import type { Dimension, Grid, PanelQuery } from '../types';
 
@@ -160,105 +161,19 @@ describe('QueryEditor', () => {
     expect(onChange.mock.calls[0][0].spec.aggregations).toEqual([{ column: '$tag', fn: 'min' }]);
   });
 
-  describe('picking a table', () => {
-    const SENSOR = { name: 'sensor', kind: 'tag', type: 'string' } as const;
-    const pickTable = async (query: PanelQuery, table: string) => {
-      const datasource = makeDataSource([
-        { name: 'engine', title: 'Engine', columns: [SENSOR, { name: 'TEMP', kind: 'field', type: 'float64' }] },
-        { name: 'pump', title: 'Pump', columns: [SENSOR, { name: 'RPM', kind: 'field', type: 'float64' }] },
-      ]);
-      const onChange = jest.fn();
-      await act(async () => {
-        render(<QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />);
-      });
-      choose(screen.getByRole('combobox', { name: 'Table' }), table);
-      await waitFor(() => expect(onChange).toHaveBeenCalled());
-      return onChange.mock.calls[0][0].spec;
-    };
-
-    test('seeds a new query with a time dimension and avg of the first field', async () => {
-      const fresh: PanelQuery = {
-        refId: 'A',
-        spec: { version: 1, database: 'plant-1', dimensions: [], aggregations: [] },
-      };
-      expect(await pickTable(fresh, 'engine')).toEqual({
-        version: 1,
-        database: 'plant-1',
-        table: 'engine',
-        dimensions: [{ kind: 'time' }],
-        aggregations: [{ column: 'TEMP', fn: 'avg' }],
-      });
+  test('starts a fresh query on the picked table', async () => {
+    const datasource = makeDataSource([
+      { name: 'engine', columns: [] },
+      { name: 'pump', columns: [] },
+    ]);
+    const onChange = jest.fn();
+    const query = { ...QUERY, spec: { ...QUERY.spec, filters: { tags: { sensor: 's1' } } } };
+    await act(async () => {
+      render(<QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />);
     });
-
-    test('leaves the aggregations a switch dropped empty, not reseeded', async () => {
-      expect(await pickTable(QUERY, 'pump')).toMatchObject({
-        table: 'pump',
-        dimensions: [{ kind: 'time' }],
-        aggregations: [],
-      });
-    });
-
-    test('keeps the spec when picking a variable that resolves to the same table', async () => {
-      stubVariables(VARIABLES);
-      expect(await pickTable(QUERY, '$table')).toEqual({ ...QUERY.spec, table: '$table' });
-    });
-
-    test('keeps a variable column the new table also resolves', async () => {
-      stubVariables(VARIABLES);
-      const grouped: PanelQuery = {
-        refId: 'A',
-        spec: { ...QUERY.spec, dimensions: [{ kind: 'tag', column: '$tag' }] },
-      };
-      expect((await pickTable(grouped, 'pump')).dimensions).toEqual([{ kind: 'tag', column: '$tag' }]);
-    });
-
-    /** An editor whose `pump` columns load only when `loadPump` is called. */
-    const renderSlowPump = async (query: PanelQuery) => {
-      const pumpTable: Table = { name: 'pump', columns: [{ name: 'RPM', kind: 'field', type: 'float64' }] };
-      const datasource = makeDataSource([{ name: 'engine', columns: [SENSOR] }, pumpTable]);
-      let loadPump!: () => void;
-      const pump = new Promise<Table>((done) => (loadPump = () => done(pumpTable)));
-      const fetchTable = datasource.client.fetchTable as jest.Mock;
-      const others = fetchTable.getMockImplementation()!;
-      fetchTable.mockImplementation((db: string, name: string) => (name === 'pump' ? pump : others(db, name)));
-      const onChange = jest.fn();
-      const editor = (q: PanelQuery) => (
-        <QueryEditor datasource={datasource} query={q} onChange={onChange} onRunQuery={jest.fn()} />
-      );
-      const { rerender } = await act(async () => render(editor(query)));
-      choose(screen.getByRole('combobox', { name: 'Table' }), 'pump');
-      await waitFor(() => expect(fetchTable).toHaveBeenCalledWith('plant-1', 'pump'));
-      return { onChange, loadPump, rerender: (q: PanelQuery) => rerender(editor(q)) };
-    };
-
-    test('keeps an edit made while the columns loaded', async () => {
-      const { onChange, loadPump, rerender } = await renderSlowPump(QUERY);
-      const edited = { ...QUERY, spec: { ...QUERY.spec, aggregations: [{ column: 'RPM', fn: 'max' as const }] } };
-      rerender(edited);
-      await act(async () => loadPump());
-      expect(onChange).toHaveBeenCalledTimes(1);
-      expect(onChange.mock.calls[0][0].spec).toEqual({ ...edited.spec, table: 'pump' });
-    });
-
-    test('applies the latest of two quick picks', async () => {
-      const { onChange, loadPump } = await renderSlowPump(QUERY);
-      choose(screen.getByRole('combobox', { name: 'Table' }), 'engine');
-      await waitFor(() => expect(onChange).toHaveBeenCalled());
-      await act(async () => loadPump());
-      expect(onChange).toHaveBeenCalledTimes(1);
-      expect(onChange.mock.calls[0][0].spec.table).toBe('engine');
-    });
-
-    test('keeps the dimensions a seeded query carries over', async () => {
-      const grouped: PanelQuery = {
-        refId: 'A',
-        spec: { ...QUERY.spec, dimensions: [{ kind: 'tag', column: 'sensor' }], aggregations: [] },
-      };
-      expect(await pickTable(grouped, 'pump')).toMatchObject({
-        dimensions: [{ kind: 'tag', column: 'sensor' }],
-        aggregations: [{ column: 'RPM', fn: 'avg' }],
-      });
-    });
+    choose(screen.getByRole('combobox', { name: 'Table' }), 'pump');
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls[0][0].spec).toEqual({ ...emptySpec(), database: 'plant-1', table: 'pump' });
   });
 
   test('adds a variable dimension with the kind of the column it resolves to', async () => {
