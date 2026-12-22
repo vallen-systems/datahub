@@ -30,10 +30,11 @@ var (
 const apiBase = "/v1"
 
 // Caps on bytes we'll buffer from the server before failing.
-// Query frames can be large (heatmaps, long ranges); resource payloads are small JSON lists.
+// Query frames can be large (heatmaps, long ranges). Resource payloads are JSON pages and tables whose worst case,
+// from the server's name and text caps, stays under 2 MiB; a server test pins that bound.
 const (
 	maxQueryResponseBytes    = 64 * 1024 * 1024
-	maxResourceResponseBytes = 1 * 1024 * 1024
+	maxResourceResponseBytes = 2 * 1024 * 1024
 )
 
 // readBounded reads at most `limit` bytes from r and errors if the body would have been larger.
@@ -111,6 +112,7 @@ func (d *DataSource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequ
 var publicResources = []struct{ method, pattern string }{
 	{http.MethodGet, "databases"},
 	{http.MethodGet, "databases/*/tables"},
+	{http.MethodGet, "databases/*/tables/*"},
 	{http.MethodGet, "databases/*/tables/*/tags/*/values"},
 }
 

@@ -25,7 +25,10 @@ test('the proxy opens read paths to Viewers and everything else to org Admins on
   });
 
   try {
+    const table = `${resources}/databases/${SEED.database}/tables/${SEED.table}`;
     expect((await viewer.get(`${resources}/databases/${SEED.database}/tables`)).status()).toBe(200);
+    expect((await viewer.get(table)).status()).toBe(200);
+    await expectProblem(await viewer.delete(table), 403);
     await expectProblem(await viewer.get(`${resources}/tokens`), 403);
     await expectProblem(await viewer.post(`${resources}/tokens`), 403);
     expect((await request.get(`${resources}/tokens`)).status()).toBe(200);
