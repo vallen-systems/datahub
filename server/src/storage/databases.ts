@@ -1,4 +1,4 @@
-import { DuplicateDatabaseError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { DuplicateDatabaseError, UnknownDatabaseError } from "#errors.ts";
 import type {
   Database,
   DatabaseName,
@@ -94,7 +94,7 @@ export async function lockDatabase(
  * Bound ids, not a subquery, so the columnstore drops whole batches instead of decompressing.
  * Generic plans need TimescaleDB 2.29+: https://github.com/timescale/timescaledb/issues/9916
  */
-async function deletePoints(
+export async function deletePoints(
   tx: TransactionSql,
   database: DatabaseName,
   table?: TableName,
@@ -128,23 +128,6 @@ export async function deleteData(sql: SqlClient, database: DatabaseName): Promis
       DELETE FROM tag_sets
       WHERE table_id IN (SELECT id FROM tables WHERE database_id = ${databaseId(tx, database)})
     `;
-  });
-}
-
-/** Cascades to its columns and tag sets; attributes stay. */
-export async function deleteTable(
-  sql: SqlClient,
-  database: DatabaseName,
-  table: TableName,
-): Promise<void> {
-  await sql.begin(async (tx) => {
-    await lockDatabase(tx, database, "delete");
-    await deletePoints(tx, database, table);
-    const rows = await tx`
-      DELETE FROM tables WHERE database_id = ${databaseId(tx, database)} AND name = ${table}
-      RETURNING id
-    `;
-    if (rows.length === 0) throw new UnknownTableError(table);
   });
 }
 

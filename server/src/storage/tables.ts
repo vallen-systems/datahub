@@ -15,9 +15,9 @@ import type {
   TableName,
   TableSummary,
 } from "#types.ts";
-import type { Sql } from "./client.ts";
+import type { Sql, SqlClient } from "./client.ts";
 import { keyset, toPage } from "./cursor.ts";
-import { databaseId, requireDatabase } from "./databases.ts";
+import { databaseId, deletePoints, lockDatabase, requireDatabase } from "./databases.ts";
 import type { ColumnId, Schema, TableId } from "./types.ts";
 
 export type ResolvedColumn = { column: Column; columnId: ColumnId };
@@ -166,7 +166,7 @@ function selectAttributes(sql: Sql, database: DatabaseName): PendingQuery<Attrib
  * The whole database, no lock; an unknown database reads as empty. Tables are read before
  * attributes on one connection, so every column's attribute is in the read.
  */
-export async function readSchema(sql: Sql, database: DatabaseName): Promise<Schema> {
+export async function getSchema(sql: Sql, database: DatabaseName): Promise<Schema> {
   const [tableRows, attributeRows] = await sql.batch([
     selectTables(sql, database),
     selectAttributes(sql, database),
@@ -220,4 +220,21 @@ export async function requireTable(
 
 export async function getTable(sql: Sql, database: DatabaseName, table: TableName): Promise<Table> {
   return (await requireTable(sql, database, table)).table;
+}
+
+/** Cascades to its columns and tag sets; attributes stay. */
+export async function deleteTable(
+  sql: SqlClient,
+  database: DatabaseName,
+  table: TableName,
+): Promise<void> {
+  await sql.begin(async (tx) => {
+    await lockDatabase(tx, database, "delete");
+    await deletePoints(tx, database, table);
+    const rows = await tx`
+      DELETE FROM tables WHERE database_id = ${databaseId(tx, database)} AND name = ${table}
+      RETURNING id
+    `;
+    if (rows.length === 0) throw new UnknownTableError(table);
+  });
 }

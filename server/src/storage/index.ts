@@ -102,7 +102,7 @@ export class Storage {
   }
 
   getSchema(database: DatabaseName): Promise<Schema> {
-    return this.shared((sql) => tables.readSchema(sql, database));
+    return this.shared((sql) => tables.getSchema(sql, database));
   }
 
   listTables(database: DatabaseName, options: ListOptions): Promise<Page<TableSummary>> {
@@ -114,7 +114,7 @@ export class Storage {
   }
 
   deleteTable(database: DatabaseName, table: TableName): Promise<void> {
-    return this.leased((sql) => databases.deleteTable(sql, database, table));
+    return this.leased((sql) => tables.deleteTable(sql, database, table));
   }
 
   listTagValues(

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { UnknownDatabaseError } from "#errors.ts";
+import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import { columnFrom, field, tag } from "#test-utils.ts";
 import type {
   Attribute,
@@ -10,8 +10,15 @@ import type {
   TableName,
 } from "#types.ts";
 import { isUniqueViolation, type Sql } from "./client.ts";
-import { getTable, listTables, readSchema } from "./tables.ts";
-import { createTable, fetchAllPages, test } from "./test-utils/index.ts";
+import { deleteTable, getSchema, getTable, listTables } from "./tables.ts";
+import {
+  batchOf,
+  countPoints,
+  createTable,
+  fetchAllPages,
+  test,
+  writeData,
+} from "./test-utils/index.ts";
 import { write } from "./write.ts";
 
 const SENSORS = "sensors" as TableName;
@@ -36,7 +43,7 @@ test("attributes list in name order, every field kept", async ({ sql, database }
     display: { scale: "lin", limits: [-10.0, 50.0], format: "%.1f" },
   };
   await write(sql, database, () => ({ addAttributes: [minimal, full] }));
-  expect((await readSchema(sql, database)).attributes).toEqual([full, minimal]);
+  expect((await getSchema(sql, database)).attributes).toEqual([full, minimal]);
 });
 
 test("list summaries in byte order", async ({ sql, database }) => {
@@ -85,11 +92,33 @@ test("get returns one table", async ({ sql, database }) => {
   expect(await getTable(sql, database, SENSORS)).toEqual(sensors);
 });
 
+test("deleteTable removes one table and its data, keeping the attributes", async ({
+  sql,
+  database,
+}) => {
+  const other = "other" as TableName;
+  await createTable(sql, database, {
+    name: SENSORS,
+    columns: [columnFrom("A1"), columnFrom("A2")],
+  });
+  await createTable(sql, database, { name: other, columns: [columnFrom("A1")] });
+  await writeData(sql, database, batchOf(SENSORS, [1], { A1: [1], A2: [2] }));
+  await writeData(sql, database, batchOf(other, [1, 2, 3], { A1: [1, 2, 3] }));
+
+  await deleteTable(sql, database, SENSORS);
+
+  const { tables, attributes } = await getSchema(sql, database);
+  expect(tables.map((t) => t.name)).toEqual([other]);
+  expect(attributes.map((a) => a.name)).toEqual(["A1", "A2"]);
+  expect(await countPoints(sql)).toBe(3);
+  await expect(deleteTable(sql, database, SENSORS)).rejects.toThrow(UnknownTableError);
+});
+
 // The null has to survive the int8[] cast and the jsonb read-back.
 test("column without an attribute is stored unlinked", async ({ sql, database }) => {
   const columns = [columnFrom(TEMP1), ADHOC, columnFrom(VOLTAGE)];
   await createTable(sql, database, { name: SENSORS, columns });
-  const [table] = (await readSchema(sql, database)).tables;
+  const [table] = (await getSchema(sql, database)).tables;
   expect(table!.columns).toEqual(columns);
 });
 
@@ -118,7 +147,7 @@ test("columns come back in declaration order, tags among them", async ({ sql, da
   await write(sql, database, () => ({
     addTableColumns: new Map([[SENSORS, [columnFrom(TEMP1, "min"), ADHOC]]]),
   }));
-  expect((await readSchema(sql, database)).tables[0]!.columns).toEqual([
+  expect((await getSchema(sql, database)).tables[0]!.columns).toEqual([
     columnFrom(VOLTAGE),
     SITE,
     columnFrom(TEMP1),
@@ -135,7 +164,7 @@ test("unit and description are stored trimmed, empty as absent", async ({ sql, d
       { ...SITE, description: "Site " },
     ],
   });
-  expect((await readSchema(sql, database)).tables[0]!.columns).toEqual([
+  expect((await getSchema(sql, database)).tables[0]!.columns).toEqual([
     { ...VALUE, unit: "°C" },
     { ...SITE, description: "Site" },
   ]);

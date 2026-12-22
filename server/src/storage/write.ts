@@ -20,7 +20,7 @@ import type {
 } from "#types.ts";
 import type { SqlClient, TransactionSql } from "./client.ts";
 import { databaseId, lockDatabase, type LockMode } from "./databases.ts";
-import { readSchema, resolveTables, type ResolvedTable } from "./tables.ts";
+import { getSchema, resolveTables, type ResolvedTable } from "./tables.ts";
 import { encodeTagSets, ensureTagSets, type TableTagSet } from "./tags.ts";
 import type { ColumnId, Schema, TagSetId } from "./types.ts";
 
@@ -323,7 +323,7 @@ export async function write<P extends WritePlan>(
   return sql.begin(async (tx) => {
     // Pipelined: the reads queue behind the lock.
     const read = async (mode: LockMode) =>
-      (await Promise.all([lockDatabase(tx, database, mode), readSchema(tx, database)]))[1];
+      (await Promise.all([lockDatabase(tx, database, mode), getSchema(tx, database)]))[1];
 
     // A stale first read is safe: the schema only grows, as deletes wait on the write lock.
     // Nothing is inserted before the schema lock, so waiting on it can't deadlock.
