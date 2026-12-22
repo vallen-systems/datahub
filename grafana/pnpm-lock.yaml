@@ -3833,8 +3833,8 @@ packages:
   pako@2.1.0:
     resolution: {integrity: sha512-w+eufiZ1WuJYgPXbV/PO3NCMEc3xqylkKHzp8bxp1uW4qaSNQUkwmLLEc3kKsfz8lpV1F8Ht3U1Cm+9Srog2ug==}
 
-  papaparse@5.5.3:
-    resolution: {integrity: sha512-5QvjGxYVjxO59MGU2lHVYpRWBBtKHnlIAcSe1uNFCkkptUh63NFRj0FJQm7nR67puEruUci/ZkjmEFrjCAyP4A==}
+  papaparse@5.7.2:
+    resolution: {integrity: sha512-yRPSoKeuvndaxIyK7YYBQ0ZA9OvF7DkDIH4PYB5Ro7lUi3nB8hQhqELHlJ1DwyrTa25jORyhyiG0OsN1RbBdhA==}
 
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
@@ -5759,7 +5759,7 @@ snapshots:
       marked-mangle: 1.1.12(marked@16.3.0)
       moment-timezone: 0.6.5
       ol: 10.7.0
-      papaparse: 5.5.3
+      papaparse: 5.7.2
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-use: 17.6.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -9343,7 +9343,7 @@ snapshots:
 
   pako@2.1.0: {}
 
-  papaparse@5.5.3: {}
+  papaparse@5.7.2: {}
 
   parent-module@1.0.1:
     dependencies:
