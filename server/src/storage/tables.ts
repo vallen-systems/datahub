@@ -94,6 +94,8 @@ function toResolved(row: TableRow): ResolvedTable {
   };
 }
 
+const toTable = (row: TableRow): Table => toResolved(row).table;
+
 function toAttribute(row: AttributeRow): Attribute {
   return {
     name: row.name,
@@ -171,7 +173,7 @@ export async function readSchema(sql: Sql, database: DatabaseName): Promise<Sche
     selectAttributes(sql, database),
   ]);
   return {
-    tables: tableRows.map((row) => toResolved(row).table),
+    tables: tableRows.map(toTable),
     attributes: attributeRows.map(toAttribute),
   };
 }
@@ -184,11 +186,7 @@ export async function listTables(
 ): Promise<Page<Table>> {
   const rows = await selectTables(sql, database, { list: options });
   if (rows.length === 0) await requireDatabase(sql, database);
-  return toPage(
-    rows.map((row) => toResolved(row).table),
-    options.limit,
-    (table) => table.name,
-  );
+  return toPage(rows.map(toTable), options.limit, (table) => table.name);
 }
 
 /** Those of `tables` that exist, by name. */
@@ -214,7 +212,6 @@ export async function requireTable(
   throw new UnknownTableError(table);
 }
 
-/** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
 export async function getTable(sql: Sql, database: DatabaseName, table: TableName): Promise<Table> {
   return (await requireTable(sql, database, table)).table;
 }

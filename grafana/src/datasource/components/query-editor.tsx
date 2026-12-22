@@ -21,7 +21,7 @@ import {
   type Preset,
 } from '../spec';
 import type { Aggregation, Config, Dimension, Grid, PanelQuery } from '../types';
-import { variableOptions, withColumnVariables } from '../variables';
+import { resolveName, variableOptions, withColumnVariables } from '../variables';
 import { AddCombobox } from './add-combobox';
 import { AggregationRow } from './aggregation-row';
 import { DimensionRow } from './dimension-row';
@@ -78,13 +78,8 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const { database, table } = spec;
   const templateSrv = getTemplateSrv();
   const scopedVars = data?.request?.scopedVars;
-  /** The name a variable stands for; none while a variable stays unresolved, as the server rejects `$`. */
-  const resolve = (name?: string) => {
-    const resolved = name && templateSrv.replace(name, scopedVars);
-    return resolved && !resolved.includes('$') ? resolved : undefined;
-  };
-  const db = resolve(database);
-  const tbl = resolve(table);
+  const db = resolveName(database, scopedVars);
+  const tbl = resolveName(table, scopedVars);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
   const tableColumns = useTableColumns(datasource.client, db, tbl);
@@ -135,7 +130,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   });
   const [picking, pickTable] = useAsyncFn(
     async (name: string) => {
-      const target = resolve(name);
+      const target = resolveName(name, scopedVars);
       const to = db && target ? await fetchTableColumns(datasource.client, db, target) : [];
       // An edit made while the columns loaded wins over the pick.
       if (latest.current !== query) {

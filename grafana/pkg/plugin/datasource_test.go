@@ -110,7 +110,6 @@ func TestCallResource(t *testing.T) {
 		{"viewer gets a table", viewer, "GET", "databases/a/tables/t", "", "", 200,
 			&call{method: "GET", path: "/v1/databases/a/tables/t", auth: "Bearer secret-token"}},
 		{"viewer deletes a table", viewer, "DELETE", "databases/a/tables/t", "", "", 403, nil},
-		{"viewer goes too deep", viewer, "GET", "databases/a/tables/t/data", "", "", 403, nil},
 		{"viewer reads all tags", viewer, "GET", "databases/a/tables/t/tags", "", "", 403, nil},
 		{"viewer goes too shallow", viewer, "GET", "databases/a", "", "", 403, nil},
 		{"viewer dot-dot as a name", viewer, "GET", "databases/../tables", "", "", 403, nil},

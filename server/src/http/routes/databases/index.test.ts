@@ -157,7 +157,7 @@ describe("GET /:database/tables", () => {
 describe("GET /:database/tables/:table", () => {
   const path = `/${DATABASE}/tables/sensors`;
 
-  test("returns the table with its columns", async () => {
+  test("returns the table with its columns, without properties", async () => {
     const table: Table = {
       name: "sensors" as TableName,
       title: "Sensors",

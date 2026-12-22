@@ -71,6 +71,16 @@ describe('QueryEditor', () => {
     await waitFor(() => expect(getByRole('button', { name: /Presets/ })).toBeEnabled());
   });
 
+  test('fetches no columns for a multi-value table variable', async () => {
+    stubVariables({ tables: ['engine', 'pump'] });
+    const datasource = makeDataSource();
+    const query = { ...QUERY, spec: { ...QUERY.spec, table: '$tables' } };
+    await act(async () => {
+      render(<QueryEditor datasource={datasource} query={query} onChange={jest.fn()} onRunQuery={jest.fn()} />);
+    });
+    expect(datasource.client.fetchTable).not.toHaveBeenCalled();
+  });
+
   describe('filters', () => {
     const renderFiltered = async (filters?: { sensor: string }) => {
       const datasource = makeDataSource([
