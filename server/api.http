@@ -21,6 +21,12 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/v1/databases/{{database}}/tables
 Authorization: Bearer {{adminToken}}
 
+### Get a table
+# @prompt database
+# @prompt table
+GET {{baseUrl}}/v1/databases/{{database}}/tables/{{table}}
+Authorization: Bearer {{adminToken}}
+
 ### List a tag's values
 # @prompt database
 # @prompt table
