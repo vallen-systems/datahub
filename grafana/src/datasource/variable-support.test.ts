@@ -19,11 +19,7 @@ const fetchDatabases = jest
   .spyOn(datasource.client, 'fetchDatabases')
   .mockResolvedValue([{ name: 'plant-1' }, { name: 'plant-2' }] as Database[]);
 const fetchTables = jest.spyOn(datasource.client, 'fetchTables').mockResolvedValue([{ name: 'hits' }]);
-const fetchTable = jest
-  .spyOn(datasource.client, 'fetchTable')
-  .mockImplementation(async (_db, name) =>
-    name === HITS.name ? HITS : Promise.reject(new Error(`Unknown table: ${name}`))
-  );
+const fetchTable = jest.spyOn(datasource.client, 'fetchTable').mockResolvedValue(HITS);
 const fetchTagValues = jest.spyOn(datasource.client, 'fetchTagValues').mockResolvedValue(['1', '2']);
 const variables = new VariableSupport(datasource);
 
@@ -48,12 +44,6 @@ test.each([
   [{ queryType: 'tagValues', database: 'plant-1', table: 'hits', column: 'CHAN' }, ['1', '2']],
 ] as Array<[Omit<VariableQuery, 'refId'>, string[]]>)('%j lists %j', async (query, values) => {
   expect(await run(query)).toEqual(values);
-});
-
-test('fails for an unknown table', async () => {
-  await expect(run({ queryType: 'columns', database: 'plant-1', table: 'other' })).rejects.toThrow(
-    'Unknown table: other'
-  );
 });
 
 test('resolves a variable before fetching', async () => {

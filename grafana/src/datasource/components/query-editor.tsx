@@ -1,10 +1,9 @@
-import React, { useId, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import useAsync, { type AsyncState } from 'react-use/lib/useAsync';
-import useAsyncFn from 'react-use/lib/useAsyncFn';
 import type { PanelData, QueryEditorProps } from '@grafana/data';
 import { getTemplateSrv, isFetchError } from '@grafana/runtime';
 import { Alert, Box, Button, Combobox, Dropdown, Field, Icon, Menu, Stack, Text, Tooltip } from '@grafana/ui';
-import { fetchTableColumns, useTableColumns } from '../../table-columns';
+import { useTableColumns } from '../../table-columns';
 import type { DataSource } from '../datasource';
 import { alertNotice } from '../format';
 import {
@@ -20,7 +19,7 @@ import {
   withTable,
   type Preset,
 } from '../spec';
-import type { Aggregation, Config, Dimension, Grid, PanelQuery } from '../types';
+import type { Aggregation, Column, Config, Dimension, Grid, PanelQuery } from '../types';
 import { resolveName, variableOptions, withColumnVariables } from '../variables';
 import { AddCombobox } from './add-combobox';
 import { AggregationRow } from './aggregation-row';
@@ -29,6 +28,9 @@ import { Filters } from './filters';
 import { FormatSelect } from './format-select';
 
 type Props = QueryEditorProps<DataSource, PanelQuery, Config>;
+
+/** A table pick, applied once its columns load (`stale`: the columns state it was made against), or why they failed. */
+type TablePick = { name: string; stale?: AsyncState<Column[]> } | { error: Error };
 
 /** The grids the last run resolved, so the editor can read back what an auto width became. */
 function resolvedGrids(data: PanelData | undefined, refId: string): Array<Grid | null> {
@@ -79,7 +81,9 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const templateSrv = getTemplateSrv();
   const scopedVars = data?.request?.scopedVars;
   const db = resolveName(database, scopedVars);
-  const tbl = resolveName(table, scopedVars);
+  const [pick, setPick] = useState<TablePick>();
+  const picking = pick && 'name' in pick ? pick : undefined;
+  const tbl = resolveName(picking?.name ?? table, scopedVars);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
   const tableColumns = useTableColumns(datasource.client, db, tbl);
@@ -124,29 +128,32 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const applyPreset = (preset: Preset) =>
     update({ spec: preset.spec, view: preset.format && { format: preset.format } });
 
-  const latest = useRef(query);
-  useLayoutEffect(() => {
-    latest.current = query;
-  });
-  const [picking, pickTable] = useAsyncFn(
-    async (name: string) => {
-      const target = resolveName(name, scopedVars);
-      const to = db && target ? await fetchTableColumns(datasource.client, db, target) : [];
-      // An edit made while the columns loaded wins over the pick.
-      if (latest.current !== query) {
-        return;
-      }
-      const next = withTable(spec, name, withColumnVariables(to, scopedVars));
-      // Aggregations are required: seed a new query so the pick alone runs.
-      // A query the switch emptied stays empty, so the dropped work shows.
-      const seed = spec.aggregations.length === 0 && presetsFor(next, to).find((p) => p.label === 'Timeseries')?.spec;
-      update({
-        spec: seed ? { ...seed, dimensions: next.dimensions?.length ? next.dimensions : seed.dimensions } : next,
-      });
-    },
-    [datasource, db, query, scopedVars, onChange, onRunQuery]
-  );
-  const error = databases.error ?? tables.error ?? picking.error ?? tableColumns.error ?? tags.error;
+  // Picking the table already loaded fetches nothing: its columns state is current.
+  const pickTable = (name: string) =>
+    setPick({ name, stale: resolveName(name, scopedVars) === tbl ? undefined : tableColumns });
+
+  useEffect(() => {
+    if (!picking || tableColumns.loading || tableColumns === picking.stale) {
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the pick ends when its fetch does
+    setPick(tableColumns.error && { error: tableColumns.error });
+    if (tableColumns.error) {
+      return;
+    }
+    const to = tableColumns.value ?? [];
+    const next = withTable(spec, picking.name, withColumnVariables(to, scopedVars));
+    // Aggregations are required: seed a new query so the pick alone runs.
+    // A query the switch emptied stays empty, so the dropped work shows.
+    const seed = spec.aggregations.length === 0 && presetsFor(next, to).find((p) => p.label === 'Timeseries')?.spec;
+    onChange({
+      ...query,
+      spec: seed ? { ...seed, dimensions: next.dimensions?.length ? next.dimensions : seed.dimensions } : next,
+    });
+    onRunQuery();
+  }, [picking, tableColumns, spec, query, scopedVars, onChange, onRunQuery]);
+  const error =
+    databases.error ?? tables.error ?? (pick && 'error' in pick ? pick.error : tableColumns.error) ?? tags.error;
 
   return (
     <>
@@ -179,9 +186,12 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                 ]}
                 loading={databases.loading}
                 value={database ?? null}
-                onChange={(opt) =>
-                  opt.value !== database && update({ spec: withTable({ ...spec, database: opt.value }, '', []) })
-                }
+                onChange={(opt) => {
+                  if (opt.value !== database) {
+                    setPick(undefined);
+                    update({ spec: withTable({ ...spec, database: opt.value }, '', []) });
+                  }
+                }}
                 placeholder="Select database"
               />
             </Field>
@@ -199,9 +209,9 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                   })),
                   ...variableOptions({ single: true }),
                 ]}
-                loading={tables.loading || picking.loading}
-                value={table ?? null}
-                onChange={(opt) => void pickTable(opt.value)}
+                loading={tables.loading || picking !== undefined}
+                value={picking?.name ?? table ?? null}
+                onChange={(opt) => pickTable(opt.value)}
                 placeholder="Select table"
                 disabled={!database}
               />

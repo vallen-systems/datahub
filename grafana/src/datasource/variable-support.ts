@@ -1,6 +1,5 @@
 import { CustomVariableSupport, type DataQueryRequest, type DataQueryResponse } from '@grafana/data';
 import { from, type Observable } from 'rxjs';
-import { fetchTableColumns } from '../table-columns';
 import { VariableQueryEditor } from './components/variable-query-editor';
 import type { DataSource } from './datasource';
 import type { VariableQuery } from './types';
@@ -47,7 +46,7 @@ export class VariableSupport extends CustomVariableSupport<DataSource, VariableQ
         if (!database || !table) {
           return [];
         }
-        const columns = await fetchTableColumns(this.datasource.client, database, table);
+        const { columns } = await this.datasource.client.fetchTable(database, table);
         return columns.filter((c) => !query.columnKind || c.kind === query.columnKind).map((c) => c.name);
       }
       case 'tagValues': {

@@ -212,20 +212,41 @@ describe('QueryEditor', () => {
       expect((await pickTable(grouped, 'pump')).dimensions).toEqual([{ kind: 'tag', column: '$tag' }]);
     });
 
-    test('drops a pick when the query changed while the columns loaded', async () => {
-      const datasource = makeDataSource([{ name: 'pump', columns: [] }]);
-      let resolveTable!: (table: Table) => void;
-      (datasource.client.fetchTable as jest.Mock).mockReturnValue(new Promise((done) => (resolveTable = done)));
+    /** An editor whose `pump` columns load only when `loadPump` is called. */
+    const renderSlowPump = async (query: PanelQuery) => {
+      const pumpTable: Table = { name: 'pump', columns: [{ name: 'RPM', kind: 'field', type: 'float64' }] };
+      const datasource = makeDataSource([{ name: 'engine', columns: [SENSOR] }, pumpTable]);
+      let loadPump!: () => void;
+      const pump = new Promise<Table>((done) => (loadPump = () => done(pumpTable)));
+      const fetchTable = datasource.client.fetchTable as jest.Mock;
+      const others = fetchTable.getMockImplementation()!;
+      fetchTable.mockImplementation((db: string, name: string) => (name === 'pump' ? pump : others(db, name)));
       const onChange = jest.fn();
-      const editor = (query: PanelQuery) => (
-        <QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />
+      const editor = (q: PanelQuery) => (
+        <QueryEditor datasource={datasource} query={q} onChange={onChange} onRunQuery={jest.fn()} />
       );
-      const { rerender } = await act(async () => render(editor(QUERY)));
+      const { rerender } = await act(async () => render(editor(query)));
       choose(screen.getByRole('combobox', { name: 'Table' }), 'pump');
-      await waitFor(() => expect(datasource.client.fetchTable).toHaveBeenCalledWith('plant-1', 'pump'));
-      rerender(editor({ ...QUERY, spec: { ...QUERY.spec, aggregations: [] } }));
-      await act(async () => resolveTable({ name: 'pump', columns: [] }));
-      expect(onChange).not.toHaveBeenCalled();
+      await waitFor(() => expect(fetchTable).toHaveBeenCalledWith('plant-1', 'pump'));
+      return { onChange, loadPump, rerender: (q: PanelQuery) => rerender(editor(q)) };
+    };
+
+    test('keeps an edit made while the columns loaded', async () => {
+      const { onChange, loadPump, rerender } = await renderSlowPump(QUERY);
+      const edited = { ...QUERY, spec: { ...QUERY.spec, aggregations: [{ column: 'RPM', fn: 'max' as const }] } };
+      rerender(edited);
+      await act(async () => loadPump());
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][0].spec).toEqual({ ...edited.spec, table: 'pump' });
+    });
+
+    test('applies the latest of two quick picks', async () => {
+      const { onChange, loadPump } = await renderSlowPump(QUERY);
+      choose(screen.getByRole('combobox', { name: 'Table' }), 'engine');
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      await act(async () => loadPump());
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][0].spec.table).toBe('engine');
     });
 
     test('keeps the dimensions a seeded query carries over', async () => {
