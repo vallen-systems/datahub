@@ -67,6 +67,7 @@ List operations return a page: `{ items, nextCursor? }`. The `items` are in byte
 - **Names** of databases, tokens, tables and columns: 1 to 64 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`, with a letter or digit first. Names are case-sensitive. A leading `_` is reserved for names that the server owns. Exception: vJSON names a column of pre-aggregated values `fn(ID)`, for example `min(TEMP1)`.
 - **Timestamps**: the server rounds them down to microseconds. In JSON, the years are 1 to 9999 UTC; in line protocol, times are at most 2^53 µs (about 285 years) from 1970.
 - **Values**: numbers and booleans only; text exists only as tag values. The server stores every value as a 64-bit float (booleans as 0 and 1), so integers with an absolute value larger than 2^53 lose precision. JSON cannot represent NaN and infinite values: send `null` for them.
+- **Tables and columns**: up to 1000 tables per database and 256 columns (tags and fields) per table. Line protocol lines past them are refused; a vJSON setup or command past them is refused whole with `422`.
 - **Tag sets**: about 1000 per table. A write's new tag sets that would exceed it are refused with their rows; the rest is stored.
 
 ## MCP

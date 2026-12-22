@@ -2,15 +2,18 @@ import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import assert from "node:assert/strict";
 import {
+  ColumnLimitError,
   DuplicateColumnError,
   DuplicateTableError,
   DuplicateAttributeError,
+  TableLimitError,
   UnknownTableError,
   UnknownAttributeError,
   UnknownDatabaseError,
 } from "#errors.ts";
 import type { ProblemOverrides } from "#http/error.ts";
 import { problemContent } from "#http/openapi/content.ts";
+import { MAX_COLUMNS, MAX_TABLES } from "#storage/index.ts";
 import { NoSetupError, SetupExistsError, UnsupportedTypeError } from "./converters.ts";
 
 type Problem = {
@@ -37,6 +40,18 @@ export function vjsonProblem(err: unknown): Problem | undefined {
   }
   if (err instanceof UnknownTableError) {
     return { status: 422, message: `Unknown virtual channel "${err.table}"` };
+  }
+  if (err instanceof TableLimitError) {
+    return {
+      status: 422,
+      message: `Database "${err.database}" would exceed its limit of ${err.max} virtual channels`,
+    };
+  }
+  if (err instanceof ColumnLimitError) {
+    return {
+      status: 422,
+      message: `Virtual channel "${err.table}" would exceed its limit of ${err.max} attributes`,
+    };
   }
   // A requested database that does not exist, or the token's only one deleted mid-request.
   if (err instanceof UnknownDatabaseError) {
@@ -70,6 +85,8 @@ const PROBLEM_SAMPLES = {
   "duplicate-virtual-channel-attribute": new DuplicateColumnError("hits", "DSET"),
   "unknown-attribute": new UnknownAttributeError("TEMP1"),
   "unknown-virtual-channel": new UnknownTableError("weather"),
+  "virtual-channel-limit": new TableLimitError("plant-a", MAX_TABLES),
+  "virtual-channel-attribute-limit": new ColumnLimitError("hits", MAX_COLUMNS),
   "unsupported-type": new UnsupportedTypeError("MyTime", "dateTime"),
   "setup-exists": new SetupExistsError(),
   "no-setup": new NoSetupError(),

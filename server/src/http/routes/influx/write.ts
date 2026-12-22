@@ -10,6 +10,8 @@ import { isReservedColumnName, NAME_PATTERN } from "#http/name.schema.ts";
 import { requireToken } from "#http/openapi/security.ts";
 import {
   isTagSetTooLarge,
+  MAX_COLUMNS,
+  MAX_TABLES,
   MAX_TAG_SET_BYTES,
   MAX_TAG_SETS,
   type WritePlan,
@@ -99,11 +101,15 @@ function columnsOf(row: LpRow): Column[] {
   ];
 }
 
-/** What refuses `row` against `columns`: another kind or type. A missing one doesn't. */
+/** What refuses `row` against `columns`: another kind or type, or too many new ones. */
 function columnProblem(columns: Map<string, Column>, row: LpRow): string | undefined {
+  let added = 0;
   for (const column of columnsOf(row)) {
     const stored = columns.get(column.name);
-    if (!stored) continue;
+    if (!stored) {
+      added++;
+      continue;
+    }
     const key = JSON.stringify(column.name);
     if (stored.kind !== column.kind) {
       return `${key} is a ${stored.kind}, not a ${column.kind}`;
@@ -111,6 +117,9 @@ function columnProblem(columns: Map<string, Column>, row: LpRow): string | undef
     if (stored.type !== column.type) {
       return `field ${key} is ${column.type}, stored as ${stored.type}`;
     }
+  }
+  if (added > 0 && columns.size + added > MAX_COLUMNS) {
+    return `measurement ${JSON.stringify(row.measurement)} would exceed its limit of ${MAX_COLUMNS} columns`;
   }
   return undefined;
 }
@@ -130,7 +139,8 @@ function byName(table: Table): Map<string, Column> {
 
 /**
  * The plan for `tables` against `schema`, measurement by measurement. The first line naming a
- * column decides its kind and type; a refused line adds none. Refusals go to `report`.
+ * column decides its kind and type; a refused line adds none. Refusals, also of lines exceeding a
+ * limit `checkPlan` enforces, go to `report`.
  */
 function plan(schema: Schema, tables: Map<TableName, LpRow[]>, refused: LpError[]) {
   const report = [...refused];
@@ -140,6 +150,11 @@ function plan(schema: Schema, tables: Map<TableName, LpRow[]>, refused: LpError[
   const existing = new Map(schema.tables.map((t) => [t.name as string, t]));
   for (const [name, measurementRows] of tables) {
     const table = existing.get(name);
+    if (!table && existing.size + addTables.length >= MAX_TABLES) {
+      const message = `measurement ${JSON.stringify(name)} would exceed the database's limit of ${MAX_TABLES} tables`;
+      for (const row of measurementRows) report.push({ line: row.line, message });
+      continue;
+    }
     const stored = table ? byName(table) : new Map<string, Column>();
     const columns = new Map(stored);
     const rows = keep(measurementRows, report, (row) => {

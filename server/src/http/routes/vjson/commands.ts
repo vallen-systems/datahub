@@ -96,8 +96,14 @@ export function createCommandsRoute(storage: CommandsPort) {
         ),
         422: problemContent(
           422,
-          "A command uses an attribute or virtual channel that does not exist, or an attribute other than `AbsDateTime` has the type `dateTime`.",
-          problemExamples("unknown-attribute", "unknown-virtual-channel", "unsupported-type"),
+          "A command uses an attribute or virtual channel that does not exist, an attribute other than `AbsDateTime` has the type `dateTime`, or the commands would exceed the limit of virtual channels or of attributes per virtual channel.",
+          problemExamples(
+            "unknown-attribute",
+            "unknown-virtual-channel",
+            "unsupported-type",
+            "virtual-channel-limit",
+            "virtual-channel-attribute-limit",
+          ),
         ),
       },
     }),

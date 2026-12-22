@@ -14,11 +14,6 @@ export type Table = TableInput;
 export type Token = TokenInput;
 export type CreatedToken = CreateTokenResponseInput;
 
-/** Tables carry all their columns, and the Go proxy caps a resource response at 1 MiB. */
-const TABLE_PAGE_LIMIT = 100;
-/** A value can reach 2048 bytes (the server's tag set size cap), and the Go proxy caps a resource response at 1 MiB. */
-const TAG_VALUE_PAGE_LIMIT = 500;
-
 /** A resource path whose interpolated values are encoded as path segments. */
 const path = (strings: TemplateStringsArray, ...values: string[]) =>
   String.raw({ raw: strings }, ...values.map(encodeURIComponent));
@@ -35,9 +30,9 @@ export class DatahubClient {
 
   fetchCurrentToken = () => this.call<Token>('GET', path`tokens/self`);
   fetchDatabases = () => this.fetchList<Database>(path`databases`);
-  fetchTables = (database: string) => this.fetchList<Table>(path`databases/${database}/tables`, TABLE_PAGE_LIMIT);
+  fetchTables = (database: string) => this.fetchList<Table>(path`databases/${database}/tables`);
   fetchTagValues = (database: string, table: string, tag: string) =>
-    this.fetchList<string>(path`databases/${database}/tables/${table}/tags/${tag}/values`, TAG_VALUE_PAGE_LIMIT);
+    this.fetchList<string>(path`databases/${database}/tables/${table}/tags/${tag}/values`);
   fetchTokens = () => this.fetchList<Token>(path`tokens`);
   createDatabase = (name: string) => this.call<Database>('POST', path`databases`, { name });
   createToken = (token: CreateTokenRequestInput) => this.call<CreatedToken>('POST', path`tokens`, token);
@@ -45,8 +40,8 @@ export class DatahubClient {
   deleteTable = (database: string, table: string) => this.call('DELETE', path`databases/${database}/tables/${table}`);
   deleteToken = (name: string) => this.call('DELETE', path`tokens/${name}`);
 
-  private fetchList<T>(path: string, limit?: number): Promise<T[]> {
-    return fetchAllPages((params) => this.call<Page<T>>('GET', path, undefined, params), limit);
+  private fetchList<T>(path: string): Promise<T[]> {
+    return fetchAllPages((params) => this.call<Page<T>>('GET', path, undefined, params));
   }
 
   private async call<T>(method: string, path: string, data?: unknown, params?: ListOptions): Promise<T> {

@@ -8,7 +8,7 @@ import {
   fakeWrite,
   SILENT_LOGGER,
 } from "#http/test-utils/index.ts";
-import type { Schema } from "#storage/index.ts";
+import { MAX_COLUMNS, MAX_TABLES, type Schema } from "#storage/index.ts";
 import { field, tag } from "#test-utils.ts";
 import type { Column, DatabaseName, TableName } from "#types.ts";
 import { createInfluxRoute, type InfluxPort } from "./index.ts";
@@ -227,6 +227,29 @@ describe("refused lines", () => {
     expect((await res.json()).error).toMatch(
       /^partial write: measurement "cpu": new tag sets refused, would exceed its limit of 1000 tag sets; line 2: [^;]*;( line \d+: [^;]*;){8} line 11: [^;]*; 1 more lines refused$/,
     );
+  });
+
+  test("lines that would exceed the table or column limit are refused, the others stored", async () => {
+    const tables = Array.from({ length: MAX_TABLES - 1 }, (_, i) => ({
+      name: `t${i}` as TableName,
+      columns: [] as Column[],
+    }));
+    tables[0]!.columns = Array.from({ length: MAX_COLUMNS - 1 }, (_, i) => field(`f${i}`));
+    fake.schemas = [{ tables, attributes: [] }];
+    const res = await post(
+      V1,
+      ["new1 v=1 1000", "new2 v=1 1000", "t0 a=1 1000", "t0 b=1 1000", "t0 a=2 2000"].join("\n"),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error:
+        `partial write: line 2: measurement "new2" would exceed the database's limit of 1000 tables; ` +
+        'line 4: measurement "t0" would exceed its limit of 256 columns',
+    });
+    expect(fake.batches().map((b) => [b.table, b.time])).toEqual([
+      ["new1", [1]],
+      ["t0", [1, 2]],
+    ]);
   });
 
   test("the 400 lists the first ten, counts the rest and says where reading stopped", async () => {

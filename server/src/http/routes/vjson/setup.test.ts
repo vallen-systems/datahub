@@ -1,7 +1,7 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
 import { createBaseApp } from "#http/factory.ts";
 import { AUTH_HEADER, createTestToken, fakeWrite, SILENT_LOGGER } from "#http/test-utils/index.ts";
-import type { Schema } from "#storage/index.ts";
+import { MAX_COLUMNS, MAX_TABLES, type Schema } from "#storage/index.ts";
 import { columnFrom } from "#test-utils.ts";
 import type { AttributeName, TableName, DatabaseName } from "#types.ts";
 import { DELTA_T_COLUMN } from "./constants.ts";
@@ -232,6 +232,34 @@ describe("POST /", () => {
     expect(res.status).toBe(422);
     expect((await res.json()).detail).toBe('Unknown attribute "NOPE"');
     expect(fake.calls).toHaveLength(0);
+  });
+
+  const names = (count: number) => Array.from({ length: count }, (_, i) => `A${i}`);
+  test.each([
+    [
+      "virtual channels",
+      {
+        ...MINIMAL_SETUP,
+        virtual_channels: Object.fromEntries(
+          names(MAX_TABLES + 1).map((id) => [id, { attributes: ["AbsDateTime", "TEMP1"] }]),
+        ),
+      },
+      'Database "plant-a" would exceed its limit of 1000 virtual channels',
+    ],
+    [
+      "attributes of a virtual channel",
+      {
+        attributes: Object.fromEntries(
+          names(MAX_COLUMNS + 1).map((id) => [id, { type: "float32" }]),
+        ),
+        virtual_channels: { stat: { attributes: ["AbsDateTime", ...names(MAX_COLUMNS + 1)] } },
+      },
+      'Virtual channel "stat" would exceed its limit of 256 attributes',
+    ],
+  ])("a setup exceeding the limit of %s returns 422", async (_, setup, detail) => {
+    const res = await postSetup(setup);
+    expect(res.status).toBe(422);
+    expect((await res.json()).detail).toBe(detail);
   });
 
   // column.test.ts owns the wordings; this proves one reaches the client, and that a document

@@ -87,6 +87,30 @@ export class UnknownColumnError extends Error {
   }
 }
 
+export class TableLimitError extends Error {
+  readonly database: string;
+  readonly max: number;
+
+  constructor(database: string, max: number) {
+    super(`Database "${database}" would exceed its limit of ${max} tables`);
+    this.name = "TableLimitError";
+    this.database = database;
+    this.max = max;
+  }
+}
+
+export class ColumnLimitError extends Error {
+  readonly table: string;
+  readonly max: number;
+
+  constructor(table: string, max: number) {
+    super(`Table "${table}" would exceed its limit of ${max} columns`);
+    this.name = "ColumnLimitError";
+    this.table = table;
+    this.max = max;
+  }
+}
+
 export class ColumnKindError extends Error {
   readonly table: string;
   readonly column: string;

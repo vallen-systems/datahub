@@ -1,9 +1,11 @@
 import { AssertionError } from "node:assert/strict";
 import { expect } from "vitest";
 import {
+  ColumnLimitError,
   DuplicateAttributeError,
   DuplicateColumnError,
   DuplicateTableError,
+  TableLimitError,
   UnknownAttributeError,
   UnknownDatabaseError,
   UnknownTableError,
@@ -31,7 +33,15 @@ import {
   writeData,
 } from "./test-utils/index.ts";
 import type { Schema } from "./types.ts";
-import { checkPlan, insertColumns, write, type WritePlan, type WriteBatch } from "./write.ts";
+import {
+  checkPlan,
+  insertColumns,
+  MAX_COLUMNS,
+  MAX_TABLES,
+  write,
+  type WritePlan,
+  type WriteBatch,
+} from "./write.ts";
 
 const SENSORS = "sensors" as TableName;
 const OTHER = "other" as TableName;
@@ -83,6 +93,7 @@ const STORED: Schema = {
   attributes: [{ name: TEMP, type: "float32" }],
 };
 const newTable = (columns: Column[]) => ({ name: OTHER, columns });
+const DB = "db" as DatabaseName;
 
 test.for([
   [{ addAttributes: [{ name: TEMP, type: "float32" }] }, new DuplicateAttributeError(TEMP)],
@@ -96,7 +107,7 @@ test.for([
     new UnknownAttributeError("NOPE"),
   ],
 ] as [WritePlan, Error][])("checkPlan refuses %o", ([plan, problem]) => {
-  expect(() => checkPlan(STORED, plan)).toThrow(problem);
+  expect(() => checkPlan(DB, STORED, plan)).toThrow(problem);
 });
 
 test.for([
@@ -135,12 +146,52 @@ test.for([
     "empty value",
   ],
 ] as [string, WritePlan, string][])("checkPlan: %s fails an assertion", ([, plan, message]) => {
-  expect(() => checkPlan(STORED, plan)).toThrow(
+  expect(() => checkPlan(DB, STORED, plan)).toThrow(
     expect.objectContaining({
       constructor: AssertionError,
       message: expect.stringContaining(message),
     }),
   );
+});
+
+const tablesOf = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ name: `t${i}` as TableName, columns: [] }));
+const fieldsOf = (count: number) => Array.from({ length: count }, (_, i) => field(`f${i}`));
+
+test("checkPlan allows tables up to the limit", () => {
+  // `STORED` has one.
+  expect(() => checkPlan(DB, STORED, { addTables: tablesOf(MAX_TABLES - 1) })).not.toThrow();
+  expect(() => checkPlan(DB, STORED, { addTables: tablesOf(MAX_TABLES) })).toThrow(
+    new TableLimitError(DB, MAX_TABLES),
+  );
+});
+
+test.for([
+  [OTHER, (count: number): WritePlan => ({ addTables: [newTable(fieldsOf(count))] })],
+  // `SENSORS` has two.
+  [
+    SENSORS,
+    (count: number): WritePlan => ({ addTableColumns: new Map([[SENSORS, fieldsOf(count - 2)]]) }),
+  ],
+] as const)("checkPlan allows columns of %s up to the limit", ([table, plan]) => {
+  expect(() => checkPlan(DB, STORED, plan(MAX_COLUMNS))).not.toThrow();
+  expect(() => checkPlan(DB, STORED, plan(MAX_COLUMNS + 1))).toThrow(
+    new ColumnLimitError(table, MAX_COLUMNS),
+  );
+});
+
+test("checkPlan never refuses a plan adding no tables or columns to a schema over the limits", () => {
+  const [full, ...rest] = tablesOf(MAX_TABLES + 1);
+  const schema: Schema = {
+    tables: [{ ...full!, columns: fieldsOf(MAX_COLUMNS + 1) }, ...rest],
+    attributes: [],
+  };
+  const plan: WritePlan = {
+    addAttributes: [{ name: TEMP, type: "float32" }],
+    addTableColumns: new Map([[full!.name, []]]),
+    addRows: [batchOf(full!.name, [1], { f0: [1] })],
+  };
+  expect(() => checkPlan(DB, schema, plan)).not.toThrow();
 });
 
 test("an empty plan returns it and stores nothing", async ({ sql, database }) => {
