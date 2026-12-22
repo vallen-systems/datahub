@@ -9,6 +9,7 @@ import type {
   Milliseconds,
   Page,
   Table,
+  TableSummary,
   TableName,
 } from "#types.ts";
 import { isTransientError, type Sql, type SqlClient } from "./client.ts";
@@ -108,7 +109,7 @@ export class Storage {
     return this.shared((sql) => tables.readSchema(sql, database));
   }
 
-  listTables(database: DatabaseName, options: ListOptions): Promise<Page<Table>> {
+  listTables(database: DatabaseName, options: ListOptions): Promise<Page<TableSummary>> {
     return this.shared((sql) => tables.listTables(sql, database, options));
   }
 

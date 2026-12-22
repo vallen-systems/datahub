@@ -158,9 +158,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTables",
       tags: ["databases"],
       summary: "List the tables",
+      description: "Summaries only, without columns: call `getTable` for a table's columns.",
       request: { params: DatabaseParamsSchema, query: ListOptionsSchema },
       responses: {
-        200: jsonContent(ListTablesResponseSchema, "A page of the tables and their columns."),
+        200: jsonContent(ListTablesResponseSchema, "A page of the table summaries."),
         404: UNKNOWN_DATABASE,
       },
       [MCP_TOOL]: { readOnlyHint: true },
@@ -183,6 +184,7 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "getTable",
       tags: ["databases"],
       summary: "Get a table",
+      description: "The table with its tag and field columns.",
       request: { params: TableParamsSchema },
       responses: {
         200: jsonContent(TableSchema, "The table and its columns."),
@@ -235,8 +237,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTagValues",
       tags: ["databases"],
       summary: "List a tag's values",
-      description:
-        "The distinct values of one tag column, in byte order. A field column returns 404.",
+      description: dedent`
+        The distinct values of one tag column, in byte order: about 1000 at most, as a table holds
+        about 1000 tag sets. A field column returns 404.
+      `,
       request: { params: TagParamsSchema, query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTagValuesResponseSchema, "A page of the tag's values."),

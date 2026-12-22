@@ -321,6 +321,24 @@
           "name"
         ]
       },
+      "TableSummary": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name of the table."
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "Table": {
         "type": "object",
         "properties": {
@@ -2260,6 +2278,7 @@
           "databases"
         ],
         "summary": "List the tables",
+        "description": "Summaries only, without columns: call `getTable` for a table's columns.",
         "x-mcp": {
           "readOnlyHint": true
         },
@@ -2312,7 +2331,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the tables and their columns.",
+            "description": "A page of the table summaries.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2321,7 +2340,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Table"
+                        "$ref": "#/components/schemas/TableSummary"
                       }
                     },
                     "nextCursor": {
@@ -2453,6 +2472,7 @@
           "databases"
         ],
         "summary": "Get a table",
+        "description": "The table with its tag and field columns.",
         "x-mcp": {
           "readOnlyHint": true
         },
@@ -2798,7 +2818,7 @@
           "databases"
         ],
         "summary": "List a tag's values",
-        "description": "The distinct values of one tag column, in byte order. A field column returns 404.",
+        "description": "The distinct values of one tag column, in byte order: about 1000 at most, as a table holds\nabout 1000 tag sets. A field column returns 404.",
         "x-mcp": {
           "readOnlyHint": true
         },

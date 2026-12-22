@@ -1,4 +1,5 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
+import { AGGREGATE_FNS } from "#aggregation.ts";
 import { encodeCursor } from "#cursor.ts";
 import {
   ColumnKindError,
@@ -11,17 +12,21 @@ import {
   UnknownTableError,
 } from "#errors.ts";
 import { createBaseApp } from "#http/factory.ts";
+import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, MAX_SYMBOL_LENGTH } from "#http/limits.ts";
+import { MAX_PAGE_LIMIT } from "#http/page.schema.ts";
 import { AUTH_HEADER, createTestToken, SILENT_LOGGER } from "#http/test-utils/index.ts";
-import type { ReadRow } from "#storage/index.ts";
+import { isTagSetTooLarge, MAX_COLUMNS, type ReadRow } from "#storage/index.ts";
 import { tag } from "#test-utils.ts";
-import type {
-  AttributeName,
-  ColumnName,
-  DatabaseName,
-  EpochMicroseconds,
-  Milliseconds,
-  Table,
-  TableName,
+import {
+  FIELD_TYPES,
+  type AttributeName,
+  type Column,
+  type ColumnName,
+  type DatabaseName,
+  type EpochMicroseconds,
+  type Milliseconds,
+  type Table,
+  type TableName,
 } from "#types.ts";
 import { createDatabasesRoute, type DatabasesPort } from "./index.ts";
 
@@ -109,7 +114,21 @@ describe("GET /", () => {
 });
 
 describe("GET /:database/tables", () => {
-  test("returns the tables with their public fields only", async () => {
+  test("returns a page of table summaries", async () => {
+    const summary = { name: "sensors" as TableName, title: "Sensors", description: "Indoor" };
+    vi.mocked(mockStorage.listTables).mockResolvedValue({ items: [summary] });
+
+    const res = await app.request(`/${DATABASE}/tables?limit=1`, { headers: AUTH_HEADER });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [summary] });
+    expect(mockStorage.listTables).toHaveBeenCalledWith(DATABASE, { limit: 1 });
+  });
+});
+
+describe("GET /:database/tables/:table", () => {
+  const path = `/${DATABASE}/tables/sensors`;
+
+  test("returns the table with its columns, without properties", async () => {
     const table: Table = {
       name: "sensors" as TableName,
       title: "Sensors",
@@ -127,43 +146,6 @@ describe("GET /:database/tables", () => {
         },
       ],
     };
-    vi.mocked(mockStorage.listTables).mockResolvedValue({ items: [table] });
-
-    const res = await app.request(`/${DATABASE}/tables?limit=1`, { headers: AUTH_HEADER });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      items: [
-        {
-          name: "sensors",
-          title: "Sensors",
-          columns: [
-            { kind: "tag", name: "site", type: "string" },
-            {
-              kind: "field",
-              name: "min(TEMP)",
-              type: "float32",
-              unit: "°C",
-              description: "Temperature",
-              preAggregateFn: "min",
-            },
-          ],
-        },
-      ],
-    });
-    expect(mockStorage.listTables).toHaveBeenCalledWith(DATABASE, { limit: 1 });
-  });
-});
-
-describe("GET /:database/tables/:table", () => {
-  const path = `/${DATABASE}/tables/sensors`;
-
-  test("returns the table with its columns, without properties", async () => {
-    const table: Table = {
-      name: "sensors" as TableName,
-      title: "Sensors",
-      properties: ["indoor"],
-      columns: [tag("site")],
-    };
     vi.mocked(mockStorage.getTable).mockResolvedValue(table);
 
     const res = await app.request(path, { headers: AUTH_HEADER });
@@ -171,7 +153,17 @@ describe("GET /:database/tables/:table", () => {
     expect(await res.json()).toEqual({
       name: "sensors",
       title: "Sensors",
-      columns: [{ kind: "tag", name: "site", type: "string" }],
+      columns: [
+        { kind: "tag", name: "site", type: "string" },
+        {
+          kind: "field",
+          name: "min(TEMP)",
+          type: "float32",
+          unit: "°C",
+          description: "Temperature",
+          preAggregateFn: "min",
+        },
+      ],
     });
     expect(mockStorage.getTable).toHaveBeenCalledWith(DATABASE, "sensors");
   });
@@ -440,5 +432,71 @@ describe("DELETE /:database/tables/:table", () => {
     const res = await app.request(path, { method: "DELETE", headers: AUTH_HEADER });
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ message });
+  });
+});
+
+describe("worst-case pages", () => {
+  // The Go proxy's `maxResourceResponseBytes` (grafana/pkg/plugin/datasource.go).
+  const MAX_RESOURCE_RESPONSE_BYTES = 2 * 1024 * 1024;
+  // Escaped as `\u0001`: the most bytes per character. NUL would, but no text column stores it.
+  const text = (length: number) => "\u0001".repeat(length);
+  const longest = <T extends string>(values: readonly T[]) =>
+    values.reduce((a, b) => (b.length > a.length ? b : a));
+  const NAME = "a".repeat(MAX_NAME_LENGTH);
+
+  /** The longest value of `char` that a one-tag set admits. */
+  const tagValue = (char: string) => {
+    let value = "";
+    while (!isTagSetTooLarge({ a: value + char })) value += char;
+    return value;
+  };
+
+  const bytes = async (path: string) => {
+    const res = await app.request(path, { headers: AUTH_HEADER });
+    expect(res.status).toBe(200);
+    return Buffer.byteLength(await res.text());
+  };
+
+  test("a page of table summaries fits the proxy", async () => {
+    const summary = {
+      name: NAME as TableName,
+      title: text(MAX_NAME_LENGTH),
+      description: text(MAX_DESCRIPTION_LENGTH),
+    };
+    vi.mocked(mockStorage.listTables).mockResolvedValue({
+      items: Array(MAX_PAGE_LIMIT).fill(summary),
+      nextCursor: encodeCursor(NAME),
+    });
+    expect(await bytes(`/${DATABASE}/tables`)).toBeLessThan(MAX_RESOURCE_RESPONSE_BYTES);
+  });
+
+  test("a table fits the proxy", async () => {
+    const fn = longest(AGGREGATE_FNS);
+    const column: Column = {
+      kind: "field",
+      name: `${fn}(${NAME})` as ColumnName,
+      type: longest(FIELD_TYPES),
+      unit: text(MAX_SYMBOL_LENGTH),
+      description: text(MAX_DESCRIPTION_LENGTH),
+      preAggregateFn: fn,
+    };
+    vi.mocked(mockStorage.getTable).mockResolvedValue({
+      name: NAME as TableName,
+      title: text(MAX_NAME_LENGTH),
+      description: text(MAX_DESCRIPTION_LENGTH),
+      columns: Array(MAX_COLUMNS).fill(column),
+    });
+    expect(await bytes(`/${DATABASE}/tables/sensors`)).toBeLessThan(MAX_RESOURCE_RESPONSE_BYTES);
+  });
+
+  test("a page of tag values fits the proxy", async () => {
+    vi.mocked(mockStorage.listTagValues).mockResolvedValue({
+      items: Array(MAX_PAGE_LIMIT).fill(tagValue("\u0001")),
+      // A 3-byte character is stored unescaped: the most bytes, so the longest cursor.
+      nextCursor: encodeCursor(tagValue("ࠀ")),
+    });
+    expect(await bytes(`/${DATABASE}/tables/sensors/tags/site/values`)).toBeLessThan(
+      MAX_RESOURCE_RESPONSE_BYTES,
+    );
   });
 });

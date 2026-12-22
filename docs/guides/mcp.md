@@ -32,7 +32,7 @@ Check the connection with `claude mcp list` or `/mcp` inside Claude Code.
 Example prompts:
 
 - "Which DataHub databases can you see?"
-- "List the tables in weather with their tags and fields."
+- "List the tables in weather."
 - "Which columns of weather/stations have a unit, and which?"
 - "What permissions does your DataHub token have?"
 

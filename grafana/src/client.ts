@@ -1,7 +1,7 @@
 import { getBackendSrv } from '@grafana/runtime';
 import { lastValueFrom } from 'rxjs';
 import type { ListOptions, Page } from '@server/types';
-import type { DatabaseInput, TableInput } from '@server/http/routes/databases/index.schema';
+import type { DatabaseInput, TableInput, TableSummaryInput } from '@server/http/routes/databases/index.schema';
 import type {
   CreateTokenRequestInput,
   CreateTokenResponseInput,
@@ -11,7 +11,7 @@ import { fetchAllPages } from './pagination';
 
 export type Database = DatabaseInput;
 export type Table = TableInput;
-export type TableSummary = Omit<TableInput, 'columns'>;
+export type TableSummary = TableSummaryInput;
 export type Token = TokenInput;
 export type CreatedToken = CreateTokenResponseInput;
 

@@ -66,7 +66,15 @@ export const TableSchema = z
 
 export type TableInput = z.input<typeof TableSchema>;
 
-export const ListTablesResponseSchema = pageOf(TableSchema);
+export const TableSummarySchema = TableSchema.pick({
+  name: true,
+  title: true,
+  description: true,
+}).openapi("TableSummary");
+
+export type TableSummaryInput = z.input<typeof TableSummarySchema>;
+
+export const ListTablesResponseSchema = pageOf(TableSummarySchema);
 
 export const ListTagValuesResponseSchema = pageOf(z.string());
 

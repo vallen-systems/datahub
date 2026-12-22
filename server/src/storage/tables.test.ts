@@ -39,26 +39,22 @@ test("attributes list in name order, every field kept", async ({ sql, database }
   expect((await readSchema(sql, database)).attributes).toEqual([full, minimal]);
 });
 
-// The third column shows the name is stored verbatim, not derived from the attribute.
-test("create and list in byte order", async ({ sql, database }) => {
-  // Created last, listed first: uppercase sorts before lowercase, and `_` between them.
-  const other: Table = { name: "Z" as TableName, columns: [] };
-  const underscored: Table = { name: "a_b" as TableName, columns: [] };
-  const sensors: Table = {
+test("list summaries in byte order", async ({ sql, database }) => {
+  await createTable(sql, database, {
     name: SENSORS,
     title: "Temperature sensor",
     description: "Measures temperature",
-    properties: ["indoor", "floor1"],
-    columns: [
-      columnFrom(TEMP1),
-      columnFrom(TEMP1, "min"),
-      { kind: "field", name: "temp" as ColumnName, type: "float32", attribute: VOLTAGE },
-    ],
-  };
-  await createTable(sql, database, sensors);
-  await createTable(sql, database, underscored);
-  await createTable(sql, database, other);
-  expect(await listAll(sql, database)).toEqual([other, underscored, sensors]);
+    properties: ["indoor"],
+    columns: [SITE, columnFrom(TEMP1)],
+  });
+  // Created last, listed first: uppercase sorts before lowercase, and `_` between them.
+  await createTable(sql, database, { name: "a_b" as TableName, columns: [] });
+  await createTable(sql, database, { name: "Z" as TableName, columns: [] });
+  expect(await listAll(sql, database)).toEqual([
+    { name: "Z" },
+    { name: "a_b" },
+    { name: SENSORS, title: "Temperature sensor", description: "Measures temperature" },
+  ]);
 });
 
 test("list is empty for a database without tables, an error for an unknown one", async ({
@@ -71,11 +67,22 @@ test("list is empty for a database without tables, an error for an unknown one",
   );
 });
 
+// The last column shows the name is stored verbatim, not derived from the attribute.
 test("get returns one table, an error for an unknown table or database", async ({
   sql,
   database,
 }) => {
-  const sensors: Table = { name: SENSORS, title: "Sensors", columns: [SITE, columnFrom(TEMP1)] };
+  const sensors: Table = {
+    name: SENSORS,
+    title: "Sensors",
+    properties: ["indoor", "floor1"],
+    columns: [
+      SITE,
+      columnFrom(TEMP1),
+      columnFrom(TEMP1, "min"),
+      { kind: "field", name: "temp" as ColumnName, type: "float32", attribute: VOLTAGE },
+    ],
+  };
   await createTable(sql, database, sensors);
   await createTable(sql, database, { name: "other" as TableName, columns: [VALUE] });
   expect(await getTable(sql, database, SENSORS)).toEqual(sensors);
