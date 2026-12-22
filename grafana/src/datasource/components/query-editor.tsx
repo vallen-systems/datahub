@@ -18,7 +18,7 @@ import {
   usedColumns,
   type Preset,
 } from '../spec';
-import type { Aggregation, Config, Dimension, Grid, PanelQuery } from '../types';
+import type { Aggregation, Config, Dimension, Grid, PanelQuery, QuerySpec } from '../types';
 import { resolveName, variableOptions, withColumnVariables } from '../variables';
 import { AddCombobox } from './add-combobox';
 import { AggregationRow } from './aggregation-row';
@@ -105,6 +105,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
     onRunQuery();
   };
 
+  const reset = (next: Partial<QuerySpec>) => update({ spec: { ...emptySpec(), ...next }, view: undefined });
   const setDimensions = (next: Dimension[]) => update({ spec: { ...spec, dimensions: next } });
   const setAggregations = (next: Aggregation[]) => update({ spec: { ...spec, aggregations: next } });
   const hasTag = columns.some((c) => c.kind === 'tag');
@@ -157,7 +158,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                 value={database ?? null}
                 onChange={(opt) => {
                   if (opt.value !== database) {
-                    update({ spec: { ...emptySpec(), database: opt.value } });
+                    reset({ database: opt.value });
                   }
                 }}
                 placeholder="Select database"
@@ -181,7 +182,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                 value={table ?? null}
                 onChange={(opt) => {
                   if (opt.value !== table) {
-                    update({ spec: { ...emptySpec(), database, table: opt.value } });
+                    reset({ database, table: opt.value });
                   }
                 }}
                 placeholder="Select table"

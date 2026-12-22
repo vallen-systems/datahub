@@ -167,13 +167,20 @@ describe('QueryEditor', () => {
       { name: 'pump', columns: [] },
     ]);
     const onChange = jest.fn();
-    const query = { ...QUERY, spec: { ...QUERY.spec, filters: { tags: { sensor: 's1' } } } };
+    const query: PanelQuery = {
+      ...QUERY,
+      spec: { ...QUERY.spec, filters: { tags: { sensor: 's1' } } },
+      view: { format: 'heatmap' },
+    };
     await act(async () => {
       render(<QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />);
     });
     choose(screen.getByRole('combobox', { name: 'Table' }), 'pump');
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls[0][0].spec).toEqual({ ...emptySpec(), database: 'plant-1', table: 'pump' });
+    expect(onChange.mock.calls[0][0]).toMatchObject({
+      spec: { ...emptySpec(), database: 'plant-1', table: 'pump' },
+      view: undefined,
+    });
   });
 
   test('adds a variable dimension with the kind of the column it resolves to', async () => {
