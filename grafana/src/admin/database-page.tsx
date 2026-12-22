@@ -17,6 +17,7 @@ import {
 import { AdminPage, type Admin } from './admin-page';
 import { DeleteDatabaseModal, DeleteTableModal } from './delete-modal';
 import type { Table } from '../client';
+import { useTableColumns } from '../table-columns';
 import { errorMessage, errorStatus, notifySuccess } from './api';
 import { DATABASES_URL, newTokenUrl } from './urls';
 
@@ -49,11 +50,18 @@ const tableColumns = (onDelete: (t: Table) => void): ComponentProps<typeof Inter
   },
 ];
 
-function Columns({ table }: { table: Table }) {
+function Columns({ client, database, table }: Pick<Admin, 'client'> & { database: string; table: Table }) {
+  const columns = useTableColumns(client, database, table.name);
   return (
     <Stack direction="column" gap={1}>
       {table.description && <Text color="secondary">{table.description}</Text>}
-      <InteractiveTable data={table.columns} getRowId={(c) => c.name} columns={COLUMN_COLUMNS} />
+      {columns.error ? (
+        <Alert title="Failed to load columns">{errorMessage(columns.error)}</Alert>
+      ) : columns.loading ? (
+        <LoadingPlaceholder text="Loading columns…" />
+      ) : (
+        <InteractiveTable data={columns.value ?? []} getRowId={(c) => c.name} columns={COLUMN_COLUMNS} />
+      )}
     </Stack>
   );
 }
@@ -97,7 +105,7 @@ function Tables({ client, database, onFound }: Admin & { database: string; onFou
           data={shown}
           getRowId={(t) => t.name}
           pageSize={50}
-          renderExpandedRow={(t) => <Columns table={t} />}
+          renderExpandedRow={(t) => <Columns client={client} database={database} table={t} />}
           columns={columns}
         />
       )}

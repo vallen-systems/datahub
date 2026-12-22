@@ -3,6 +3,7 @@ import useAsync, { type AsyncState } from 'react-use/lib/useAsync';
 import type { PanelData, QueryEditorProps } from '@grafana/data';
 import { getTemplateSrv, isFetchError } from '@grafana/runtime';
 import { Alert, Box, Button, Combobox, Dropdown, Field, Icon, Menu, Stack, Text, Tooltip } from '@grafana/ui';
+import { useTableColumns } from '../../table-columns';
 import type { DataSource } from '../datasource';
 import { alertNotice } from '../format';
 import {
@@ -85,8 +86,8 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const tbl = resolve(table);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
-  const columnsOf = (name?: string) => loaded(tables)?.find((t) => t.name === resolve(name))?.columns ?? [];
-  const columns = columnsOf(table);
+  const tableColumns = useTableColumns(datasource.client, db, tbl);
+  const columns = loaded(tableColumns) ?? [];
   const tagColumns = columns.filter((c) => c.kind === 'tag').map((c) => c.name);
   const tags = useAsync(
     async () =>
@@ -100,7 +101,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
     // Column names can't hold ','.
     [datasource, db, tbl, tagColumns.join(',')]
   );
-  const error = databases.error ?? tables.error ?? tags.error;
+  const error = databases.error ?? tables.error ?? tableColumns.error ?? tags.error;
   const dimensionColumns = withColumnVariables(columns, scopedVars);
   const dimensions = spec.dimensions ?? [];
   const grids = resolvedGrids(data, query.refId);
@@ -129,7 +130,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
     update({ spec: preset.spec, view: preset.format && { format: preset.format } });
 
   const pickTable = (name: string) => {
-    const to = columnsOf(name);
+    const to = loaded(tables)?.find((t) => t.name === resolve(name))?.columns ?? [];
     const next = withTable(spec, name, withColumnVariables(to, scopedVars));
     // Aggregations are required: seed a new query so the pick alone runs.
     // A query the switch emptied stays empty, so the dropped work shows.
