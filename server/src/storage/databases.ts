@@ -27,37 +27,6 @@ export async function requireDatabase(sql: Sql, name: DatabaseName): Promise<voi
   if (!db) throw new UnknownDatabaseError(name);
 }
 
-export async function listDatabases(
-  sql: Sql,
-  names: DatabaseSelection,
-  options: ListOptions,
-): Promise<Page<Database>> {
-  const { after, limit } = keyset(sql, sql`name`, options);
-  const rows = await sql<Database[]>`
-    SELECT name, created_at AS "createdAt"
-    FROM databases
-    WHERE ${after}
-    ${names === "*" ? sql`` : sql`AND name = ANY (${names}::text[])`}
-    ORDER BY name
-    ${limit}
-  `;
-  return toPage(rows, options.limit, (database) => database.name);
-}
-
-export async function createDatabase(sql: Sql, name: DatabaseName): Promise<Database> {
-  try {
-    return single(
-      await sql<Database[]>`
-        INSERT INTO databases (name) VALUES (${name})
-        RETURNING name, created_at AS "createdAt"
-      `,
-    );
-  } catch (err) {
-    if (isUniqueViolation(err)) throw new DuplicateDatabaseError(name);
-    throw err;
-  }
-}
-
 export type LockMode = "write" | "schema" | "delete";
 
 /**
@@ -88,6 +57,37 @@ export async function lockDatabase(
     ${mode === "write" ? tx`` : tx`FOR NO KEY UPDATE`}
   `;
   if (rows.length === 0) throw new UnknownDatabaseError(database);
+}
+
+export async function listDatabases(
+  sql: Sql,
+  names: DatabaseSelection,
+  options: ListOptions,
+): Promise<Page<Database>> {
+  const { after, limit } = keyset(sql, sql`name`, options);
+  const rows = await sql<Database[]>`
+    SELECT name, created_at AS "createdAt"
+    FROM databases
+    WHERE ${after}
+    ${names === "*" ? sql`` : sql`AND name = ANY (${names}::text[])`}
+    ORDER BY name
+    ${limit}
+  `;
+  return toPage(rows, options.limit, (database) => database.name);
+}
+
+export async function createDatabase(sql: Sql, name: DatabaseName): Promise<Database> {
+  try {
+    return single(
+      await sql<Database[]>`
+        INSERT INTO databases (name) VALUES (${name})
+        RETURNING name, created_at AS "createdAt"
+      `,
+    );
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DuplicateDatabaseError(name);
+    throw err;
+  }
 }
 
 /**

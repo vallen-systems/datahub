@@ -50,13 +50,6 @@ export type WriteResult<P extends WritePlan> = {
   wouldExceedTagSetLimit: Set<TableName>;
 };
 
-function changesSchema(plan: WritePlan): boolean {
-  return (
-    (plan.addAttributes?.length ?? 0) + (plan.addTables?.length ?? 0) > 0 ||
-    (plan.addTableColumns?.size ?? 0) > 0
-  );
-}
-
 /** Per database: keeps the catalog and the Grafana table picker small. */
 export const MAX_TABLES = 1_000;
 
@@ -128,6 +121,13 @@ export function checkPlan(database: DatabaseName, schema: Schema, plan: WritePla
       );
     }
   }
+}
+
+function changesSchema(plan: WritePlan): boolean {
+  return (
+    (plan.addAttributes?.length ?? 0) + (plan.addTables?.length ?? 0) > 0 ||
+    (plan.addTableColumns?.size ?? 0) > 0
+  );
 }
 
 /**

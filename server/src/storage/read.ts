@@ -59,6 +59,9 @@ type ScanRow = [EpochMicroseconds, TagSetId, ...(number | null)[]];
 /** One data row, before pivoting. */
 type Point = [EpochMicroseconds, TagSetId, ColumnId, number];
 
+/** Batched rows. */
+type Scan = { columns: Column[]; rows: AsyncIterable<ScanRow[]> };
+
 /**
  * Joins each time's points into one row per tag set; `valueIndex` gives each column's index.
  * A batch's last time may go on in the next, so its rows wait for that.
@@ -92,9 +95,6 @@ async function* pivoted(
   flush();
   if (ready.length > 0) yield ready;
 }
-
-/** Batched rows. */
-type Scan = { columns: Column[]; rows: AsyncIterable<ScanRow[]> };
 
 async function rawScan(sql: Sql, table: ResolvedTable, query: RawRead): Promise<Scan> {
   const fields =

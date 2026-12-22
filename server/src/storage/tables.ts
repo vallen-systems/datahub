@@ -27,17 +27,6 @@ export type ResolvedTable = {
   columns: Map<ColumnName, ResolvedColumn>;
 };
 
-export function requireColumn<K extends Column["kind"]>(
-  { table, columns }: ResolvedTable,
-  name: ColumnName,
-  kind: K,
-): ResolvedColumn & { column: Extract<Column, { kind: K }> } {
-  const resolved = columns.get(name);
-  if (!resolved) throw new UnknownColumnError(table.name, name);
-  if (resolved.column.kind !== kind) throw new ColumnKindError(table.name, name, kind);
-  return resolved as ResolvedColumn & { column: Extract<Column, { kind: K }> };
-}
-
 type ColumnRow = {
   id: ColumnId;
   name: ColumnName;
@@ -216,6 +205,17 @@ export async function requireTable(
   if (resolved) return resolved;
   await requireDatabase(sql, database);
   throw new UnknownTableError(table);
+}
+
+export function requireColumn<K extends Column["kind"]>(
+  { table, columns }: ResolvedTable,
+  name: ColumnName,
+  kind: K,
+): ResolvedColumn & { column: Extract<Column, { kind: K }> } {
+  const resolved = columns.get(name);
+  if (!resolved) throw new UnknownColumnError(table.name, name);
+  if (resolved.column.kind !== kind) throw new ColumnKindError(table.name, name, kind);
+  return resolved as ResolvedColumn & { column: Extract<Column, { kind: K }> };
 }
 
 export async function getTable(sql: Sql, database: DatabaseName, table: TableName): Promise<Table> {
