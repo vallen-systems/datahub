@@ -98,7 +98,7 @@ type Scan = { columns: Column[]; rows: AsyncIterable<ScanRow[]> };
 
 async function rawScan(sql: Sql, table: ResolvedTable, query: RawRead): Promise<Scan> {
   const fields =
-    query.select?.map((name) => requireColumn(table, query.table, name, "field")) ??
+    query.select?.map((name) => requireColumn(table, name, "field")) ??
     [...table.columns.values()].filter(({ column }) => column.kind === "field");
   const valueIndex = new Map(fields.map((f, i) => [f.columnId, 2 + i]));
   const points = sql`
@@ -123,7 +123,7 @@ async function aggregatedScan(
   query: AggregatedRead,
 ): Promise<Scan> {
   const selected = query.select.map(({ fn, column: name }) => {
-    const { column, columnId } = requireColumn(table, query.table, name, "field");
+    const { column, columnId } = requireColumn(table, name, "field");
     // Interpolated: an integer cannot inject.
     assert(Number.isSafeInteger(columnId), `Invalid column id: ${columnId}`);
     const expr = aggregateExpr(

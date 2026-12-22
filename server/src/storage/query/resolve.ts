@@ -107,7 +107,7 @@ export async function resolveQuery(
   const filtered = Object.keys(query.filters.tags).length > 0;
   const table = await requireTable(sql, query.database, query.table);
   const resolveColumn = <K extends Column["kind"]>(name: ColumnName, kind: K) =>
-    requireColumn(table, query.table, name, kind);
+    requireColumn(table, name, kind);
 
   // Every refusal before a scan pays for it.
   for (const key of Object.keys(query.filters.tags)) resolveColumn(key as ColumnName, "tag");

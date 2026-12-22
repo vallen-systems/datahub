@@ -187,7 +187,7 @@ export async function listTagValues(
   options: ListOptions,
 ): Promise<Page<string>> {
   const resolved = await requireTable(sql, database, table);
-  requireColumn(resolved, table, column, "tag");
+  requireColumn(resolved, column, "tag");
   const value = sql`(tags->>${column}) COLLATE "C"`;
   const { after, limit } = keyset(sql, value, options);
   const rows = await sql<{ value: string }[]>`

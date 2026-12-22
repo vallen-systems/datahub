@@ -20,17 +20,20 @@ import { databaseId, requireDatabase } from "./databases.ts";
 import type { ColumnId, Schema, TableId } from "./types.ts";
 
 export type ResolvedColumn = { column: Column; columnId: ColumnId };
-export type ResolvedTable = { tableId: TableId; columns: Map<ColumnName, ResolvedColumn> };
+export type ResolvedTable = {
+  tableId: TableId;
+  table: Table;
+  columns: Map<ColumnName, ResolvedColumn>;
+};
 
 export function requireColumn<K extends Column["kind"]>(
-  table: ResolvedTable,
-  tableName: TableName,
+  { table, columns }: ResolvedTable,
   name: ColumnName,
   kind: K,
 ): ResolvedColumn & { column: Extract<Column, { kind: K }> } {
-  const resolved = table.columns.get(name);
-  if (!resolved) throw new UnknownColumnError(tableName, name);
-  if (resolved.column.kind !== kind) throw new ColumnKindError(tableName, name, kind);
+  const resolved = columns.get(name);
+  if (!resolved) throw new UnknownColumnError(table.name, name);
+  if (resolved.column.kind !== kind) throw new ColumnKindError(table.name, name, kind);
   return resolved as ResolvedColumn & { column: Extract<Column, { kind: K }> };
 }
 
@@ -76,13 +79,18 @@ function toColumn(row: ColumnRow): Column {
       };
 }
 
-function toTable(row: TableRow): Table {
+function toResolved(row: TableRow): ResolvedTable {
+  const columns = row.columns.map((c) => ({ column: toColumn(c), columnId: c.id }));
   return {
-    name: row.name,
-    title: row.title ?? undefined,
-    description: row.description ?? undefined,
-    properties: row.properties ?? undefined,
-    columns: row.columns.map(toColumn),
+    tableId: row.id,
+    table: {
+      name: row.name,
+      title: row.title ?? undefined,
+      description: row.description ?? undefined,
+      properties: row.properties ?? undefined,
+      columns: columns.map(({ column }) => column),
+    },
+    columns: new Map(columns.map((c) => [c.column.name, c])),
   };
 }
 
@@ -162,7 +170,10 @@ export async function readSchema(sql: Sql, database: DatabaseName): Promise<Sche
     selectTables(sql, database),
     selectAttributes(sql, database),
   ]);
-  return { tables: tableRows.map(toTable), attributes: attributeRows.map(toAttribute) };
+  return {
+    tables: tableRows.map((row) => toResolved(row).table),
+    attributes: attributeRows.map(toAttribute),
+  };
 }
 
 /** A page of the database's tables in name order. */
@@ -173,7 +184,11 @@ export async function listTables(
 ): Promise<Page<Table>> {
   const rows = await selectTables(sql, database, { list: options });
   if (rows.length === 0) await requireDatabase(sql, database);
-  return toPage(rows.map(toTable), options.limit, (table) => table.name);
+  return toPage(
+    rows.map((row) => toResolved(row).table),
+    options.limit,
+    (table) => table.name,
+  );
 }
 
 /** Those of `tables` that exist, by name. */
@@ -184,15 +199,7 @@ export async function resolveTables(
 ): Promise<Map<TableName, ResolvedTable>> {
   if (tables.length === 0) return new Map();
   const rows = await selectTables(sql, database, { tables });
-  return new Map(
-    rows.map((row) => [
-      row.name,
-      {
-        tableId: row.id,
-        columns: new Map(row.columns.map((c) => [c.name, { column: toColumn(c), columnId: c.id }])),
-      },
-    ]),
-  );
+  return new Map(rows.map((row) => [row.name, toResolved(row)]));
 }
 
 /** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
