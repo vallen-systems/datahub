@@ -6,21 +6,20 @@ import type { Config, VariableQuery } from './types';
 import { VariableSupport } from './variable-support';
 import { stubVariables } from './variables.stub';
 
-const TABLES = [
-  {
-    name: 'hits',
-    columns: [
-      { name: 'CHAN', kind: 'tag' },
-      { name: 'A', kind: 'field' },
-    ],
-  },
-] as Table[];
+const HITS = {
+  name: 'hits',
+  columns: [
+    { name: 'CHAN', kind: 'tag' },
+    { name: 'A', kind: 'field' },
+  ],
+} as Table;
 
 const datasource = new DataSource({ name: 'hub', uid: 'hub', jsonData: {} } as DataSourceInstanceSettings<Config>);
 const fetchDatabases = jest
   .spyOn(datasource.client, 'fetchDatabases')
   .mockResolvedValue([{ name: 'plant-1' }, { name: 'plant-2' }] as Database[]);
-const fetchTables = jest.spyOn(datasource.client, 'fetchTables').mockResolvedValue(TABLES);
+const fetchTables = jest.spyOn(datasource.client, 'fetchTables').mockResolvedValue([{ name: 'hits' }]);
+const fetchTable = jest.spyOn(datasource.client, 'fetchTable').mockResolvedValue(HITS);
 const fetchTagValues = jest.spyOn(datasource.client, 'fetchTagValues').mockResolvedValue(['1', '2']);
 const variables = new VariableSupport(datasource);
 
@@ -42,7 +41,6 @@ test.each([
   [{ queryType: 'columns', database: 'plant-1', table: 'hits' }, ['CHAN', 'A']],
   [{ queryType: 'columns', database: 'plant-1', table: 'hits', columnKind: 'field' }, ['A']],
   [{ queryType: 'columns', database: 'plant-1', table: 'hits', columnKind: 'tag' }, ['CHAN']],
-  [{ queryType: 'columns', database: 'plant-1', table: 'other' }, []],
   [{ queryType: 'tagValues', database: 'plant-1', table: 'hits', column: 'CHAN' }, ['1', '2']],
 ] as Array<[Omit<VariableQuery, 'refId'>, string[]]>)('%j lists %j', async (query, values) => {
   expect(await run(query)).toEqual(values);
@@ -64,6 +62,7 @@ test.each([
 ] as Array<Omit<VariableQuery, 'refId'>>)('lists nothing and fetches nothing for %j', async (query) => {
   expect(await run(query)).toEqual([]);
   expect(fetchTables).not.toHaveBeenCalled();
+  expect(fetchTable).not.toHaveBeenCalled();
   expect(fetchTagValues).not.toHaveBeenCalled();
 });
 

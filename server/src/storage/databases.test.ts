@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { expect } from "vitest";
 import { generateToken, type TokenName } from "#auth.ts";
-import { DuplicateDatabaseError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { DuplicateDatabaseError, UnknownDatabaseError } from "#errors.ts";
 import { columnFrom } from "#test-utils.ts";
 import type { AttributeName, DatabaseName, DatabaseSelection, Table, TableName } from "#types.ts";
 import { createSqlClient, type Sql, type SqlClient } from "./client.ts";
@@ -9,13 +9,12 @@ import {
   createDatabase,
   deleteData,
   deleteDatabase,
-  deleteTable,
   listDatabases,
   lockDatabase,
   resetDatabase,
   type LockMode,
 } from "./databases.ts";
-import { readSchema } from "./tables.ts";
+import { deleteTable, getSchema } from "./tables.ts";
 import {
   batchOf,
   compressChunks,
@@ -146,7 +145,7 @@ test("reset clears tables and attributes", async ({ sql, database }) => {
 
   await resetDatabase(sql, database);
 
-  expect(await readSchema(sql, database)).toEqual({ tables: [], attributes: [] });
+  expect(await getSchema(sql, database)).toEqual({ tables: [], attributes: [] });
   // database and tokens survive
   expect(await listNames(sql)).toEqual([database]);
   expect((await listTokens(sql, { limit: 100 })).items.map((k) => k.name)).toEqual([
@@ -167,7 +166,7 @@ test("delete removes rows but keeps setup", async ({ sql, database }) => {
   await deleteData(sql, database);
 
   expect(await writeData(sql, database, rows)).toBe(1);
-  const { tables, attributes } = await readSchema(sql, database);
+  const { tables, attributes } = await getSchema(sql, database);
   expect(tables).not.toEqual([]);
   expect(attributes).not.toEqual([]);
 });
@@ -235,25 +234,6 @@ test.for([
   expect(orphans).toBe(0);
 });
 
-test("deleteTable removes one table and its data, keeping the attributes", async ({
-  sql,
-  database,
-}) => {
-  const other = "other" as TableName;
-  await createTable(sql, database, SENSORS_TABLE);
-  await createTable(sql, database, { name: other, columns: [columnFrom("A1")] });
-  await writeData(sql, database, batchOf(SENSORS, [1], { A1: [1], A2: [2] }));
-  await writeData(sql, database, batchOf(other, [1, 2, 3], { A1: [1, 2, 3] }));
-
-  await deleteTable(sql, database, SENSORS);
-
-  const { tables, attributes } = await readSchema(sql, database);
-  expect(tables.map((t) => t.name)).toEqual([other]);
-  expect(attributes.map((a) => a.name)).toEqual(["A1", "A2"]);
-  expect(await countPoints(sql)).toBe(3);
-  await expect(deleteTable(sql, database, SENSORS)).rejects.toThrow(UnknownTableError);
-});
-
 test.for([
   { op: "delete", run: deleteData, tables: 1 },
   { op: "reset", run: resetDatabase, tables: 0 },
@@ -261,7 +241,7 @@ test.for([
   await createTable(sql, database, SENSORS_TABLE);
   await run(sql, database);
   await run(sql, database);
-  expect((await readSchema(sql, database)).tables).toHaveLength(tables);
+  expect((await getSchema(sql, database)).tables).toHaveLength(tables);
 });
 
 /** "waits" if `mode` can't take the lock within 50ms. An uncontended lock never waits. */

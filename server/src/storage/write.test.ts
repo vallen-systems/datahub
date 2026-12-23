@@ -20,7 +20,7 @@ import {
 } from "#types.ts";
 import type { SqlClient } from "./client.ts";
 import { lockDatabase } from "./databases.ts";
-import { readSchema } from "./tables.ts";
+import { getSchema } from "./tables.ts";
 import { MAX_TAG_SETS } from "./tags.ts";
 import {
   batchOf,
@@ -63,7 +63,7 @@ test("a new table with a tag column and its rows, in one call", async ({ sql, da
     }),
   );
   expect(addedRows).toEqual(new Map([[SENSORS, 2]]));
-  expect(await readSchema(sql, database)).toEqual({
+  expect(await getSchema(sql, database)).toEqual({
     tables: [{ name: SENSORS, columns: [SITE, VALUE] }],
     attributes: [],
   });
@@ -82,7 +82,7 @@ test("columns name a table and an attribute added earlier in the plan", async ({
       addTableColumns: new Map([[SENSORS, [columnFrom(TEMP, "max")]]]),
     }),
   );
-  expect(await readSchema(sql, database)).toEqual({
+  expect(await getSchema(sql, database)).toEqual({
     tables: [{ name: SENSORS, columns: [columnFrom(TEMP), columnFrom(TEMP, "max")] }],
     attributes: [{ name: TEMP, type: "float32" }],
   });
@@ -203,7 +203,7 @@ test("an empty plan returns it and stores nothing", async ({ sql, database }) =>
   expect(plan).toEqual({ addRows: [], report: "nothing" });
   expect(addedRows).toEqual(new Map());
   expect(schemas).toEqual([{ tables: [], attributes: [] }]);
-  expect(await readSchema(sql, database)).toEqual({ tables: [], attributes: [] });
+  expect(await getSchema(sql, database)).toEqual({ tables: [], attributes: [] });
 });
 
 test("stored rows are skipped and only new ones counted, per table", async ({ sql, database }) => {
@@ -281,7 +281,7 @@ test("a throwing prepare rolls back and is rethrown unchanged", async ({ sql, da
   });
   await expect(writing).rejects.toBe(thrown);
   expect(runs).toBe(2);
-  expect(await readSchema(sql, database)).toEqual({ tables: [], attributes: [] });
+  expect(await getSchema(sql, database)).toEqual({ tables: [], attributes: [] });
   expect(await countPoints(sql)).toBe(0);
 });
 
@@ -331,7 +331,7 @@ test("two writers adding the same column both succeed", async ({ sql, database }
   });
   const added = (await writing).map(({ addedRows }) => addedRows.get(SENSORS));
   expect(added).toEqual(expect.arrayContaining([0, 1]));
-  expect((await readSchema(sql, database)).tables[0]!.columns).toEqual([VALUE]);
+  expect((await getSchema(sql, database)).tables[0]!.columns).toEqual([VALUE]);
 });
 
 const TS1 = Temporal.Instant.from("2020-01-01T12:00:00Z");

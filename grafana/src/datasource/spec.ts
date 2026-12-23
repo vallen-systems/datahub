@@ -80,33 +80,6 @@ export function aggregationOf(columns: Column[], name: string, fn: AggregateFn =
   return { column: name, fn: columns.find((c) => c.name === name)?.preAggregateFn ?? fn };
 }
 
-/** Re-point a spec at another table of its database, keeping only what the new table can answer. */
-export function withTable(spec: QuerySpec, table: string, to: Column[]): QuerySpec {
-  const find = (name: string, kind: Column['kind']) => to.find((c) => c.name === name && c.kind === kind);
-  const tags = Object.entries(spec.filters?.tags ?? {}).filter(([column]) => find(column, 'tag'));
-
-  return {
-    ...spec,
-    table,
-    filters: tags.length > 0 ? { tags: Object.fromEntries(tags) } : undefined,
-    dimensions: (spec.dimensions ?? []).flatMap((dim): Dimension[] => {
-      // Literal writes, so a key an older spec saved goes on the first edit.
-      if (dim.kind === 'time') {
-        return [{ kind: 'time' }];
-      }
-      if (!find(dim.column, dim.kind)) {
-        return [];
-      }
-      return dim.kind === 'tag'
-        ? [{ kind: 'tag', column: dim.column }]
-        : [{ kind: 'field', column: dim.column, buckets: dim.buckets }];
-    }),
-    aggregations: spec.aggregations.filter(
-      (agg) => isVariable(agg.column) || functionsOf(find(agg.column, 'field')).includes(agg.fn)
-    ),
-  };
-}
-
 export type Preset = {
   label: string;
   spec: QuerySpec;

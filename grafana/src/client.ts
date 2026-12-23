@@ -1,7 +1,7 @@
 import { getBackendSrv } from '@grafana/runtime';
 import { lastValueFrom } from 'rxjs';
 import type { ListOptions, Page } from '@server/types';
-import type { DatabaseInput, TableInput } from '@server/http/routes/databases/index.schema';
+import type { DatabaseInput, TableInput, TableSummaryInput } from '@server/http/routes/databases/index.schema';
 import type {
   CreateTokenRequestInput,
   CreateTokenResponseInput,
@@ -11,6 +11,7 @@ import { fetchAllPages } from './pagination';
 
 export type Database = DatabaseInput;
 export type Table = TableInput;
+export type TableSummary = TableSummaryInput;
 export type Token = TokenInput;
 export type CreatedToken = CreateTokenResponseInput;
 
@@ -30,7 +31,9 @@ export class DatahubClient {
 
   fetchCurrentToken = () => this.call<Token>('GET', path`tokens/self`);
   fetchDatabases = () => this.fetchList<Database>(path`databases`);
-  fetchTables = (database: string) => this.fetchList<Table>(path`databases/${database}/tables`);
+  fetchTables = (database: string) => this.fetchList<TableSummary>(path`databases/${database}/tables`);
+  fetchTable = (database: string, table: string) =>
+    this.call<Table>('GET', path`databases/${database}/tables/${table}`);
   fetchTagValues = (database: string, table: string, tag: string) =>
     this.fetchList<string>(path`databases/${database}/tables/${table}/tags/${tag}/values`);
   fetchTokens = () => this.fetchList<Token>(path`tokens`);

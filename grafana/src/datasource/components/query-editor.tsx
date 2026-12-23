@@ -3,6 +3,7 @@ import useAsync, { type AsyncState } from 'react-use/lib/useAsync';
 import type { PanelData, QueryEditorProps } from '@grafana/data';
 import { getTemplateSrv, isFetchError } from '@grafana/runtime';
 import { Alert, Box, Button, Combobox, Dropdown, Field, Icon, Menu, Stack, Text, Tooltip } from '@grafana/ui';
+import { useColumns } from '../../use-columns';
 import type { DataSource } from '../datasource';
 import { alertNotice } from '../format';
 import {
@@ -15,11 +16,10 @@ import {
   fieldOptions,
   presetsFor,
   usedColumns,
-  withTable,
   type Preset,
 } from '../spec';
-import type { Aggregation, Config, Dimension, Grid, PanelQuery } from '../types';
-import { variableOptions, withColumnVariables } from '../variables';
+import type { Aggregation, Config, Dimension, Grid, PanelQuery, QuerySpec } from '../types';
+import { resolveName, variableOptions, withColumnVariables } from '../variables';
 import { AddCombobox } from './add-combobox';
 import { AggregationRow } from './aggregation-row';
 import { DimensionRow } from './dimension-row';
@@ -76,17 +76,12 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const { database, table } = spec;
   const templateSrv = getTemplateSrv();
   const scopedVars = data?.request?.scopedVars;
-  /** The name a variable stands for; none while a variable stays unresolved, as the server rejects `$`. */
-  const resolve = (name?: string) => {
-    const resolved = name && templateSrv.replace(name, scopedVars);
-    return resolved && !resolved.includes('$') ? resolved : undefined;
-  };
-  const db = resolve(database);
-  const tbl = resolve(table);
+  const db = resolveName(database, scopedVars);
+  const tbl = resolveName(table, scopedVars);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
-  const columnsOf = (name?: string) => loaded(tables)?.find((t) => t.name === resolve(name))?.columns ?? [];
-  const columns = columnsOf(table);
+  const tableColumns = useColumns(datasource.client, db, tbl);
+  const columns = loaded(tableColumns) ?? [];
   const tagColumns = columns.filter((c) => c.kind === 'tag').map((c) => c.name);
   const tags = useAsync(
     async () =>
@@ -100,7 +95,6 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
     // Column names can't hold ','.
     [datasource, db, tbl, tagColumns.join(',')]
   );
-  const error = databases.error ?? tables.error ?? tags.error;
   const dimensionColumns = withColumnVariables(columns, scopedVars);
   const dimensions = spec.dimensions ?? [];
   const grids = resolvedGrids(data, query.refId);
@@ -111,6 +105,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
     onRunQuery();
   };
 
+  const reset = (next: Partial<QuerySpec>) => update({ spec: { ...emptySpec(), ...next }, view: undefined });
   const setDimensions = (next: Dimension[]) => update({ spec: { ...spec, dimensions: next } });
   const setAggregations = (next: Aggregation[]) => update({ spec: { ...spec, aggregations: next } });
   const hasTag = columns.some((c) => c.kind === 'tag');
@@ -128,16 +123,7 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
   const applyPreset = (preset: Preset) =>
     update({ spec: preset.spec, view: preset.format && { format: preset.format } });
 
-  const pickTable = (name: string) => {
-    const to = columnsOf(name);
-    const next = withTable(spec, name, withColumnVariables(to, scopedVars));
-    // Aggregations are required: seed a new query so the pick alone runs.
-    // A query the switch emptied stays empty, so the dropped work shows.
-    const seed = spec.aggregations.length === 0 && presetsFor(next, to).find((p) => p.label === 'Timeseries')?.spec;
-    update({
-      spec: seed ? { ...seed, dimensions: next.dimensions?.length ? next.dimensions : seed.dimensions } : next,
-    });
-  };
+  const error = databases.error ?? tables.error ?? tableColumns.error ?? tags.error;
 
   return (
     <>
@@ -170,9 +156,11 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                 ]}
                 loading={databases.loading}
                 value={database ?? null}
-                onChange={(opt) =>
-                  opt.value !== database && update({ spec: withTable({ ...spec, database: opt.value }, '', []) })
-                }
+                onChange={(opt) => {
+                  if (opt.value !== database) {
+                    reset({ database: opt.value });
+                  }
+                }}
                 placeholder="Select database"
               />
             </Field>
@@ -192,7 +180,11 @@ export function QueryEditor({ datasource, query, data, onChange, onRunQuery }: P
                 ]}
                 loading={tables.loading}
                 value={table ?? null}
-                onChange={(opt) => pickTable(opt.value)}
+                onChange={(opt) => {
+                  if (opt.value !== table) {
+                    reset({ database, table: opt.value });
+                  }
+                }}
                 placeholder="Select table"
                 disabled={!database}
               />

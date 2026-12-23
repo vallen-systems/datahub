@@ -82,6 +82,8 @@ export type Table = {
   columns: Column[];
 };
 
+export type TableSummary = Pick<Table, "name" | "title" | "description">;
+
 /** Display hints. A type alias so postgres.js accepts it as jsonb via its implicit index signature. */
 export type Display = {
   scale?: "lin" | "log";

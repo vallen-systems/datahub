@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { UnknownDatabaseError } from "#errors.ts";
+import { UnknownDatabaseError, UnknownTableError } from "#errors.ts";
 import { columnFrom, field, tag } from "#test-utils.ts";
 import type {
   Attribute,
@@ -10,8 +10,15 @@ import type {
   TableName,
 } from "#types.ts";
 import { isUniqueViolation, type Sql } from "./client.ts";
-import { listTables, readSchema } from "./tables.ts";
-import { createTable, fetchAllPages, test } from "./test-utils/index.ts";
+import { deleteTable, getSchema, getTable, listTables } from "./tables.ts";
+import {
+  batchOf,
+  countPoints,
+  createTable,
+  fetchAllPages,
+  test,
+  writeData,
+} from "./test-utils/index.ts";
 import { write } from "./write.ts";
 
 const SENSORS = "sensors" as TableName;
@@ -36,29 +43,25 @@ test("attributes list in name order, every field kept", async ({ sql, database }
     display: { scale: "lin", limits: [-10.0, 50.0], format: "%.1f" },
   };
   await write(sql, database, () => ({ addAttributes: [minimal, full] }));
-  expect((await readSchema(sql, database)).attributes).toEqual([full, minimal]);
+  expect((await getSchema(sql, database)).attributes).toEqual([full, minimal]);
 });
 
-// The third column shows the name is stored verbatim, not derived from the attribute.
-test("create and list in byte order", async ({ sql, database }) => {
-  // Created last, listed first: uppercase sorts before lowercase, and `_` between them.
-  const other: Table = { name: "Z" as TableName, columns: [] };
-  const underscored: Table = { name: "a_b" as TableName, columns: [] };
-  const sensors: Table = {
+test("list summaries in byte order", async ({ sql, database }) => {
+  await createTable(sql, database, {
     name: SENSORS,
     title: "Temperature sensor",
     description: "Measures temperature",
-    properties: ["indoor", "floor1"],
-    columns: [
-      columnFrom(TEMP1),
-      columnFrom(TEMP1, "min"),
-      { kind: "field", name: "temp" as ColumnName, type: "float32", attribute: VOLTAGE },
-    ],
-  };
-  await createTable(sql, database, sensors);
-  await createTable(sql, database, underscored);
-  await createTable(sql, database, other);
-  expect(await listAll(sql, database)).toEqual([other, underscored, sensors]);
+    properties: ["indoor"],
+    columns: [SITE, columnFrom(TEMP1)],
+  });
+  // Created last, listed first: uppercase sorts before lowercase, and `_` between them.
+  await createTable(sql, database, { name: "a_b" as TableName, columns: [] });
+  await createTable(sql, database, { name: "Z" as TableName, columns: [] });
+  expect(await listAll(sql, database)).toEqual([
+    { name: "Z" },
+    { name: "a_b" },
+    { name: SENSORS, title: "Temperature sensor", description: "Measures temperature" },
+  ]);
 });
 
 test("list is empty for a database without tables, an error for an unknown one", async ({
@@ -71,11 +74,51 @@ test("list is empty for a database without tables, an error for an unknown one",
   );
 });
 
+// The last column shows the name is stored verbatim, not derived from the attribute.
+test("get returns one table", async ({ sql, database }) => {
+  const sensors: Table = {
+    name: SENSORS,
+    title: "Sensors",
+    properties: ["indoor", "floor1"],
+    columns: [
+      SITE,
+      columnFrom(TEMP1),
+      columnFrom(TEMP1, "min"),
+      { kind: "field", name: "temp" as ColumnName, type: "float32", attribute: VOLTAGE },
+    ],
+  };
+  await createTable(sql, database, sensors);
+  await createTable(sql, database, { name: "other" as TableName, columns: [VALUE] });
+  expect(await getTable(sql, database, SENSORS)).toEqual(sensors);
+});
+
+test("deleteTable removes one table and its data, keeping the attributes", async ({
+  sql,
+  database,
+}) => {
+  const other = "other" as TableName;
+  await createTable(sql, database, {
+    name: SENSORS,
+    columns: [columnFrom("A1"), columnFrom("A2")],
+  });
+  await createTable(sql, database, { name: other, columns: [columnFrom("A1")] });
+  await writeData(sql, database, batchOf(SENSORS, [1], { A1: [1], A2: [2] }));
+  await writeData(sql, database, batchOf(other, [1, 2, 3], { A1: [1, 2, 3] }));
+
+  await deleteTable(sql, database, SENSORS);
+
+  const { tables, attributes } = await getSchema(sql, database);
+  expect(tables.map((t) => t.name)).toEqual([other]);
+  expect(attributes.map((a) => a.name)).toEqual(["A1", "A2"]);
+  expect(await countPoints(sql)).toBe(3);
+  await expect(deleteTable(sql, database, SENSORS)).rejects.toThrow(UnknownTableError);
+});
+
 // The null has to survive the int8[] cast and the jsonb read-back.
 test("column without an attribute is stored unlinked", async ({ sql, database }) => {
   const columns = [columnFrom(TEMP1), ADHOC, columnFrom(VOLTAGE)];
   await createTable(sql, database, { name: SENSORS, columns });
-  const [table] = (await readSchema(sql, database)).tables;
+  const [table] = (await getSchema(sql, database)).tables;
   expect(table!.columns).toEqual(columns);
 });
 
@@ -104,7 +147,7 @@ test("columns come back in declaration order, tags among them", async ({ sql, da
   await write(sql, database, () => ({
     addTableColumns: new Map([[SENSORS, [columnFrom(TEMP1, "min"), ADHOC]]]),
   }));
-  expect((await readSchema(sql, database)).tables[0]!.columns).toEqual([
+  expect((await getSchema(sql, database)).tables[0]!.columns).toEqual([
     columnFrom(VOLTAGE),
     SITE,
     columnFrom(TEMP1),
@@ -121,7 +164,7 @@ test("unit and description are stored trimmed, empty as absent", async ({ sql, d
       { ...SITE, description: "Site " },
     ],
   });
-  expect((await readSchema(sql, database)).tables[0]!.columns).toEqual([
+  expect((await getSchema(sql, database)).tables[0]!.columns).toEqual([
     { ...VALUE, unit: "°C" },
     { ...SITE, description: "Site" },
   ]);

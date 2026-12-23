@@ -2,6 +2,7 @@ import React, { useId } from 'react';
 import useAsync from 'react-use/lib/useAsync';
 import type { QueryEditorProps } from '@grafana/data';
 import { Combobox, Field, RadioButtonGroup, Stack } from '@grafana/ui';
+import { useColumns } from '../../use-columns';
 import type { DataSource } from '../datasource';
 import type { Column, Config, PanelQuery, VariableQuery } from '../types';
 import { resolveName, variableOptions } from '../variables';
@@ -36,9 +37,8 @@ export function VariableQueryEditor({ datasource, query, onChange }: Props) {
   const tbl = resolveName(table);
   const databases = useAsync(() => datasource.client.fetchDatabases(), [datasource]);
   const tables = useAsync(() => (db ? datasource.client.fetchTables(db) : Promise.resolve([])), [datasource, db]);
-  const tagColumns = loaded(tables)
-    ?.find((t) => t.name === tbl)
-    ?.columns.filter((c) => c.kind === 'tag');
+  const columns = useColumns(datasource.client, db, tbl);
+  const tagColumns = loaded(columns)?.filter((c) => c.kind === 'tag');
   const id = useId();
 
   return (
@@ -100,7 +100,7 @@ export function VariableQueryEditor({ datasource, query, onChange }: Props) {
             id={`${id}-column`}
             width={WIDTH}
             options={nameOptions(tagColumns ?? [])}
-            loading={tables.loading}
+            loading={columns.loading}
             value={query.column ?? null}
             onChange={(opt) => onChange({ ...query, column: opt.value })}
             placeholder="Select column"
@@ -109,7 +109,7 @@ export function VariableQueryEditor({ datasource, query, onChange }: Props) {
         </Field>
       )}
 
-      <RequestErrorAlert error={databases.error ?? tables.error} />
+      <RequestErrorAlert error={databases.error ?? tables.error ?? columns.error} />
     </Stack>
   );
 }

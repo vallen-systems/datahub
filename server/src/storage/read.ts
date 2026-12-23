@@ -9,7 +9,6 @@ import type {
   Microseconds,
   Milliseconds,
   TableName,
-  TagSet,
 } from "#types.ts";
 import {
   isStatementTimeout,
@@ -21,6 +20,7 @@ import {
 import type { Aggregation, TimeRange } from "./query/types.ts";
 import { aggregateExpr, epochMicrosExpr, timeBucketExpr } from "./sql.ts";
 import { requireColumn, requireTable, type ResolvedTable } from "./tables.ts";
+import { matchTagSets } from "./tags.ts";
 import type { ColumnId, TagSetId } from "./types.ts";
 
 type ReadTarget = { database: DatabaseName; table: TableName; range: TimeRange };
@@ -59,6 +59,9 @@ type ScanRow = [EpochMicroseconds, TagSetId, ...(number | null)[]];
 /** One data row, before pivoting. */
 type Point = [EpochMicroseconds, TagSetId, ColumnId, number];
 
+/** Batched rows. */
+type Scan = { columns: Column[]; rows: AsyncIterable<ScanRow[]> };
+
 /**
  * Joins each time's points into one row per tag set; `valueIndex` gives each column's index.
  * A batch's last time may go on in the next, so its rows wait for that.
@@ -93,12 +96,9 @@ async function* pivoted(
   if (ready.length > 0) yield ready;
 }
 
-/** Batched rows. */
-type Scan = { columns: Column[]; rows: AsyncIterable<ScanRow[]> };
-
 async function rawScan(sql: Sql, table: ResolvedTable, query: RawRead): Promise<Scan> {
   const fields =
-    query.select?.map((name) => requireColumn(table, query.table, name, "field")) ??
+    query.select?.map((name) => requireColumn(table, name, "field")) ??
     [...table.columns.values()].filter(({ column }) => column.kind === "field");
   const valueIndex = new Map(fields.map((f, i) => [f.columnId, 2 + i]));
   const points = sql`
@@ -123,7 +123,7 @@ async function aggregatedScan(
   query: AggregatedRead,
 ): Promise<Scan> {
   const selected = query.select.map(({ fn, column: name }) => {
-    const { column, columnId } = requireColumn(table, query.table, name, "field");
+    const { column, columnId } = requireColumn(table, name, "field");
     // Interpolated: an integer cannot inject.
     assert(Number.isSafeInteger(columnId), `Invalid column id: ${columnId}`);
     const expr = aggregateExpr(
@@ -176,9 +176,7 @@ async function readBatches(
       ? await aggregatedScan(sql, table, query)
       : await rawScan(sql, table, query);
 
-  const tagSets = await sql<{ id: TagSetId; tags: TagSet }[]>`
-    SELECT id, tags FROM tag_sets WHERE table_id = ${table.tableId}
-  `;
+  const tagSets = await matchTagSets(sql, table.tableId, {});
   const tagValues = new Map(
     tagSets.map((set) => [set.id, tags.map(({ column }) => set.tags[column.name] ?? null)]),
   );

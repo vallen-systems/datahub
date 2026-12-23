@@ -31,6 +31,7 @@ import {
   ListTablesResponseSchema,
   ListTagValuesResponseSchema,
   TableParamsSchema,
+  TableSchema,
 } from "./index.schema.ts";
 
 export type DatabasesPort = AuthPort &
@@ -39,6 +40,7 @@ export type DatabasesPort = AuthPort &
     | "createDatabase"
     | "deleteDatabase"
     | "deleteTable"
+    | "getTable"
     | "listTables"
     | "listTagValues"
     | "read"
@@ -156,9 +158,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTables",
       tags: ["databases"],
       summary: "List the tables",
+      description: "Summaries only, without columns: call `getTable` for a table's columns.",
       request: { params: DatabaseParamsSchema, query: ListOptionsSchema },
       responses: {
-        200: jsonContent(ListTablesResponseSchema, "A page of the tables and their columns."),
+        200: jsonContent(ListTablesResponseSchema, "A page of the table summaries."),
         404: UNKNOWN_DATABASE,
       },
       [MCP_TOOL]: { readOnlyHint: true },
@@ -170,6 +173,32 @@ export function createDatabasesRoute(storage: DatabasesPort) {
         return c.json(z.encode(ListTablesResponseSchema, page), 200);
       } catch (err) {
         throw asHttpError(err, { 404: [UnknownDatabaseError] });
+      }
+    },
+  );
+
+  router.openapi(
+    createOperation(readDatabases, {
+      method: "get",
+      path: "/{database}/tables/{table}",
+      operationId: "getTable",
+      tags: ["databases"],
+      summary: "Get a table",
+      description: "The table with its tag and field columns.",
+      request: { params: TableParamsSchema },
+      responses: {
+        200: jsonContent(TableSchema, "The table and its columns."),
+        404: UNKNOWN_TABLE,
+      },
+      [MCP_TOOL]: { readOnlyHint: true },
+    }),
+    async (c) => {
+      const { database: requested, table } = c.req.valid("param");
+      const database = requireDatabase(c, requested);
+      try {
+        return c.json(z.encode(TableSchema, await storage.getTable(database, table)), 200);
+      } catch (err) {
+        throw asHttpError(err, { 404: [UnknownDatabaseError, UnknownTableError] });
       }
     },
   );
@@ -208,8 +237,10 @@ export function createDatabasesRoute(storage: DatabasesPort) {
       operationId: "listTagValues",
       tags: ["databases"],
       summary: "List a tag's values",
-      description:
-        "The distinct values of one tag column, in byte order. A field column returns 404.",
+      description: dedent`
+        The distinct values of one tag column, in byte order: about 1000 at most, as a table holds
+        about 1000 tag sets. A field column returns 404.
+      `,
       request: { params: TagParamsSchema, query: ListOptionsSchema },
       responses: {
         200: jsonContent(ListTagValuesResponseSchema, "A page of the tag's values."),

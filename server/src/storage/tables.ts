@@ -13,26 +13,19 @@ import type {
   Page,
   Table,
   TableName,
+  TableSummary,
 } from "#types.ts";
-import type { Sql } from "./client.ts";
+import type { Sql, SqlClient } from "./client.ts";
 import { keyset, toPage } from "./cursor.ts";
-import { databaseId, requireDatabase } from "./databases.ts";
+import { databaseId, deletePoints, lockDatabase, requireDatabase } from "./databases.ts";
 import type { ColumnId, Schema, TableId } from "./types.ts";
 
 export type ResolvedColumn = { column: Column; columnId: ColumnId };
-export type ResolvedTable = { tableId: TableId; columns: Map<ColumnName, ResolvedColumn> };
-
-export function requireColumn<K extends Column["kind"]>(
-  table: ResolvedTable,
-  tableName: TableName,
-  name: ColumnName,
-  kind: K,
-): ResolvedColumn & { column: Extract<Column, { kind: K }> } {
-  const resolved = table.columns.get(name);
-  if (!resolved) throw new UnknownColumnError(tableName, name);
-  if (resolved.column.kind !== kind) throw new ColumnKindError(tableName, name, kind);
-  return resolved as ResolvedColumn & { column: Extract<Column, { kind: K }> };
-}
+export type ResolvedTable = {
+  tableId: TableId;
+  table: Table;
+  columns: Map<ColumnName, ResolvedColumn>;
+};
 
 type ColumnRow = {
   id: ColumnId;
@@ -76,13 +69,24 @@ function toColumn(row: ColumnRow): Column {
       };
 }
 
-function toTable(row: TableRow): Table {
+function toSummary(row: Pick<TableRow, "name" | "title" | "description">): TableSummary {
   return {
     name: row.name,
     title: row.title ?? undefined,
     description: row.description ?? undefined,
-    properties: row.properties ?? undefined,
-    columns: row.columns.map(toColumn),
+  };
+}
+
+function toResolved(row: TableRow): ResolvedTable {
+  const columns = row.columns.map((c) => ({ column: toColumn(c), columnId: c.id }));
+  return {
+    tableId: row.id,
+    table: {
+      ...toSummary(row),
+      properties: row.properties ?? undefined,
+      columns: columns.map(({ column }) => column),
+    },
+    columns: new Map(columns.map((c) => [c.column.name, c])),
   };
 }
 
@@ -96,16 +100,12 @@ function toAttribute(row: AttributeRow): Attribute {
   };
 }
 
-/**
- * The database's tables in name order, or just `tables`, or one page of a `list`, with their
- * columns in declaration order.
- */
+/** The database's tables in name order, or just `tables`, with their columns in declaration order. */
 function selectTables(
   sql: Sql,
   database: DatabaseName,
-  { tables, list }: { tables?: TableName[]; list?: ListOptions } = {},
+  tables?: TableName[],
 ): PendingQuery<TableRow[]> {
-  const { after, limit } = keyset(sql, sql`t.name`, list);
   return sql<TableRow[]>`
     SELECT
       t.id,
@@ -137,9 +137,7 @@ function selectTables(
     FROM tables t
     WHERE t.database_id = ${databaseId(sql, database)}
       ${tables === undefined ? sql`` : sql`AND t.name = ANY(${tables}::text[])`}
-      AND ${after}
     ORDER BY t.name
-    ${limit}
   `;
 }
 
@@ -157,23 +155,33 @@ function selectAttributes(sql: Sql, database: DatabaseName): PendingQuery<Attrib
  * The whole database, no lock; an unknown database reads as empty. Tables are read before
  * attributes on one connection, so every column's attribute is in the read.
  */
-export async function readSchema(sql: Sql, database: DatabaseName): Promise<Schema> {
+export async function getSchema(sql: Sql, database: DatabaseName): Promise<Schema> {
   const [tableRows, attributeRows] = await sql.batch([
     selectTables(sql, database),
     selectAttributes(sql, database),
   ]);
-  return { tables: tableRows.map(toTable), attributes: attributeRows.map(toAttribute) };
+  return {
+    tables: tableRows.map((row) => toResolved(row).table),
+    attributes: attributeRows.map(toAttribute),
+  };
 }
 
-/** A page of the database's tables in name order. */
+/** A page of the database's tables in name order, without their columns. */
 export async function listTables(
   sql: Sql,
   database: DatabaseName,
   options: ListOptions,
-): Promise<Page<Table>> {
-  const rows = await selectTables(sql, database, { list: options });
+): Promise<Page<TableSummary>> {
+  const { after, limit } = keyset(sql, sql`name`, options);
+  const rows = await sql<Pick<TableRow, "name" | "title" | "description">[]>`
+    SELECT name, title, description
+    FROM tables
+    WHERE database_id = ${databaseId(sql, database)} AND ${after}
+    ORDER BY name
+    ${limit}
+  `;
   if (rows.length === 0) await requireDatabase(sql, database);
-  return toPage(rows.map(toTable), options.limit, (table) => table.name);
+  return toPage(rows.map(toSummary), options.limit, (table) => table.name);
 }
 
 /** Those of `tables` that exist, by name. */
@@ -183,16 +191,8 @@ export async function resolveTables(
   tables: TableName[],
 ): Promise<Map<TableName, ResolvedTable>> {
   if (tables.length === 0) return new Map();
-  const rows = await selectTables(sql, database, { tables });
-  return new Map(
-    rows.map((row) => [
-      row.name,
-      {
-        tableId: row.id,
-        columns: new Map(row.columns.map((c) => [c.name, { column: toColumn(c), columnId: c.id }])),
-      },
-    ]),
-  );
+  const rows = await selectTables(sql, database, tables);
+  return new Map(rows.map((row) => [row.name, toResolved(row)]));
 }
 
 /** Throws `UnknownTableError`, or `UnknownDatabaseError` for an unknown database. */
@@ -205,4 +205,36 @@ export async function requireTable(
   if (resolved) return resolved;
   await requireDatabase(sql, database);
   throw new UnknownTableError(table);
+}
+
+export function requireColumn<K extends Column["kind"]>(
+  { table, columns }: ResolvedTable,
+  name: ColumnName,
+  kind: K,
+): ResolvedColumn & { column: Extract<Column, { kind: K }> } {
+  const resolved = columns.get(name);
+  if (!resolved) throw new UnknownColumnError(table.name, name);
+  if (resolved.column.kind !== kind) throw new ColumnKindError(table.name, name, kind);
+  return resolved as ResolvedColumn & { column: Extract<Column, { kind: K }> };
+}
+
+export async function getTable(sql: Sql, database: DatabaseName, table: TableName): Promise<Table> {
+  return (await requireTable(sql, database, table)).table;
+}
+
+/** Cascades to its columns and tag sets; attributes stay. */
+export async function deleteTable(
+  sql: SqlClient,
+  database: DatabaseName,
+  table: TableName,
+): Promise<void> {
+  await sql.begin(async (tx) => {
+    await lockDatabase(tx, database, "delete");
+    await deletePoints(tx, database, table);
+    const rows = await tx`
+      DELETE FROM tables WHERE database_id = ${databaseId(tx, database)} AND name = ${table}
+      RETURNING id
+    `;
+    if (rows.length === 0) throw new UnknownTableError(table);
+  });
 }

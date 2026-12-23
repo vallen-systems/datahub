@@ -2,15 +2,25 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryEditor } from './query-editor';
 import { DimensionRow } from './dimension-row';
+import type { Table } from '../../client';
 import type { DataSource } from '../datasource';
+import { emptySpec } from '../spec';
 import { stubVariables } from '../variables.stub';
 import type { Dimension, Grid, PanelQuery } from '../types';
 
-function makeDataSource(): DataSource {
+/** A data source whose database holds these tables. */
+function makeDataSource(tables: Table[] = []): DataSource {
   return {
     client: {
       fetchDatabases: jest.fn().mockResolvedValue([]),
-      fetchTables: jest.fn().mockResolvedValue([]),
+      fetchTables: jest.fn().mockResolvedValue(tables.map(({ columns: _columns, ...summary }) => summary)),
+      fetchTable: jest.fn().mockImplementation(async (_db: string, name: string) => {
+        const table = tables.find((t) => t.name === name);
+        if (!table) {
+          throw new Error(`Unknown table: ${name}`);
+        }
+        return table;
+      }),
       fetchTagValues: jest.fn().mockResolvedValue([]),
     },
   } as unknown as DataSource;
@@ -52,9 +62,8 @@ describe('QueryEditor', () => {
     expect(screen.getByRole('button', { name: /Presets/ })).toBeInTheDocument();
   });
 
-  test("reads a saved query's columns from the table listing", async () => {
-    const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+  test("reads a saved query's columns from its table", async () => {
+    const datasource = makeDataSource([
       { name: 'engine', title: 'Engine', columns: [{ name: 'TEMP', kind: 'field', type: 'float64' }] },
     ]);
     const { getByRole } = render(
@@ -63,10 +72,19 @@ describe('QueryEditor', () => {
     await waitFor(() => expect(getByRole('button', { name: /Presets/ })).toBeEnabled());
   });
 
+  test('fetches no columns for a multi-value table variable', async () => {
+    stubVariables({ tables: ['engine', 'pump'] });
+    const datasource = makeDataSource();
+    const query = { ...QUERY, spec: { ...QUERY.spec, table: '$tables' } };
+    await act(async () => {
+      render(<QueryEditor datasource={datasource} query={query} onChange={jest.fn()} onRunQuery={jest.fn()} />);
+    });
+    expect(datasource.client.fetchTable).not.toHaveBeenCalled();
+  });
+
   describe('filters', () => {
     const renderFiltered = async (filters?: { sensor: string }) => {
-      const datasource = makeDataSource();
-      (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+      const datasource = makeDataSource([
         {
           name: 'engine',
           title: 'Engine',
@@ -105,8 +123,7 @@ describe('QueryEditor', () => {
 
   test.each(['RPM', '$fields', '$tag'])('appends avg of %s picked in the trailing combobox', async (picked) => {
     stubVariables({ fields: ['RPM', 'TEMP'], tag: 'sensor' });
-    const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+    const datasource = makeDataSource([
       {
         name: 'engine',
         title: 'Engine',
@@ -144,75 +161,31 @@ describe('QueryEditor', () => {
     expect(onChange.mock.calls[0][0].spec.aggregations).toEqual([{ column: '$tag', fn: 'min' }]);
   });
 
-  describe('picking a table', () => {
-    const SENSOR = { name: 'sensor', kind: 'tag', type: 'string' };
-    const pickTable = async (query: PanelQuery, table: string) => {
-      const datasource = makeDataSource();
-      (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
-        { name: 'engine', title: 'Engine', columns: [SENSOR, { name: 'TEMP', kind: 'field', type: 'float64' }] },
-        { name: 'pump', title: 'Pump', columns: [SENSOR, { name: 'RPM', kind: 'field', type: 'float64' }] },
-      ]);
-      const onChange = jest.fn();
-      await act(async () => {
-        render(<QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />);
-      });
-      choose(screen.getByRole('combobox', { name: 'Table' }), table);
-      await waitFor(() => expect(onChange).toHaveBeenCalled());
-      return onChange.mock.calls[0][0].spec;
+  test('starts a fresh query on the picked table', async () => {
+    const datasource = makeDataSource([
+      { name: 'engine', columns: [] },
+      { name: 'pump', columns: [] },
+    ]);
+    const onChange = jest.fn();
+    const query: PanelQuery = {
+      ...QUERY,
+      spec: { ...QUERY.spec, filters: { tags: { sensor: 's1' } } },
+      view: { format: 'heatmap' },
     };
-
-    test('seeds a new query with a time dimension and avg of the first field', async () => {
-      const fresh: PanelQuery = {
-        refId: 'A',
-        spec: { version: 1, database: 'plant-1', dimensions: [], aggregations: [] },
-      };
-      expect(await pickTable(fresh, 'engine')).toEqual({
-        version: 1,
-        database: 'plant-1',
-        table: 'engine',
-        dimensions: [{ kind: 'time' }],
-        aggregations: [{ column: 'TEMP', fn: 'avg' }],
-      });
+    await act(async () => {
+      render(<QueryEditor datasource={datasource} query={query} onChange={onChange} onRunQuery={jest.fn()} />);
     });
-
-    test('leaves the aggregations a switch dropped empty, not reseeded', async () => {
-      expect(await pickTable(QUERY, 'pump')).toMatchObject({
-        table: 'pump',
-        dimensions: [{ kind: 'time' }],
-        aggregations: [],
-      });
-    });
-
-    test('keeps the spec when picking a variable that resolves to the same table', async () => {
-      stubVariables(VARIABLES);
-      expect(await pickTable(QUERY, '$table')).toEqual({ ...QUERY.spec, table: '$table' });
-    });
-
-    test('keeps a variable column the new table also resolves', async () => {
-      stubVariables(VARIABLES);
-      const grouped: PanelQuery = {
-        refId: 'A',
-        spec: { ...QUERY.spec, dimensions: [{ kind: 'tag', column: '$tag' }] },
-      };
-      expect((await pickTable(grouped, 'pump')).dimensions).toEqual([{ kind: 'tag', column: '$tag' }]);
-    });
-
-    test('keeps the dimensions a seeded query carries over', async () => {
-      const grouped: PanelQuery = {
-        refId: 'A',
-        spec: { ...QUERY.spec, dimensions: [{ kind: 'tag', column: 'sensor' }], aggregations: [] },
-      };
-      expect(await pickTable(grouped, 'pump')).toMatchObject({
-        dimensions: [{ kind: 'tag', column: 'sensor' }],
-        aggregations: [{ column: 'RPM', fn: 'avg' }],
-      });
+    choose(screen.getByRole('combobox', { name: 'Table' }), 'pump');
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls[0][0]).toMatchObject({
+      spec: { ...emptySpec(), database: 'plant-1', table: 'pump' },
+      view: undefined,
     });
   });
 
   test('adds a variable dimension with the kind of the column it resolves to', async () => {
     stubVariables(VARIABLES);
-    const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockResolvedValue([
+    const datasource = makeDataSource([
       { name: 'engine', title: 'Engine', columns: [{ name: 'sensor', kind: 'tag', type: 'string' }] },
     ]);
     const onChange = jest.fn();
@@ -224,17 +197,17 @@ describe('QueryEditor', () => {
     expect(onChange.mock.calls[0][0].spec.dimensions).toEqual([{ kind: 'time' }, { kind: 'tag', column: '$tag' }]);
   });
 
-  test("shows the server's problem detail when the tables fail to load", async () => {
+  test("shows the server's problem detail when the table fails to load", async () => {
     const datasource = makeDataSource();
-    (datasource.client.fetchTables as jest.Mock).mockRejectedValue({
-      status: 502,
-      statusText: 'Bad Gateway',
-      data: { detail: 'server unreachable' },
+    (datasource.client.fetchTable as jest.Mock).mockRejectedValue({
+      status: 404,
+      statusText: 'Not Found',
+      data: { detail: 'Unknown table: engine' },
     });
     const { findByText } = render(
       <QueryEditor datasource={datasource} query={QUERY} onChange={jest.fn()} onRunQuery={jest.fn()} />
     );
-    expect(await findByText('server unreachable')).toBeInTheDocument();
+    expect(await findByText('Unknown table: engine')).toBeInTheDocument();
   });
 });
 

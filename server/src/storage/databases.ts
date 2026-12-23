@@ -1,4 +1,4 @@
-import { DuplicateDatabaseError, UnknownDatabaseError, UnknownTableError } from "#errors.ts";
+import { DuplicateDatabaseError, UnknownDatabaseError } from "#errors.ts";
 import type {
   Database,
   DatabaseName,
@@ -25,37 +25,6 @@ export function databaseId(sql: Sql, name: DatabaseName) {
 export async function requireDatabase(sql: Sql, name: DatabaseName): Promise<void> {
   const [db] = await sql`SELECT FROM databases WHERE name = ${name}`;
   if (!db) throw new UnknownDatabaseError(name);
-}
-
-export async function listDatabases(
-  sql: Sql,
-  names: DatabaseSelection,
-  options: ListOptions,
-): Promise<Page<Database>> {
-  const { after, limit } = keyset(sql, sql`name`, options);
-  const rows = await sql<Database[]>`
-    SELECT name, created_at AS "createdAt"
-    FROM databases
-    WHERE ${after}
-    ${names === "*" ? sql`` : sql`AND name = ANY (${names}::text[])`}
-    ORDER BY name
-    ${limit}
-  `;
-  return toPage(rows, options.limit, (database) => database.name);
-}
-
-export async function createDatabase(sql: Sql, name: DatabaseName): Promise<Database> {
-  try {
-    return single(
-      await sql<Database[]>`
-        INSERT INTO databases (name) VALUES (${name})
-        RETURNING name, created_at AS "createdAt"
-      `,
-    );
-  } catch (err) {
-    if (isUniqueViolation(err)) throw new DuplicateDatabaseError(name);
-    throw err;
-  }
 }
 
 export type LockMode = "write" | "schema" | "delete";
@@ -90,11 +59,42 @@ export async function lockDatabase(
   if (rows.length === 0) throw new UnknownDatabaseError(database);
 }
 
+export async function listDatabases(
+  sql: Sql,
+  names: DatabaseSelection,
+  options: ListOptions,
+): Promise<Page<Database>> {
+  const { after, limit } = keyset(sql, sql`name`, options);
+  const rows = await sql<Database[]>`
+    SELECT name, created_at AS "createdAt"
+    FROM databases
+    WHERE ${after}
+    ${names === "*" ? sql`` : sql`AND name = ANY (${names}::text[])`}
+    ORDER BY name
+    ${limit}
+  `;
+  return toPage(rows, options.limit, (database) => database.name);
+}
+
+export async function createDatabase(sql: Sql, name: DatabaseName): Promise<Database> {
+  try {
+    return single(
+      await sql<Database[]>`
+        INSERT INTO databases (name) VALUES (${name})
+        RETURNING name, created_at AS "createdAt"
+      `,
+    );
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new DuplicateDatabaseError(name);
+    throw err;
+  }
+}
+
 /**
  * Bound ids, not a subquery, so the columnstore drops whole batches instead of decompressing.
  * Generic plans need TimescaleDB 2.29+: https://github.com/timescale/timescaledb/issues/9916
  */
-async function deletePoints(
+export async function deletePoints(
   tx: TransactionSql,
   database: DatabaseName,
   table?: TableName,
@@ -128,23 +128,6 @@ export async function deleteData(sql: SqlClient, database: DatabaseName): Promis
       DELETE FROM tag_sets
       WHERE table_id IN (SELECT id FROM tables WHERE database_id = ${databaseId(tx, database)})
     `;
-  });
-}
-
-/** Cascades to its columns and tag sets; attributes stay. */
-export async function deleteTable(
-  sql: SqlClient,
-  database: DatabaseName,
-  table: TableName,
-): Promise<void> {
-  await sql.begin(async (tx) => {
-    await lockDatabase(tx, database, "delete");
-    await deletePoints(tx, database, table);
-    const rows = await tx`
-      DELETE FROM tables WHERE database_id = ${databaseId(tx, database)} AND name = ${table}
-      RETURNING id
-    `;
-    if (rows.length === 0) throw new UnknownTableError(table);
   });
 }
 

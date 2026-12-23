@@ -4,7 +4,7 @@ The **Vallen DataHub** data source queries DataHub from dashboards, Explore, var
 
 ## Build a query
 
-Pick the **Vallen DataHub** data source in Explore or a dashboard panel, then a **Database** and **Table**. For ready-made panels, import the [demo dashboards](../../../demo/README.md#dashboards).
+Pick the **Vallen DataHub** data source in Explore or a dashboard panel, then a **Database** and **Table**. Picking another database or table starts a new query. For ready-made panels, import the [demo dashboards](../../../demo/README.md#dashboards).
 
 ![The Vallen DataHub query editor in Grafana Explore with database, table, filters, aggregations, dimensions and format](../../images/grafana-query-editor.png)
 

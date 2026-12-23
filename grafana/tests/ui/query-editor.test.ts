@@ -18,9 +18,11 @@ test('builds a query from the loaded databases, tables, columns and tag values',
 
   await pick(editor.getByRole('combobox', { name: 'Database' }), SEED.database);
   await pick(editor.getByRole('combobox', { name: 'Table' }), SEED.table);
+  await editor.getByRole('button', { name: /Presets/ }).click();
+  await page.getByRole('menuitem', { name: 'Timeseries', exact: true }).click();
   await choose(editor.getByRole('combobox', { name: 'CHAN' }), '2');
 
-  // The table pick seeds a time dimension and avg(A). A section's trailing picker adds a row and empties again.
+  // Timeseries is a time dimension and avg(A). A section's trailing picker adds a row and empties again.
   await choose(editor.getByPlaceholder('+ Dimension'), 'A');
   const width = editor.getByRole('spinbutton', { name: 'Dimension 2 bucket width' });
   await width.fill('10');

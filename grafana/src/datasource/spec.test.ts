@@ -1,4 +1,4 @@
-import { aggregationOf, canAdd, presetsFor, withTable } from './spec';
+import { aggregationOf, canAdd, presetsFor } from './spec';
 import type { Column, Dimension, QuerySpec } from './types';
 
 const spec = (over: Partial<QuerySpec> = {}): QuerySpec => ({
@@ -29,61 +29,6 @@ describe('canAdd', () => {
 
   test('keeps admitting tags, which the column list bounds', () => {
     expect(canAdd([TIME, field('rpm'), tag('sensor')], 'tag')).toBe(true);
-  });
-});
-
-describe('withTable', () => {
-  const old: Column[] = [
-    { name: 'TEMP', kind: 'field', type: 'float64' },
-    { name: 'HITS', kind: 'field', type: 'float64' },
-    { name: 'sensor', kind: 'tag', type: 'string' },
-  ];
-  const rawOnly: Column[] = [{ name: 'TEMP', kind: 'field', type: 'float64' }];
-  const storedOnly: Column[] = [{ name: 'min(TEMP)', kind: 'field', type: 'float64', preAggregateFn: 'min' }];
-  const switched = (query: QuerySpec, to: Column[]) => withTable(query, 'turbine', to);
-
-  test('re-binds the spec and keeps what the new table answers', () => {
-    const query = spec({
-      dimensions: [TIME, field('TEMP'), tag('sensor')],
-      aggregations: [{ column: 'HITS', fn: 'avg' }],
-      filters: { tags: { sensor: 's1' } },
-    });
-
-    const result = switched(query, old);
-
-    expect(result.table).toBe('turbine');
-    expect(result.dimensions).toEqual([TIME, field('TEMP'), tag('sensor')]);
-    expect(result.aggregations).toEqual([{ column: 'HITS', fn: 'avg' }]);
-    expect(result.filters).toEqual({ tags: { sensor: 's1' } });
-  });
-
-  test('drops whatever names a column the new table lacks', () => {
-    const query = spec({
-      dimensions: [TIME, field('min(TEMP)'), tag('sensor')],
-      aggregations: [{ column: 'HITS', fn: 'avg' }],
-      filters: { tags: { sensor: 's1' } },
-    });
-    const result = switched(query, rawOnly);
-    expect(result.dimensions).toEqual([TIME]);
-    expect(result.aggregations).toEqual([]);
-    expect(result.filters).toBeUndefined();
-  });
-
-  test('keeps a variable aggregation, which the server checks', () => {
-    const query = spec({ aggregations: [{ column: '$fields', fn: 'max' }] });
-    expect(switched(query, rawOnly).aggregations).toEqual([{ column: '$fields', fn: 'max' }]);
-  });
-
-  test('drops an aggregation a pre-aggregated column cannot answer', () => {
-    const query = spec({ aggregations: [{ column: 'min(TEMP)', fn: 'max' }] });
-    expect(switched(query, storedOnly).aggregations).toEqual([]);
-  });
-
-  test('drops a field reference the new table lists as a tag', () => {
-    const query = spec({ dimensions: [field('CHAN')], aggregations: [{ column: 'CHAN', fn: 'max' }] });
-    const result = switched(query, [{ name: 'CHAN', kind: 'tag', type: 'string' }]);
-    expect(result.dimensions).toEqual([]);
-    expect(result.aggregations).toEqual([]);
   });
 });
 

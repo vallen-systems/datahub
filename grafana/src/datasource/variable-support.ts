@@ -46,8 +46,7 @@ export class VariableSupport extends CustomVariableSupport<DataSource, VariableQ
         if (!database || !table) {
           return [];
         }
-        const columns =
-          (await this.datasource.client.fetchTables(database)).find((t) => t.name === table)?.columns ?? [];
+        const { columns } = await this.datasource.client.fetchTable(database, table);
         return columns.filter((c) => !query.columnKind || c.kind === query.columnKind).map((c) => c.name);
       }
       case 'tagValues': {

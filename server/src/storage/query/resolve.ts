@@ -107,7 +107,7 @@ export async function resolveQuery(
   const filtered = Object.keys(query.filters.tags).length > 0;
   const table = await requireTable(sql, query.database, query.table);
   const resolveColumn = <K extends Column["kind"]>(name: ColumnName, kind: K) =>
-    requireColumn(table, query.table, name, kind);
+    requireColumn(table, name, kind);
 
   // Every refusal before a scan pays for it.
   for (const key of Object.keys(query.filters.tags)) resolveColumn(key as ColumnName, "tag");
@@ -133,7 +133,7 @@ export async function resolveQuery(
   let everyTagSet = true;
   // Without a filter and without a breakout nothing reads the list.
   if (filtered || tagDimensions.length > 0) {
-    const matched = await matchTagSets(sql, query.database, query.table, query.filters.tags);
+    const matched = await matchTagSets(sql, table.tableId, query.filters.tags);
     // A set missing a breakout's key belongs to no group.
     tagSets = matched.filter((set) =>
       tagDimensions.every((dim) => Object.hasOwn(set.tags, dim.column)),
