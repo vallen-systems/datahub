@@ -15,11 +15,11 @@
   "devDependencies": {
     "medium-zoom": "1.1.2",
     "pagefind": "1.6.0",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "vitepress": "1.6.4",
-    "vitepress-openapi": "0.2.23",
-    "vitepress-plugin-llms": "1.15.0",
+    "vitepress-openapi": "0.2.24",
+    "vitepress-plugin-llms": "1.16.0",
     "vitepress-plugin-pagefind": "0.4.27",
-    "vue": "3.5.47"
+    "vue": "3.5.48"
   }
 }
