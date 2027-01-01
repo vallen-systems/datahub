@@ -80,7 +80,7 @@ jobs:
           go-version-file: grafana/go.mod
           cache-dependency-path: grafana/go.sum
       - run: test -z "$(gofmt -l pkg)"
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         with:
           version: v2.15.0 # not bumped by Dependabot; match local install
           working-directory: grafana
