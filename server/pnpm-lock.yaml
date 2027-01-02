@@ -213,8 +213,8 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2
       '@trivago/prettier-plugin-sort-imports':
-        specifier: ^6.1.0
-        version: 6.1.0(prettier@3.10.2)
+        specifier: ^7.0.0
+        version: 7.0.0(prettier@3.10.2)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -915,14 +915,14 @@ packages:
   '@testcontainers/postgresql@12.2.2':
     resolution: {integrity: sha512-ePhFeUswU6aHJ1HETznfnVKuR0KYtGkMfqE1DTltgSt21WokXFby/I+c7g/fPXSE9sfxfE+GtyoUeohejpVcSA==}
 
-  '@trivago/prettier-plugin-sort-imports@6.1.0':
-    resolution: {integrity: sha512-UYsX13EZmw8vdDqJRwTkrgRdmVnCZh9M4EXqeaUV26a3/1fViCFxnf5v5+xJJNkXTPX630S7fkH3XxbsRxKOrQ==}
+  '@trivago/prettier-plugin-sort-imports@7.0.0':
+    resolution: {integrity: sha512-2VKIMHq4BdSXW8599MhXWDT4C2VL9DAwYOkWywd9sGuEpZJ/ICzZ2giP4jGuS2L9i1ztbw04+LDKkEmVYKc4nA==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@vue/compiler-sfc': 3.x
-      prettier: 2.x - 3.x
+      prettier: 3.x
       prettier-plugin-ember-template-tag: '>= 2.0.0'
-      prettier-plugin-svelte: 3.x
+      prettier-plugin-svelte: 3.x || 4.x
       svelte: 4.x || 5.x
     peerDependenciesMeta:
       '@vue/compiler-sfc':
@@ -2599,7 +2599,7 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@trivago/prettier-plugin-sort-imports@6.1.0(prettier@3.10.2)':
+  '@trivago/prettier-plugin-sort-imports@7.0.0(prettier@3.10.2)':
     dependencies:
       '@babel/generator': 7.29.1
       '@babel/parser': 7.29.2
